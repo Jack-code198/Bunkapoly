@@ -1,5 +1,4 @@
 using UnityEngine;
-
 #if UNITY_EDITOR
 using UnityEditor;
 #endif
@@ -9,23 +8,23 @@ public class BoardGenerator : MonoBehaviour
 {
     public GameObject tilePrefab;
 
-    [Header("棋盘设置")]
+    [Header("Board Settings")]
     [Range(4, 20)]
     public int tilesPerSide = 10;
     public float tileSize = 2.0f;
     public float spacing = 0.4f;
     public float platformMargin = 0.5f;
 
-    [Header("材质设置")]
-    public Material matBuilding; // 普通地产
-    public Material matStart;    // 起点
-    public Material matEvent;    // 机会/事件
-    public Material matPlatform; // 中间平台
-    public Material matRetreat;  // ★ 新增：远征撤退格
+    [Header("Material Settings")]
+    public Material matBuilding;
+    public Material matStart;
+    public Material matEvent;
+    public Material matPlatform;
+    public Material matRetreat;
 
     public void GenerateBoard()
     {
-        // 1. 清理旧的物体
+        // 1. Clear old child objects
         for (int i = transform.childCount - 1; i >= 0; i--)
         {
             Transform child = transform.GetChild(i);
@@ -41,16 +40,16 @@ public class BoardGenerator : MonoBehaviour
 
         if (tilePrefab == null)
         {
-            Debug.LogWarning("请先拖入 Tile Prefab！");
+            Debug.LogWarning("Please assign the Tile Prefab first!");
             return;
         }
 
-        // 2. 核心数学计算
+        // 2. Core math calculations
         float step = tileSize + spacing;
         float outerLength = (tilesPerSide * tileSize) + ((tilesPerSide - 1) * spacing);
         float halfLength = outerLength / 2.0f;
 
-        // 3. 生成中间的大平台
+        // 3. Generate central platform
         GameObject centerPlatform = GameObject.CreatePrimitive(PrimitiveType.Cube);
         centerPlatform.name = "CenterPlatform";
         centerPlatform.transform.position = transform.position + new Vector3(0, -0.05f, 0);
@@ -61,10 +60,12 @@ public class BoardGenerator : MonoBehaviour
 
         if (matPlatform != null) centerPlatform.GetComponent<Renderer>().material = matPlatform;
 
-        int currentTileIndex = 0;
+        int totalTiles = tilesPerSide * 4; // Standard 40 tiles for 10 per side
         float edgePosition = halfLength - (tileSize / 2.0f);
 
-        // 4. 生成四条边的格子
+        int currentTileIndex = 0;
+
+        // 4. Generate four sides of tiles (Continuous loop without skipping)
         for (int i = 0; i < 4; i++)
         {
             for (int j = 0; j < tilesPerSide; j++)
@@ -72,38 +73,79 @@ public class BoardGenerator : MonoBehaviour
                 Vector3 localSpawnPos = Vector3.zero;
                 float currentCoord = -halfLength + (tileSize / 2.0f) + (j * step);
 
-                if (i == 0) localSpawnPos = new Vector3(currentCoord, 0.1f, -edgePosition);
-                else if (i == 1) localSpawnPos = new Vector3(edgePosition, 0.1f, currentCoord);
-                else if (i == 2) localSpawnPos = new Vector3(-currentCoord, 0.1f, edgePosition);
-                else if (i == 3) localSpawnPos = new Vector3(-edgePosition, 0.1f, -currentCoord);
+                // Calculate positions for 4 sides forming a closed loop
+                if (i == 0) localSpawnPos = new Vector3(currentCoord, 0.1f, -edgePosition); // Bottom side
+                else if (i == 1) localSpawnPos = new Vector3(edgePosition, 0.1f, currentCoord);     // Right side
+                else if (i == 2) localSpawnPos = new Vector3(-currentCoord, 0.1f, edgePosition);   // Top side
+                else if (i == 3) localSpawnPos = new Vector3(-edgePosition, 0.1f, -currentCoord);  // Left side
 
                 GameObject newTile = Instantiate(tilePrefab, transform.position + localSpawnPos, Quaternion.identity, transform);
                 newTile.transform.localScale = new Vector3(tileSize, 0.2f, tileSize);
                 newTile.name = "Tile_" + currentTileIndex;
 
-                // === 给格子赋不同颜色材质的逻辑 ===
-                if (currentTileIndex == 0) // 起点 (Start)
+                // === Auto adjust text rotation per side so text faces outward/upward correctly ===
+                Canvas tileCanvas = newTile.GetComponentInChildren<Canvas>();
+                if (tileCanvas != null)
                 {
-                    if (matStart != null) newTile.GetComponent<Renderer>().material = matStart;
+                    float targetZRotation = 0f;
+                    if (i == 0) targetZRotation = 0f;      // Bottom row
+                    else if (i == 1) targetZRotation = 90f;  // Right row
+                    else if (i == 2) targetZRotation = 180f; // Top row
+                    else if (i == 3) targetZRotation = 270f;   // Left row
+
+                    // Keep X at 90 for flat layout, adjust Z based on side
+                    tileCanvas.transform.localRotation = Quaternion.Euler(90f, 0f, targetZRotation);
                 }
-                else if (currentTileIndex == 10) // ★ 远征撤退格 (Retreat)
+
+                // Configure tile data and names
+                TileData tileData = newTile.GetComponent<TileData>();
+                if (tileData != null)
                 {
-                    if (matRetreat != null) newTile.GetComponent<Renderer>().material = matRetreat;
+                    tileData.tileIndex = currentTileIndex;
+
+                    if (currentTileIndex == 0)
+                    {
+                        tileData.tileName = "Start / Origin";
+                        tileData.tileType = TileType.CornerSpecial;
+                    }
+                    else if (currentTileIndex == 10)
+                    {
+                        tileData.tileName = "Expedition Retreat";
+                        tileData.tileType = TileType.CornerSpecial;
+                    }
+                    else if (currentTileIndex % 5 == 0)
+                    {
+                        tileData.tileName = "Chance & Event";
+                        tileData.tileType = TileType.ChanceOrCommunity;
+                    }
+                    else
+                    {
+                        tileData.tileName = "Tile " + currentTileIndex;
+                        tileData.tileType = TileType.CulturalBuilding;
+                    }
+
+                    tileData.RefreshTileUI();
                 }
-                else if (currentTileIndex % 5 == 0) // 每 5 格一个事件/机会 (Event)
+
+                // Apply materials
+                Renderer tileRenderer = newTile.GetComponent<Renderer>();
+                if (tileRenderer != null)
                 {
-                    if (matEvent != null) newTile.GetComponent<Renderer>().material = matEvent;
-                }
-                else // 其他是普通建筑地产 (Building)
-                {
-                    if (matBuilding != null) newTile.GetComponent<Renderer>().material = matBuilding;
+                    if (currentTileIndex == 0 && matStart != null)
+                        tileRenderer.material = matStart;
+                    else if (currentTileIndex == 10 && matRetreat != null)
+                        tileRenderer.material = matRetreat;
+                    else if (currentTileIndex % 5 == 0 && matEvent != null)
+                        tileRenderer.material = matEvent;
+                    else if (matBuilding != null)
+                        tileRenderer.material = matBuilding;
                 }
 
                 currentTileIndex++;
             }
         }
 
-        Debug.Log("棋盘生成成功，并已分配所有特殊材质！");
+        Debug.Log("Board generated successfully with continuous numbering and aligned text!");
     }
 }
 
@@ -119,7 +161,7 @@ public class BoardGeneratorEditor : Editor
         
         GUILayout.Space(10);
         GUI.backgroundColor = Color.green;
-        if (GUILayout.Button("一键生成上色棋盘", GUILayout.Height(40)))
+        if (GUILayout.Button("Generate Colored Board", GUILayout.Height(40)))
         {
             generator.GenerateBoard();
         }
