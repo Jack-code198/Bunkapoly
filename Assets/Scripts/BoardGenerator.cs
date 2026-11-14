@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Collections.Generic;
 #if UNITY_EDITOR
 using UnityEditor;
 #endif
@@ -13,7 +14,7 @@ public class BoardGenerator : MonoBehaviour
     public int tilesPerSide = 10;
     public float tileSize = 2.0f;
     public float spacing = 0.4f;
-    public float platformMargin = 0.5f;
+    public float platformPadding = 1.0f;
 
     [Header("Material Settings")]
     public Material matBuilding;
@@ -21,6 +22,17 @@ public class BoardGenerator : MonoBehaviour
     public Material matEvent;
     public Material matPlatform;
     public Material matRetreat;
+
+    [Header("Generated Data")]
+    public Transform[] generatedTiles;
+
+    void Start()
+    {
+        if (generatedTiles == null || generatedTiles.Length == 0 || generatedTiles[0] == null)
+        {
+            GenerateBoard();
+        }
+    }
 
     public void GenerateBoard()
     {
@@ -30,7 +42,7 @@ public class BoardGenerator : MonoBehaviour
             Transform child = transform.GetChild(i);
             if (child != null)
             {
-#if UNITY_EDITOR                
+#if UNITY_EDITOR
                 DestroyImmediate(child.gameObject);
 #else
                 Destroy(child.gameObject);
@@ -44,108 +56,155 @@ public class BoardGenerator : MonoBehaviour
             return;
         }
 
-        // 2. Core math calculations
-        float step = tileSize + spacing;
+        int totalTiles = tilesPerSide * 4; // 40 tiles
+        generatedTiles = new Transform[totalTiles];
+
         float outerLength = (tilesPerSide * tileSize) + ((tilesPerSide - 1) * spacing);
         float halfLength = outerLength / 2.0f;
 
-        // 3. Generate central platform
+        // 2. Generate large center platform
         GameObject centerPlatform = GameObject.CreatePrimitive(PrimitiveType.Cube);
         centerPlatform.name = "CenterPlatform";
         centerPlatform.transform.position = transform.position + new Vector3(0, -0.05f, 0);
 
-        float platformSize = outerLength + (platformMargin * 2f);
-        centerPlatform.transform.localScale = new Vector3(platformSize, 0.2f, platformSize);
+        float platformSize = outerLength + (platformPadding * 2f);
+        centerPlatform.transform.localScale = new Vector3(platformSize, 0.1f, platformSize);
         centerPlatform.transform.SetParent(transform);
 
-        if (matPlatform != null) centerPlatform.GetComponent<Renderer>().material = matPlatform;
-
-        int totalTiles = tilesPerSide * 4; // Standard 40 tiles for 10 per side
-        float edgePosition = halfLength - (tileSize / 2.0f);
-
-        int currentTileIndex = 0;
-
-        // 4. Generate four sides of tiles (Continuous loop without skipping)
-        for (int i = 0; i < 4; i++)
+        Renderer platformRenderer = centerPlatform.GetComponent<Renderer>();
+        if (platformRenderer != null)
         {
-            for (int j = 0; j < tilesPerSide; j++)
+            if (matPlatform != null)
             {
-                Vector3 localSpawnPos = Vector3.zero;
-                float currentCoord = -halfLength + (tileSize / 2.0f) + (j * step);
-
-                // Calculate positions for 4 sides forming a closed loop
-                if (i == 0) localSpawnPos = new Vector3(currentCoord, 0.1f, -edgePosition); // Bottom side
-                else if (i == 1) localSpawnPos = new Vector3(edgePosition, 0.1f, currentCoord);     // Right side
-                else if (i == 2) localSpawnPos = new Vector3(-currentCoord, 0.1f, edgePosition);   // Top side
-                else if (i == 3) localSpawnPos = new Vector3(-edgePosition, 0.1f, -currentCoord);  // Left side
-
-                GameObject newTile = Instantiate(tilePrefab, transform.position + localSpawnPos, Quaternion.identity, transform);
-                newTile.transform.localScale = new Vector3(tileSize, 0.2f, tileSize);
-                newTile.name = "Tile_" + currentTileIndex;
-
-                // === Auto adjust text rotation per side so text faces outward/upward correctly ===
-                Canvas tileCanvas = newTile.GetComponentInChildren<Canvas>();
-                if (tileCanvas != null)
-                {
-                    float targetZRotation = 0f;
-                    if (i == 0) targetZRotation = 0f;      // Bottom row
-                    else if (i == 1) targetZRotation = 90f;  // Right row
-                    else if (i == 2) targetZRotation = 180f; // Top row
-                    else if (i == 3) targetZRotation = 270f;   // Left row
-
-                    // Keep X at 90 for flat layout, adjust Z based on side
-                    tileCanvas.transform.localRotation = Quaternion.Euler(90f, 0f, targetZRotation);
-                }
-
-                // Configure tile data and names
-                TileData tileData = newTile.GetComponent<TileData>();
-                if (tileData != null)
-                {
-                    tileData.tileIndex = currentTileIndex;
-
-                    if (currentTileIndex == 0)
-                    {
-                        tileData.tileName = "Start / Origin";
-                        tileData.tileType = TileType.CornerSpecial;
-                    }
-                    else if (currentTileIndex == 10)
-                    {
-                        tileData.tileName = "Expedition Retreat";
-                        tileData.tileType = TileType.CornerSpecial;
-                    }
-                    else if (currentTileIndex % 5 == 0)
-                    {
-                        tileData.tileName = "Chance & Event";
-                        tileData.tileType = TileType.ChanceOrCommunity;
-                    }
-                    else
-                    {
-                        tileData.tileName = "Tile " + currentTileIndex;
-                        tileData.tileType = TileType.CulturalBuilding;
-                    }
-
-                    tileData.RefreshTileUI();
-                }
-
-                // Apply materials
-                Renderer tileRenderer = newTile.GetComponent<Renderer>();
-                if (tileRenderer != null)
-                {
-                    if (currentTileIndex == 0 && matStart != null)
-                        tileRenderer.material = matStart;
-                    else if (currentTileIndex == 10 && matRetreat != null)
-                        tileRenderer.material = matRetreat;
-                    else if (currentTileIndex % 5 == 0 && matEvent != null)
-                        tileRenderer.material = matEvent;
-                    else if (matBuilding != null)
-                        tileRenderer.material = matBuilding;
-                }
-
-                currentTileIndex++;
+                platformRenderer.material = matPlatform;
+            }
+            else
+            {
+                platformRenderer.sharedMaterial = new Material(Shader.Find("Universal Render Pipeline/Lit")) { color = new Color(0.95f, 0.95f, 0.9f) };
             }
         }
 
-        Debug.Log("Board generated successfully with continuous numbering and aligned text!");
+        // 🌟 3. 自动在中央平台四周生成“隐形围墙”（有碰撞体但看不见），彻底防止骰子飞出去！
+        float wallHeight = 3.0f;
+        float wallThickness = 1.0f;
+        float halfPlatform = platformSize / 2f;
+
+        string[] wallNames = { "Wall_North", "Wall_South", "Wall_East", "Wall_West" };
+        Vector3[] wallPositions = {
+            new Vector3(0, wallHeight / 2f, halfPlatform),   // 北墙
+            new Vector3(0, wallHeight / 2f, -halfPlatform),  // 南墙
+            new Vector3(halfPlatform, wallHeight / 2f, 0),   // 东墙
+            new Vector3(-halfPlatform, wallHeight / 2f, 0)   // 西墙
+        };
+        Vector3[] wallScales = {
+            new Vector3(platformSize, wallHeight, wallThickness), // 北墙尺寸
+            new Vector3(platformSize, wallHeight, wallThickness), // 南墙尺寸
+            new Vector3(wallThickness, wallHeight, platformSize), // 东墙尺寸
+            new Vector3(wallThickness, wallHeight, platformSize)  // 西墙尺寸
+        };
+
+        for (int w = 0; w < 4; w++)
+        {
+            GameObject invisibleWall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            invisibleWall.name = wallNames[w];
+            invisibleWall.transform.position = transform.position + wallPositions[w];
+            invisibleWall.transform.localScale = wallScales[w];
+            invisibleWall.transform.SetParent(centerPlatform.transform);
+
+            // 关掉 MeshRenderer（让墙变成完全透明隐形的），但保留 BoxCollider 物理碰撞！
+            Renderer wallRend = invisibleWall.GetComponent<Renderer>();
+            if (wallRend != null)
+            {
+                wallRend.enabled = false;
+            }
+        }
+
+        // 4. Generate tiles continuously along the square perimeter
+        for (int k = 0; k < totalTiles; k++)
+        {
+            float p = (float)k / totalTiles;
+            Vector3 localSpawnPos = Vector3.zero;
+            float targetZRotation = 0f;
+
+            if (p < 0.25f) // Bottom side (0 to 9)
+            {
+                float x = Mathf.Lerp(-halfLength, halfLength, p * 4f);
+                localSpawnPos = new Vector3(x, 0.05f, -halfLength);
+                targetZRotation = 0f;
+            }
+            else if (p < 0.5f) // Right side (10 to 19)
+            {
+                float z = Mathf.Lerp(-halfLength, halfLength, (p - 0.25f) * 4f);
+                localSpawnPos = new Vector3(halfLength, 0.05f, z);
+                targetZRotation = 90f;
+            }
+            else if (p < 0.75f) // Top side (20 to 29)
+            {
+                float x = Mathf.Lerp(halfLength, -halfLength, (p - 0.5f) * 4f);
+                localSpawnPos = new Vector3(x, 0.05f, halfLength);
+                targetZRotation = 180f;
+            }
+            else // Left side (30 to 39)
+            {
+                float z = Mathf.Lerp(halfLength, -halfLength, (p - 0.75f) * 4f);
+                localSpawnPos = new Vector3(-halfLength, 0.05f, z);
+                targetZRotation = 270f;
+            }
+
+            GameObject newTile = Instantiate(tilePrefab, transform.position + localSpawnPos, Quaternion.identity, transform);
+            newTile.transform.localScale = new Vector3(tileSize, 0.2f, tileSize);
+            newTile.name = "Tile_" + k;
+
+            generatedTiles[k] = newTile.transform;
+
+            Canvas tileCanvas = newTile.GetComponentInChildren<Canvas>();
+            if (tileCanvas != null)
+            {
+                tileCanvas.transform.localRotation = Quaternion.Euler(90f, 0f, targetZRotation);
+            }
+
+            TileData tileData = newTile.GetComponent<TileData>();
+            if (tileData != null)
+            {
+                tileData.tileIndex = k;
+                if (k == 0)
+                {
+                    tileData.tileName = "Start / Origin";
+                    tileData.tileType = TileType.CornerSpecial;
+                }
+                else if (k == 10)
+                {
+                    tileData.tileName = "Expedition Retreat";
+                    tileData.tileType = TileType.CornerSpecial;
+                }
+                else if (k % 5 == 0)
+                {
+                    tileData.tileName = "Chance & Event";
+                    tileData.tileType = TileType.ChanceOrCommunity;
+                }
+                else
+                {
+                    tileData.tileName = "Tile " + k;
+                    tileData.tileType = TileType.CulturalBuilding;
+                }
+                tileData.RefreshTileUI();
+            }
+
+            Renderer tileRenderer = newTile.GetComponent<Renderer>();
+            if (tileRenderer != null)
+            {
+                if (k == 0 && matStart != null)
+                    tileRenderer.material = matStart;
+                else if (k == 10 && matRetreat != null)
+                    tileRenderer.material = matRetreat;
+                else if (k % 5 == 0 && matEvent != null)
+                    tileRenderer.material = matEvent;
+                else if (matBuilding != null)
+                    tileRenderer.material = matBuilding;
+            }
+        }
+
+        Debug.Log("Board generated successfully with wrapping platform and invisible boundary walls!");
     }
 }
 
