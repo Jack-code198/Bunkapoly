@@ -30,7 +30,7 @@ public class BoardGenerator : MonoBehaviour
             Transform child = transform.GetChild(i);
             if (child != null)
             {
-#if UNITY_EDITOR
+#if UNITY_EDITOR                
                 DestroyImmediate(child.gameObject);
 #else
                 Destroy(child.gameObject);
