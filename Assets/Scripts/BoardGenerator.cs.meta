@@ -1,2 +1,17 @@
 fileFormatVersion: 2
 guid: 2e9ab740702d9ce40b1f7778647c90c7
+MonoImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  defaultReferences:
+  - tilePrefab: {fileID: 7260920914451710354, guid: 573eead8d24c07b48b0b0bd41967b4d7, type: 3}
+  - matBuilding: {fileID: 2100000, guid: 21e9f2e4481632b4fa7941cbc58e8037, type: 2}
+  - matStart: {fileID: 2100000, guid: bd1f5a2ac163bd24fb9118f2924ec828, type: 2}
+  - matEvent: {fileID: 2100000, guid: d4bd09d3d4a03374db1a6d4aa6369a60, type: 2}
+  - matPlatform: {fileID: 2100000, guid: 91463e476aeb0ce439d3807d0b1268a9, type: 2}
+  - matRetreat: {fileID: 2100000, guid: cab03a9692cca6241a0f676b53756932, type: 2}
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
