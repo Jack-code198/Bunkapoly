@@ -1,5 +1,4 @@
 using UnityEngine;
-
 #if UNITY_EDITOR
 using UnityEditor;
 #endif
@@ -9,29 +8,29 @@ public class BoardGenerator : MonoBehaviour
 {
     public GameObject tilePrefab;
 
-    [Header("棋盘设置")]
+    [Header("Board Settings")]
     [Range(4, 20)]
     public int tilesPerSide = 10;
     public float tileSize = 2.0f;
     public float spacing = 0.4f;
     public float platformMargin = 0.5f;
 
-    [Header("材质设置")]
-    public Material matBuilding; // 普通地产
-    public Material matStart;    // 起点
-    public Material matEvent;    // 机会/事件
-    public Material matPlatform; // 中间平台
-    public Material matRetreat;  // ★ 新增：远征撤退格
+    [Header("Material Settings")]
+    public Material matBuilding; // Normal property
+    public Material matStart;    // Start tile
+    public Material matEvent;    // Opportunity / Event tile
+    public Material matPlatform; // Center platform
+    public Material matRetreat;  // ★ New: Expedition retreat tile
 
     public void GenerateBoard()
     {
-        // 1. 清理旧的物体
+        // 1. Clean up old child objects
         for (int i = transform.childCount - 1; i >= 0; i--)
         {
             Transform child = transform.GetChild(i);
             if (child != null)
             {
-#if UNITY_EDITOR
+#if UNITY_EDITOR                
                 DestroyImmediate(child.gameObject);
 #else
                 Destroy(child.gameObject);
@@ -41,16 +40,16 @@ public class BoardGenerator : MonoBehaviour
 
         if (tilePrefab == null)
         {
-            Debug.LogWarning("请先拖入 Tile Prefab！");
+            Debug.LogWarning("Please assign the Tile Prefab first!");
             return;
         }
 
-        // 2. 核心数学计算
+        // 2. Core math calculations
         float step = tileSize + spacing;
         float outerLength = (tilesPerSide * tileSize) + ((tilesPerSide - 1) * spacing);
         float halfLength = outerLength / 2.0f;
 
-        // 3. 生成中间的大平台
+        // 3. Generate the large center platform
         GameObject centerPlatform = GameObject.CreatePrimitive(PrimitiveType.Cube);
         centerPlatform.name = "CenterPlatform";
         centerPlatform.transform.position = transform.position + new Vector3(0, -0.05f, 0);
@@ -64,7 +63,7 @@ public class BoardGenerator : MonoBehaviour
         int currentTileIndex = 0;
         float edgePosition = halfLength - (tileSize / 2.0f);
 
-        // 4. 生成四条边的格子
+        // 4. Generate tiles along the 4 sides
         for (int i = 0; i < 4; i++)
         {
             for (int j = 0; j < tilesPerSide; j++)
@@ -81,20 +80,20 @@ public class BoardGenerator : MonoBehaviour
                 newTile.transform.localScale = new Vector3(tileSize, 0.2f, tileSize);
                 newTile.name = "Tile_" + currentTileIndex;
 
-                // === 给格子赋不同颜色材质的逻辑 ===
-                if (currentTileIndex == 0) // 起点 (Start)
+                // === Logic for assigning different color materials to tiles ===
+                if (currentTileIndex == 0) // Start tile
                 {
                     if (matStart != null) newTile.GetComponent<Renderer>().material = matStart;
                 }
-                else if (currentTileIndex == 10) // ★ 远征撤退格 (Retreat)
+                else if (currentTileIndex == 10) // ★ Expedition retreat tile
                 {
                     if (matRetreat != null) newTile.GetComponent<Renderer>().material = matRetreat;
                 }
-                else if (currentTileIndex % 5 == 0) // 每 5 格一个事件/机会 (Event)
+                else if (currentTileIndex % 5 == 0) // Every 5th tile is an event tile
                 {
                     if (matEvent != null) newTile.GetComponent<Renderer>().material = matEvent;
                 }
-                else // 其他是普通建筑地产 (Building)
+                else // Default to normal building property
                 {
                     if (matBuilding != null) newTile.GetComponent<Renderer>().material = matBuilding;
                 }
@@ -103,7 +102,7 @@ public class BoardGenerator : MonoBehaviour
             }
         }
 
-        Debug.Log("棋盘生成成功，并已分配所有特殊材质！");
+        Debug.Log("Board generated successfully with all materials assigned!");
     }
 }
 
@@ -119,7 +118,7 @@ public class BoardGeneratorEditor : Editor
         
         GUILayout.Space(10);
         GUI.backgroundColor = Color.green;
-        if (GUILayout.Button("一键生成上色棋盘", GUILayout.Height(40)))
+        if (GUILayout.Button("Generate & Color Board", GUILayout.Height(40)))
         {
             generator.GenerateBoard();
         }
