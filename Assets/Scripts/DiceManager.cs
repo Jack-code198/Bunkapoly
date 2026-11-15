@@ -9,10 +9,10 @@ public class DiceManager : MonoBehaviour
     public Rigidbody[] diceRigidbodies;
     public Transform spawnPoint;
 
-    [Header("Camera References (请拖入三个相机)")]
-    public Camera mainCamera;    // 看全图
-    public Camera diceCamera;    // 看骰子
-    public Camera followCamera;  // 看小人 (idle的视角)
+    [Header("Camera References (拖入三个相机)")]
+    public Camera mainCamera;
+    public Camera diceCamera;
+    public Camera followCamera;
 
     [Header("Audio")]
     public AudioClip diceRollSound;
@@ -21,6 +21,11 @@ public class DiceManager : MonoBehaviour
     [Header("UI & Player")]
     public TextMeshProUGUI promptText;
     public PlayerController playerController;
+
+    [Header("Dice Drop Settings")]
+    public float dropHeight = 15f;    // 下落高度
+    public float maxHeightLimit = 20f;
+    public float dropDownForce = 25f; // 高速砸下
 
     private bool isWaitingForInput = true;
     private bool isRolling = false;
@@ -36,11 +41,15 @@ public class DiceManager : MonoBehaviour
         {
             for (int i = 0; i < diceRigidbodies.Length; i++)
             {
-                if (diceRigidbodies[i] != null) diceRigidbodies[i].isKinematic = true;
+                if (diceRigidbodies[i] != null)
+                {
+                    diceRigidbodies[i].isKinematic = true;
+                    diceRigidbodies[i].collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+                    diceRigidbodies[i].interpolation = RigidbodyInterpolation.None;
+                }
             }
         }
 
-        // 游戏开始，默认开启全景相机，其余关闭
         SwitchCamera("Main");
 
         if (promptText != null) promptText.gameObject.SetActive(true);
@@ -79,6 +88,18 @@ public class DiceManager : MonoBehaviour
                 StartCoroutine(ProcessResultsAndMoveSequence());
             }
         }
+
+        if (diceRigidbodies != null)
+        {
+            foreach (var rb in diceRigidbodies)
+            {
+                if (rb != null && rb.transform.position.y > maxHeightLimit)
+                {
+                    rb.transform.position = new Vector3(rb.transform.position.x, maxHeightLimit, rb.transform.position.z);
+                    rb.linearVelocity = new Vector3(rb.linearVelocity.x, 0f, rb.linearVelocity.z);
+                }
+            }
+        }
     }
 
     public void OnRollDiceButtonClicked()
@@ -100,30 +121,35 @@ public class DiceManager : MonoBehaviour
         SetRollButtonVisible(false);
         if (promptText != null) promptText.gameObject.SetActive(false);
 
-        // 🚨 切到骰子特写
         SwitchCamera("Dice");
-
-        // 等待一帧，确保相机激活
         yield return null;
 
+        // 🌟 核心：完全同步的重力落体，不再做任何物理叠加
         for (int i = 0; i < diceRigidbodies.Length; i++)
         {
             if (diceRigidbodies[i] != null)
             {
                 diceRigidbodies[i].isKinematic = true;
-                // 骰子生成点强制加到中心附近，防止在墙外
-                Vector3 targetSpawnPos = (spawnPoint != null) ? spawnPoint.position + new Vector3(i * 0.6f, 0, 0) : new Vector3(i * 0.6f, 2, 0);
+
+                // 让它们保持一点点距离，防止刚出生就物理爆炸
+                float xOffset = i == 0 ? -0.8f : 0.8f;
+                Vector3 targetSpawnPos = (spawnPoint != null)
+                    ? new Vector3(spawnPoint.position.x + xOffset, dropHeight, spawnPoint.position.z)
+                    : new Vector3(xOffset, dropHeight, 0);
+
                 diceRigidbodies[i].transform.position = targetSpawnPos;
                 diceRigidbodies[i].transform.rotation = Random.rotation;
+
                 diceRigidbodies[i].isKinematic = false;
 
-                // 清除速度
-                diceRigidbodies[i].linearVelocity = Vector3.zero;
+                // 给所有骰子赋予完全相同的向下速度，保证同步！
+                diceRigidbodies[i].linearVelocity = Vector3.down * dropDownForce;
+
+                // 🌟 关键：取消所有初始旋转，让它们直直地砸下去，落地后才开始翻滚
                 diceRigidbodies[i].angularVelocity = Vector3.zero;
 
-                // 给力（稍微减弱一点，防止冲破天花板）
-                diceRigidbodies[i].AddForce(new Vector3(Random.Range(-0.5f, 0.5f), Random.Range(1.5f, 3f), Random.Range(-0.5f, 0.5f)), ForceMode.Impulse);
-                diceRigidbodies[i].AddTorque(new Vector3(Random.Range(30f, 70f), Random.Range(30f, 70f), Random.Range(30f, 70f)), ForceMode.Impulse);
+                // 落地时才给旋转力
+                diceRigidbodies[i].AddTorque(new Vector3(Random.Range(-10f, 10f), Random.Range(-10f, 10f), Random.Range(-10f, 10f)), ForceMode.Impulse);
             }
         }
 
@@ -143,9 +169,8 @@ public class DiceManager : MonoBehaviour
             if (diceRigidbodies[i] != null) totalStepCount += GetDiceValue(diceRigidbodies[i].transform);
         }
 
-        // 🚨 骰子停下，小人开始走，切到跟随相机
         SwitchCamera("Follow");
-        yield return null; // 等待一帧
+        yield return null;
 
         if (playerController != null)
         {
@@ -165,8 +190,6 @@ public class DiceManager : MonoBehaviour
         isProcessingResult = false;
         SetRollButtonVisible(true);
         if (promptText != null) promptText.gameObject.SetActive(true);
-
-        // 🚨 回合结束，切回全图主相机
         SwitchCamera("Main");
     }
 
@@ -197,17 +220,12 @@ public class DiceManager : MonoBehaviour
         return bestValue;
     }
 
-    // 🌟 终极切换逻辑（带强行激活）
     private void SwitchCamera(string camType)
     {
-        Debug.Log("📷 切换到: " + camType);
-
-        // 先全部关掉
         if (mainCamera != null) mainCamera.enabled = false;
         if (diceCamera != null) diceCamera.enabled = false;
         if (followCamera != null) followCamera.enabled = false;
 
-        // 开启需要的那个
         if (camType == "Main" && mainCamera != null) mainCamera.enabled = true;
         if (camType == "Dice" && diceCamera != null) diceCamera.enabled = true;
         if (camType == "Follow" && followCamera != null) followCamera.enabled = true;
