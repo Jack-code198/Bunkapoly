@@ -1,46 +1,55 @@
 using UnityEngine;
 using TMPro;
 
-public enum TileType
-{
-    CornerSpecial,    // Corner/Special tiles (e.g., Start, Retreat, QTE Disaster Management)
-    CulturalBuilding, // Cultural building properties
-    ChanceOrCommunity // Chance & Community Chest cards
-}
+public enum TileType { CornerSpecial, CulturalBuilding, ChanceOrCommunity }
 
 public class TileData : MonoBehaviour
 {
-    [Header("Tile Basic Info")]
-    public int tileIndex;            // Tile index (0 - 39)
-    public string tileName;          // Building or tile name (e.g., "Chiang Mai Wooden Temple")
-    public TileType tileType;        // Tile type
+    public int tileIndex;
+    public string tileName;
+    public TileType tileType;
+    public string colorGroup = "DefaultGroup";
 
-    [Header("Economic Properties")]
-    public int purchaseCost = 200;   // Cost to purchase in Inspiration Points
-    public int baseRent = 20;        // Base toll / admission fee
-    public int currentLevel = 0;     // Current building tier (Level 0-4)
-    public string ownerName = "";    // Property owner
+    public int purchaseCost = 200;
+    public int baseRent = 20;
+    public int upgradeCost = 150;
+    public int buildingLevel = 0;
+    public string ownerName = "";
 
-    [Header("UI References")]
-    public TextMeshProUGUI nameText; // Assigned via Inspector (Text TMP component)
+    [Header("拖入你预制体里的文字")]
+    public TextMeshProUGUI nameText;
 
-    // Refresh UI display
-    public void RefreshTileUI()
+    private Renderer tileRenderer;
+
+    void Start()
     {
-        if (nameText == null)
-        {
-            nameText = GetComponentInChildren<TextMeshProUGUI>();
-        }
-
-        if (nameText != null && !string.IsNullOrEmpty(tileName))
-        {
-            nameText.text = tileName; // Update text with tile name
-        }
+        tileRenderer = GetComponent<Renderer>();
+        RefreshTileUI();
     }
 
-    // Auto refresh when values change in editor
-    private void OnValidate()
+    public void SetPropertyOwner(string name, Color ownerColor)
     {
+        ownerName = name;
+        if (tileRenderer != null) tileRenderer.material.color = ownerColor;
         RefreshTileUI();
+    }
+
+    public bool UpgradeBuilding(Color ownerColor)
+    {
+        if (buildingLevel < 3)
+        {
+            buildingLevel++;
+            RefreshTileUI();
+            return true;
+        }
+        return false;
+    }
+
+    public void RefreshTileUI()
+    {
+        if (nameText != null)
+        {
+            nameText.text = tileType == TileType.CulturalBuilding ? $"{tileName}\n${purchaseCost} | Lv.{buildingLevel}" : tileName;
+        }
     }
 }
