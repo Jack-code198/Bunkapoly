@@ -49,10 +49,11 @@ public class BoardGenerator : MonoBehaviour
         int midTilesCount = 9;
         float sideTotalLength = (cornerSize * 2) + (midTilesCount * sideWidth) + ((midTilesCount + 1) * spacing);
         float halfBoard = sideTotalLength / 2f;
-        float innerSize = sideTotalLength - (tileDepth * 2f) - (spacing * 2f);
-        float innerHalfBoard = innerSize / 2f; // 🌟 中间米黄色区域的半径
 
-        // 1. 黑色大底板 (隐藏碰撞体)
+        float innerSize = sideTotalLength - (tileDepth * 2f) - (spacing * 2f);
+        float innerHalfBoard = innerSize / 2f;
+
+        // 1. 黑色大底板
         GameObject blackBase = GameObject.CreatePrimitive(PrimitiveType.Quad);
         blackBase.name = "BlackBase";
         blackBase.transform.position = transform.position + new Vector3(0, -0.05f, 0);
@@ -62,7 +63,7 @@ public class BoardGenerator : MonoBehaviour
         blackBase.GetComponent<Renderer>().material = matBlack;
         DestroyImmediate(blackBase.GetComponent<Collider>());
 
-        // 2. 中心底板 (隐藏碰撞体，防止骰子穿模)
+        // 2. 中心底板
         GameObject centerPlatform = GameObject.CreatePrimitive(PrimitiveType.Quad);
         centerPlatform.name = "CenterPlatform";
         centerPlatform.transform.position = transform.position + new Vector3(0, -0.04f, 0);
@@ -72,24 +73,27 @@ public class BoardGenerator : MonoBehaviour
 
         if (matPlatform != null) centerPlatform.GetComponent<Renderer>().material = matPlatform;
         else centerPlatform.GetComponent<Renderer>().sharedMaterial = new Material(Shader.Find("Universal Render Pipeline/Lit")) { color = new Color(0.95f, 0.95f, 0.9f) };
-        // 销毁中间底板的碰撞体，用我们自己的地面碰撞体
         DestroyImmediate(centerPlatform.GetComponent<Collider>());
 
-        // ==========================================
-        // 3. 生成四面的空气墙 (严格限制在米黄色中心平台内)
-        // ==========================================
-        float wallHeight = 10f; // 足够高
-        float wallThickness = 1f;
+        // 3. 生成四面超高空气墙
+        float wallHeight = 20f;
+        float wallThickness = 2f;
+        float wallPos = innerHalfBoard - 0.1f;
 
-        // 计算墙的位置：紧贴着内圈的边缘
-        float wallPos = innerHalfBoard + (wallThickness / 2f);
+        CreateInvisibleWall("AirWall_Bottom", new Vector3(0, 0, -wallPos), new Vector3(innerSize + 4f, wallHeight, wallThickness), wallHeight);
+        CreateInvisibleWall("AirWall_Top", new Vector3(0, 0, wallPos), new Vector3(innerSize + 4f, wallHeight, wallThickness), wallHeight);
+        CreateInvisibleWall("AirWall_Left", new Vector3(-wallPos, 0, 0), new Vector3(wallThickness, wallHeight, innerSize + 4f), wallHeight);
+        CreateInvisibleWall("AirWall_Right", new Vector3(wallPos, 0, 0), new Vector3(wallThickness, wallHeight, innerSize + 4f), wallHeight);
 
-        CreateInvisibleWall("AirWall_Bottom", new Vector3(0, 0, -wallPos), new Vector3(innerSize + 2f, wallHeight, wallThickness), wallHeight);
-        CreateInvisibleWall("AirWall_Top", new Vector3(0, 0, wallPos), new Vector3(innerSize + 2f, wallHeight, wallThickness), wallHeight);
-        CreateInvisibleWall("AirWall_Left", new Vector3(-wallPos, 0, 0), new Vector3(wallThickness, wallHeight, innerSize + 2f), wallHeight);
-        CreateInvisibleWall("AirWall_Right", new Vector3(wallPos, 0, 0), new Vector3(wallThickness, wallHeight, innerSize + 2f), wallHeight);
+        // 4. 透明地板（接住骰子）
+        GameObject floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        floor.name = "DiceFloor";
+        floor.transform.position = transform.position + new Vector3(0, -0.1f, 0);
+        floor.transform.localScale = new Vector3(innerSize, 0.2f, innerSize);
+        floor.transform.SetParent(transform);
+        DestroyImmediate(floor.GetComponent<Renderer>());
 
-        // 4. 生成所有格子
+        // 5. 生成格子
         float cornerCenterOffset = halfBoard - cornerSize / 2f;
         float tileCenterOffset = halfBoard - tileDepth / 2f;
 
@@ -150,16 +154,7 @@ public class BoardGenerator : MonoBehaviour
                 }
             }
         }
-
-        // 生成一个透明的地面给骰子砸
-        GameObject floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        floor.name = "DiceFloor";
-        floor.transform.position = transform.position + new Vector3(0, -0.1f, 0);
-        floor.transform.localScale = new Vector3(innerSize, 0.2f, innerSize);
-        floor.transform.SetParent(transform);
-        DestroyImmediate(floor.GetComponent<Renderer>()); // 隐藏地面，但保留碰撞体
-
-        Debug.Log("Board generated with air walls inside center platform.");
+        Debug.Log("Board generated with ultra-high air walls.");
     }
 
     private void CreateInvisibleWall(string name, Vector3 localPos, Vector3 scale, float height)
