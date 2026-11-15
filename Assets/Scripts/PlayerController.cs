@@ -3,14 +3,20 @@ using System.Collections;
 
 public class PlayerController : MonoBehaviour
 {
-    [Header("Board References")]
+    [Header("Board & Movement")]
     public BoardGenerator boardGenerator;
     public int currentTileIndex = 0;
-
-    [Header("Movement Settings")]
-    public float moveSpeed = 50f;
-    public float rotationSpeed = 35f;
+    public float moveSpeed = 100f;
+    public float rotationSpeed = 10f;
     public float yOffset = 0.0f;
+
+    [Header("Player Econ & Visual")]
+    public int currentIP = 2050;
+    public Color playerColor = new Color(0.2f, 0.6f, 1f);
+    public Renderer playerMeshRenderer;
+
+    [Header("Current State")]
+    public TileData currentLandedTile;
 
     private Animator animator;
     private Transform[] boardTiles;
@@ -21,37 +27,35 @@ public class PlayerController : MonoBehaviour
     void Start()
     {
         animator = GetComponent<Animator>();
-        if (animator == null)
-        {
-            animator = GetComponentInChildren<Animator>();
-        }
+        if (animator == null) animator = GetComponentInChildren<Animator>();
 
         InitializeBoardPath();
+        SetPlayerColor(playerColor);
+
+        if (GameUIManager.Instance != null)
+        {
+            GameUIManager.Instance.UpdatePlayerHUD("HENG JUN ZHE", currentIP);
+        }
+    }
+
+    public void SetPlayerColor(Color newColor)
+    {
+        if (playerMeshRenderer == null) playerMeshRenderer = GetComponentInChildren<Renderer>();
+        if (playerMeshRenderer != null) playerMeshRenderer.material.color = newColor;
     }
 
     public void InitializeBoardPath()
     {
-        if (boardGenerator == null)
-        {
-            boardGenerator = FindObjectOfType<BoardGenerator>();
-        }
+        if (boardGenerator == null) boardGenerator = Object.FindAnyObjectByType<BoardGenerator>();
 
         if (boardGenerator != null && boardGenerator.generatedTiles != null && boardGenerator.generatedTiles.Length > 0)
         {
-            // 直接引用 BoardGenerator 生成好的精准数组，告别 GameObject.Find 的混乱
             boardTiles = boardGenerator.generatedTiles;
-
-            Debug.Log("Player successfully linked " + boardTiles.Length + " tiles from BoardGenerator.");
-
             if (boardTiles[0] != null)
             {
                 transform.position = GetTileTopPosition(boardTiles[0]);
                 currentTileIndex = 0;
             }
-        }
-        else
-        {
-            Debug.LogError("BoardGenerator or generatedTiles is missing! Please click 'Generate Colored Board' first.");
         }
     }
 
@@ -59,66 +63,38 @@ public class PlayerController : MonoBehaviour
     {
         Vector3 targetPos = tile.position;
         Renderer tileRenderer = tile.GetComponent<Renderer>();
-        if (tileRenderer != null)
-        {
-            targetPos.y = tileRenderer.bounds.max.y + yOffset;
-        }
+        if (tileRenderer != null) targetPos.y = tileRenderer.bounds.max.y + yOffset;
         return targetPos;
     }
 
     public void MoveSteps(int stepCount)
     {
-        if (boardTiles == null || boardTiles.Length == 0 || boardTiles[0] == null)
-        {
-            InitializeBoardPath();
-        }
-
-        if (boardTiles == null || boardTiles.Length == 0)
-        {
-            Debug.LogError("Cannot move: Board tiles are missing!");
-            return;
-        }
-
-        if (!isMoving)
-        {
-            StartCoroutine(MoveMultipleStepsCoroutine(stepCount));
-        }
-        else
-        {
-            Debug.LogWarning("Player is already moving! Ignored duplicate move request.");
-        }
+        if (boardTiles == null || boardTiles.Length == 0 || boardTiles[0] == null) InitializeBoardPath();
+        if (!isMoving) StartCoroutine(MoveMultipleStepsCoroutine(stepCount));
     }
 
     private IEnumerator MoveMultipleStepsCoroutine(int stepCount)
     {
         isMoving = true;
-        Debug.Log($"<color=green>[Player Move]</color> Starting exact steps: <b>{stepCount}</b> from Tile Index: {currentTileIndex}");
-
         for (int step = 0; step < stepCount; step++)
         {
             yield return StartCoroutine(MoveSingleStepCoroutine());
-            yield return new WaitForSeconds(0.03f);
+            yield return new WaitForSeconds(0.1f);
         }
-
         isMoving = false;
-        Debug.Log($"<color=green>[Player Move]</color> Finished all steps. Final Tile Index: <b>{currentTileIndex}</b>");
+        TriggerCurrentTileEvent();
     }
 
     private IEnumerator MoveSingleStepCoroutine()
     {
         int totalTiles = boardTiles.Length;
-
-        if (animator != null)
-        {
-            animator.SetBool("IsWalking", true);
-        }
+        if (animator != null) animator.SetBool("IsWalking", true);
 
         int nextTileIndex = (currentTileIndex + 1) % totalTiles;
         Transform targetTile = boardTiles[nextTileIndex];
 
         if (targetTile == null)
         {
-            Debug.LogWarning("Tile_" + nextTileIndex + " is missing, skipping step.");
             currentTileIndex = nextTileIndex;
             if (animator != null) animator.SetBool("IsWalking", false);
             yield break;
@@ -130,17 +106,15 @@ public class PlayerController : MonoBehaviour
 
         Vector3 direction = (targetPos - startPos);
         direction.y = 0;
-
         Quaternion targetRotation = startPos != targetPos ? Quaternion.LookRotation(direction.normalized) : transform.rotation;
 
         float journeyLength = Vector3.Distance(startPos, targetPos);
         float distanceCovered = 0f;
 
-        while (distanceCovered < journeyLength)
+        while (journeyLength > 0 && distanceCovered < journeyLength)
         {
             float stepDistance = moveSpeed * Time.deltaTime;
             distanceCovered += stepDistance;
-
             transform.position = Vector3.MoveTowards(transform.position, targetPos, stepDistance);
             transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, rotationSpeed * Time.deltaTime);
             yield return null;
@@ -150,9 +124,82 @@ public class PlayerController : MonoBehaviour
         transform.rotation = targetRotation;
         currentTileIndex = nextTileIndex;
 
-        if (animator != null)
+        if (animator != null) animator.SetBool("IsWalking", false);
+    }
+
+    public bool PlayerHasMonopoly(string groupName)
+    {
+        // 完美适配 Unity 6，不使用被弃用的 FindObjectsSortMode
+        TileData[] allTiles = Object.FindObjectsByType<TileData>(FindObjectsInactive.Exclude);
+        int totalInGroup = 0;
+        int ownedByPlayer = 0;
+
+        foreach (var tile in allTiles)
         {
-            animator.SetBool("IsWalking", false);
+            if (tile.colorGroup == groupName)
+            {
+                totalInGroup++;
+                if (tile.ownerName == "HENG JUN ZHE") ownedByPlayer++;
+            }
+        }
+        return totalInGroup > 0 && totalInGroup == ownedByPlayer;
+    }
+
+    private void TriggerCurrentTileEvent()
+    {
+        if (boardTiles == null || boardTiles.Length == 0) return;
+        Transform currentTileTransform = boardTiles[currentTileIndex];
+        if (currentTileTransform == null) return;
+
+        TileData tileData = currentTileTransform.GetComponent<TileData>();
+        currentLandedTile = tileData;
+
+        if (tileData == null)
+        {
+            DiceManager diceManager = Object.FindAnyObjectByType<DiceManager>();
+            if (diceManager != null) diceManager.ReadyForNextTurn();
+            return;
+        }
+
+        if (GameUIManager.Instance != null)
+        {
+            switch (tileData.tileType)
+            {
+                case TileType.CulturalBuilding:
+                    if (string.IsNullOrEmpty(tileData.ownerName))
+                    {
+                        GameUIManager.Instance.ShowEventCard(tileData.tileName, $"Cultural Building\nPurchase Cost: {tileData.purchaseCost} IP", true, false);
+                    }
+                    else if (tileData.ownerName == "HENG JUN ZHE")
+                    {
+                        bool hasMonopoly = PlayerHasMonopoly(tileData.colorGroup);
+                        if (hasMonopoly && tileData.buildingLevel < 3)
+                        {
+                            GameUIManager.Instance.ShowEventCard(tileData.tileName, $"Your Property (Monopoly!)\nUpgrade Cost: {tileData.upgradeCost} IP", false, true);
+                        }
+                        else
+                        {
+                            GameUIManager.Instance.ShowEventCard(tileData.tileName, "Your own property. Enjoy the rest!", false, false);
+                        }
+                    }
+                    else
+                    {
+                        GameUIManager.Instance.ShowEventCard(tileData.tileName, $"Owned by {tileData.ownerName}\nPay Rent: {tileData.baseRent} IP", false, false);
+                        currentIP -= tileData.baseRent;
+                        GameUIManager.Instance.UpdatePlayerHUD("HENG JUN ZHE", currentIP);
+                    }
+                    break;
+
+                case TileType.ChanceOrCommunity:
+                    GameUIManager.Instance.ShowEventCard("Celestial Fate", "Gain 150 Inspiration Points!", false, false);
+                    currentIP += 150;
+                    GameUIManager.Instance.UpdatePlayerHUD("HENG JUN ZHE", currentIP);
+                    break;
+
+                case TileType.CornerSpecial:
+                    GameUIManager.Instance.ShowEventCard(tileData.tileName, "Special Corner Zone.", false, false);
+                    break;
+            }
         }
     }
 }
