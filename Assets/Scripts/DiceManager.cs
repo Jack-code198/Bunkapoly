@@ -9,28 +9,29 @@ public class DiceManager : MonoBehaviour
     public Rigidbody[] diceRigidbodies;
     public Transform spawnPoint;
 
-    [Header("Camera References (drag in the three cameras)")]
+    [Header("Cameras")]
     public Camera mainCamera;
     public Camera diceCamera;
-    public Camera followCamera;
+    public Camera[] playerCameras;
+
+    [Header("Players")]
+    public PlayerController[] allPlayers;
+    private int currentPlayerIndex = 0;
 
     [Header("Audio")]
     public AudioClip diceRollSound;
     private AudioSource audioSource;
 
-    [Header("UI & Player")]
-    public TextMeshProUGUI promptText;
-    public PlayerController playerController;
-
     [Header("Dice Drop Settings")]
-    public float dropHeight = 15f;    // Drop height
-    public float maxHeightLimit = 20f;
-    public float dropDownForce = 25f; // Fast slam down
+    public float dropHeight = 15f;
+    public float dropDownForce = 25f;
 
     private bool isWaitingForInput = true;
     private bool isRolling = false;
     private bool isProcessingResult = false;
     private float rollTimer = 0f;
+
+    [HideInInspector] public PlayerController playerController;
 
     void Start()
     {
@@ -45,26 +46,33 @@ public class DiceManager : MonoBehaviour
                 {
                     diceRigidbodies[i].isKinematic = true;
                     diceRigidbodies[i].collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
-                    diceRigidbodies[i].interpolation = RigidbodyInterpolation.None;
                 }
             }
         }
-
-        SwitchCamera("Main");
-
-        if (promptText != null) promptText.gameObject.SetActive(true);
 
         if (GameUIManager.Instance != null && GameUIManager.Instance.rollDiceButton != null)
         {
             GameUIManager.Instance.rollDiceButton.onClick.AddListener(OnRollDiceButtonClicked);
         }
+
+        if (allPlayers != null && allPlayers.Length > 0)
+        {
+            currentPlayerIndex = 0;
+            if (GameUIManager.Instance != null)
+            {
+                GameUIManager.Instance.UpdateMyHUD(allPlayers[0].playerName, allPlayers[0].currentIP);
+            }
+            StartTurn();
+        }
     }
 
     void Update()
     {
-        if (isWaitingForInput && !isProcessingResult && Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame)
+        if (playerController == null) return;
+
+        if (isWaitingForInput && !isProcessingResult && !playerController.isBot && Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame)
         {
-            if (playerController != null && playerController.IsMoving) return;
+            if (playerController.IsMoving) return;
             StartCoroutine(RollSequence());
         }
 
@@ -88,23 +96,42 @@ public class DiceManager : MonoBehaviour
                 StartCoroutine(ProcessResultsAndMoveSequence());
             }
         }
+    }
 
-        if (diceRigidbodies != null)
+    public void StartTurn()
+    {
+        if (allPlayers.Length == 0) return;
+
+        playerController = allPlayers[currentPlayerIndex];
+
+        if (GameUIManager.Instance != null)
         {
-            foreach (var rb in diceRigidbodies)
+            if (playerController.isBot)
             {
-                if (rb != null && rb.transform.position.y > maxHeightLimit)
-                {
-                    rb.transform.position = new Vector3(rb.transform.position.x, maxHeightLimit, rb.transform.position.z);
-                    rb.linearVelocity = new Vector3(rb.linearVelocity.x, 0f, rb.linearVelocity.z);
-                }
+                SetRollButtonVisible(false);
             }
+            else
+            {
+                SetRollButtonVisible(true);
+            }
+        }
+
+        isWaitingForInput = true;
+        SwitchCamera("Main", currentPlayerIndex);
+    }
+
+    private IEnumerator BotAutoPlayRoutine()
+    {
+        yield return new WaitForSeconds(1.5f);
+        if (playerController.isBot && isWaitingForInput)
+        {
+            StartCoroutine(RollSequence());
         }
     }
 
     public void OnRollDiceButtonClicked()
     {
-        if (isWaitingForInput && !isProcessingResult)
+        if (isWaitingForInput && !isProcessingResult && !playerController.isBot)
         {
             if (playerController != null && playerController.IsMoving) return;
             StartCoroutine(RollSequence());
@@ -119,19 +146,15 @@ public class DiceManager : MonoBehaviour
         rollTimer = 0f;
 
         SetRollButtonVisible(false);
-        if (promptText != null) promptText.gameObject.SetActive(false);
-
-        SwitchCamera("Dice");
+        SwitchCamera("Dice", currentPlayerIndex);
         yield return null;
 
-        // Core: fully synchronized free fall, no extra physics stacking
         for (int i = 0; i < diceRigidbodies.Length; i++)
         {
             if (diceRigidbodies[i] != null)
             {
                 diceRigidbodies[i].isKinematic = true;
 
-                // Keep a small gap between them so they do not explode on spawn
                 float xOffset = i == 0 ? -0.8f : 0.8f;
                 Vector3 targetSpawnPos = (spawnPoint != null)
                     ? new Vector3(spawnPoint.position.x + xOffset, dropHeight, spawnPoint.position.z)
@@ -141,14 +164,9 @@ public class DiceManager : MonoBehaviour
                 diceRigidbodies[i].transform.rotation = Random.rotation;
 
                 diceRigidbodies[i].isKinematic = false;
-
-                // Give all dice an identical downward velocity to keep them synchronized
                 diceRigidbodies[i].linearVelocity = Vector3.down * dropDownForce;
-
-                // Key: cancel all initial rotation so they fall straight down and only start rolling on landing
                 diceRigidbodies[i].angularVelocity = Vector3.zero;
 
-                // Only apply spin force on landing
                 diceRigidbodies[i].AddTorque(new Vector3(Random.Range(-10f, 10f), Random.Range(-10f, 10f), Random.Range(-10f, 10f)), ForceMode.Impulse);
             }
         }
@@ -169,7 +187,7 @@ public class DiceManager : MonoBehaviour
             if (diceRigidbodies[i] != null) totalStepCount += GetDiceValue(diceRigidbodies[i].transform);
         }
 
-        SwitchCamera("Follow");
+        SwitchCamera("PlayerFollow", currentPlayerIndex);
         yield return null;
 
         if (playerController != null)
@@ -179,18 +197,13 @@ public class DiceManager : MonoBehaviour
         }
 
         yield return new WaitForSeconds(0.2f);
-
         isProcessingResult = false;
-        SetRollButtonVisible(false);
     }
 
     public void ReadyForNextTurn()
     {
-        isWaitingForInput = true;
-        isProcessingResult = false;
-        SetRollButtonVisible(true);
-        if (promptText != null) promptText.gameObject.SetActive(true);
-        SwitchCamera("Main");
+        currentPlayerIndex = (currentPlayerIndex + 1) % allPlayers.Length;
+        StartTurn();
     }
 
     private void SetRollButtonVisible(bool visible)
@@ -220,15 +233,69 @@ public class DiceManager : MonoBehaviour
         return bestValue;
     }
 
-    private void SwitchCamera(string camType)
+    private void SwitchCamera(string mode, int playerIdx)
     {
-        if (mainCamera != null) mainCamera.enabled = false;
-        if (diceCamera != null) diceCamera.enabled = false;
-        if (followCamera != null) followCamera.enabled = false;
+        if (mainCamera != null) mainCamera.gameObject.SetActive(false);
+        if (diceCamera != null) diceCamera.gameObject.SetActive(false);
+        if (playerCameras != null)
+        {
+            foreach (var cam in playerCameras)
+            {
+                if (cam != null) cam.gameObject.SetActive(false);
+            }
+        }
 
-        if (camType == "Main" && mainCamera != null) mainCamera.enabled = true;
-        if (camType == "Dice" && diceCamera != null) diceCamera.enabled = true;
-        if (camType == "Follow" && followCamera != null) followCamera.enabled = true;
+        // 1. Only show the center turn message and all players IP panel when the Main Camera is active
+        if (mode == "Main")
+        {
+            if (mainCamera != null) mainCamera.gameObject.SetActive(true);
+
+            if (GameUIManager.Instance != null)
+            {
+                if (playerController.isBot)
+                {
+                    GameUIManager.Instance.SetCenterTurnMessage($"Turn: {playerController.playerName} (AI)");
+                }
+                else
+                {
+                    GameUIManager.Instance.SetCenterTurnMessage($"Your Turn ({playerController.playerName})");
+                }
+
+                // Display the panel containing all players IP balances
+                GameUIManager.Instance.ShowOtherPlayersIPPanel(allPlayers);
+            }
+
+            if (playerController.isBot)
+            {
+                StopAllCoroutines();
+                StartCoroutine(BotAutoPlayRoutine());
+            }
+        }
+        // 2. Automatically hide the center turn message and IP panel when switching to DiceCamera or PlayerFollow
+        else
+        {
+            if (mode == "Dice")
+            {
+                if (diceCamera != null) diceCamera.gameObject.SetActive(true);
+            }
+            else if (mode == "PlayerFollow")
+            {
+                if (playerCameras != null && playerIdx >= 0 && playerIdx < playerCameras.Length && playerCameras[playerIdx] != null)
+                {
+                    playerCameras[playerIdx].gameObject.SetActive(true);
+                }
+                else
+                {
+                    if (mainCamera != null) mainCamera.gameObject.SetActive(true);
+                }
+            }
+
+            if (GameUIManager.Instance != null)
+            {
+                GameUIManager.Instance.HideCenterTurnMessage();
+                GameUIManager.Instance.HideOtherPlayersIPPanel();
+            }
+        }
     }
 
     private struct FaceMap { public Vector3 dir; public int val; }

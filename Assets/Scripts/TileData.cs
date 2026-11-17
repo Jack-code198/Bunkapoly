@@ -21,16 +21,27 @@ public class TileData : MonoBehaviour
 
     private Renderer tileRenderer;
 
-    void Start()
+    void Awake()
     {
         tileRenderer = GetComponent<Renderer>();
+    }
+
+    void Start()
+    {
+        if (tileRenderer == null) tileRenderer = GetComponent<Renderer>();
         RefreshTileUI();
     }
 
+    // Fully color the tile material to match the property owner
     public void SetPropertyOwner(string name, Color ownerColor)
     {
         ownerName = name;
-        if (tileRenderer != null) tileRenderer.material.color = ownerColor;
+        if (tileRenderer == null) tileRenderer = GetComponent<Renderer>();
+
+        if (tileRenderer != null)
+        {
+            tileRenderer.material.color = ownerColor;
+        }
         RefreshTileUI();
     }
 
