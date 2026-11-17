@@ -3,10 +3,15 @@ using System.Collections;
 
 public class PlayerController : MonoBehaviour
 {
+    [Header("Player Setup")]
+    public bool isBot = false;
+    public string playerName = "Player 1";
+    public int playerID = 0;
+
     [Header("Board & Movement")]
     public BoardGenerator boardGenerator;
     public int currentTileIndex = 0;
-    public float moveSpeed = 100f;
+    public float moveSpeed = 10f;
     public float rotationSpeed = 10f;
     public float yOffset = 0.0f;
 
@@ -32,9 +37,9 @@ public class PlayerController : MonoBehaviour
         InitializeBoardPath();
         SetPlayerColor(playerColor);
 
-        if (GameUIManager.Instance != null)
+        if (!isBot && GameUIManager.Instance != null)
         {
-            GameUIManager.Instance.UpdatePlayerHUD("HENG JUN ZHE", currentIP);
+            GameUIManager.Instance.UpdatePlayerHUD(playerName, currentIP);
         }
     }
 
@@ -64,6 +69,14 @@ public class PlayerController : MonoBehaviour
         Vector3 targetPos = tile.position;
         Renderer tileRenderer = tile.GetComponent<Renderer>();
         if (tileRenderer != null) targetPos.y = tileRenderer.bounds.max.y + yOffset;
+
+        Vector3 offset = Vector3.zero;
+        if (playerID == 0) offset = new Vector3(-0.15f, 0, -0.15f);
+        else if (playerID == 1) offset = new Vector3(0.15f, 0, -0.15f);
+        else if (playerID == 2) offset = new Vector3(-0.15f, 0, 0.15f);
+        else if (playerID == 3) offset = new Vector3(0.15f, 0, 0.15f);
+
+        targetPos += offset;
         return targetPos;
     }
 
@@ -129,7 +142,6 @@ public class PlayerController : MonoBehaviour
 
     public bool PlayerHasMonopoly(string groupName)
     {
-        // Fully compatible with Unity 6, does not use the deprecated FindObjectsSortMode
         TileData[] allTiles = Object.FindObjectsByType<TileData>(FindObjectsInactive.Exclude);
         int totalInGroup = 0;
         int ownedByPlayer = 0;
@@ -139,7 +151,7 @@ public class PlayerController : MonoBehaviour
             if (tile.colorGroup == groupName)
             {
                 totalInGroup++;
-                if (tile.ownerName == "HENG JUN ZHE") ownedByPlayer++;
+                if (tile.ownerName == playerName) ownedByPlayer++;
             }
         }
         return totalInGroup > 0 && totalInGroup == ownedByPlayer;
@@ -156,11 +168,44 @@ public class PlayerController : MonoBehaviour
 
         if (tileData == null)
         {
-            DiceManager diceManager = Object.FindAnyObjectByType<DiceManager>();
-            if (diceManager != null) diceManager.ReadyForNextTurn();
+            FinishTurnDirectly();
             return;
         }
 
+        // Bot automated logic: auto evaluation, purchasing, coloring, and rent deduction
+        if (isBot)
+        {
+            Debug.Log($"[AI Bot] {playerName} landed on {tileData.tileName}");
+
+            if (tileData.tileType == TileType.CulturalBuilding)
+            {
+                if (string.IsNullOrEmpty(tileData.ownerName))
+                {
+                    if (currentIP >= tileData.purchaseCost)
+                    {
+                        currentIP -= tileData.purchaseCost;
+                        tileData.SetPropertyOwner(playerName, playerColor);
+                        Debug.Log($"[AI Purchase] {playerName} automatically bought {tileData.tileName} for {tileData.purchaseCost} IP.");
+                    }
+                }
+                else if (tileData.ownerName != playerName)
+                {
+                    currentIP -= tileData.baseRent;
+                    if (currentIP < 0) currentIP = 0;
+                    Debug.Log($"[AI Rent] {playerName} paid rent {tileData.baseRent} to {tileData.ownerName}.");
+                }
+            }
+            else if (tileData.tileType == TileType.ChanceOrCommunity)
+            {
+                currentIP += 150;
+            }
+
+            // Wait 1.5 seconds after AI action before passing the turn to the next player
+            Invoke("FinishTurnDirectly", 1.5f);
+            return;
+        }
+
+        // Human player logic: prompt corresponding UI action cards
         if (GameUIManager.Instance != null)
         {
             switch (tileData.tileType)
@@ -170,36 +215,64 @@ public class PlayerController : MonoBehaviour
                     {
                         GameUIManager.Instance.ShowEventCard(tileData.tileName, $"Cultural Building\nPurchase Cost: {tileData.purchaseCost} IP", true, false);
                     }
-                    else if (tileData.ownerName == "HENG JUN ZHE")
+                    else if (tileData.ownerName == playerName)
                     {
                         bool hasMonopoly = PlayerHasMonopoly(tileData.colorGroup);
                         if (hasMonopoly && tileData.buildingLevel < 3)
                         {
-                            GameUIManager.Instance.ShowEventCard(tileData.tileName, $"Your Property (Monopoly!)\nUpgrade Cost: {tileData.upgradeCost} IP", false, true);
+                            GameUIManager.Instance.ShowEventCard(tileData.tileName, $"Your Property (Monopoly)\nUpgrade Cost: {tileData.upgradeCost} IP", false, true);
                         }
                         else
                         {
-                            GameUIManager.Instance.ShowEventCard(tileData.tileName, "Your own property. Enjoy the rest!", false, false);
+                            GameUIManager.Instance.ShowEventCard(tileData.tileName, "Your own property.", false, false);
                         }
                     }
                     else
                     {
                         GameUIManager.Instance.ShowEventCard(tileData.tileName, $"Owned by {tileData.ownerName}\nPay Rent: {tileData.baseRent} IP", false, false);
                         currentIP -= tileData.baseRent;
-                        GameUIManager.Instance.UpdatePlayerHUD("HENG JUN ZHE", currentIP);
+                        GameUIManager.Instance.UpdatePlayerHUD(playerName, currentIP);
+                        CheckBankruptcy();
                     }
                     break;
 
                 case TileType.ChanceOrCommunity:
                     GameUIManager.Instance.ShowEventCard("Celestial Fate", "Gain 150 Inspiration Points!", false, false);
                     currentIP += 150;
-                    GameUIManager.Instance.UpdatePlayerHUD("HENG JUN ZHE", currentIP);
+                    GameUIManager.Instance.UpdatePlayerHUD(playerName, currentIP);
+                    CheckVictory();
                     break;
 
                 case TileType.CornerSpecial:
                     GameUIManager.Instance.ShowEventCard(tileData.tileName, "Special Corner Zone.", false, false);
                     break;
             }
+        }
+    }
+
+    private void FinishTurnDirectly()
+    {
+        DiceManager diceManager = Object.FindAnyObjectByType<DiceManager>();
+        if (diceManager != null) diceManager.ReadyForNextTurn();
+    }
+
+    private void CheckBankruptcy()
+    {
+        if (currentIP < 0)
+        {
+            currentIP = 0;
+            GameUIManager.Instance.UpdatePlayerHUD(playerName, currentIP);
+            GameUIManager.Instance.ShowNotification("Game Over: You are bankrupt");
+            Time.timeScale = 0f;
+        }
+    }
+
+    private void CheckVictory()
+    {
+        if (currentIP >= 3000)
+        {
+            GameUIManager.Instance.ShowNotification("You Win: Reached 3000 IP");
+            Time.timeScale = 0f;
         }
     }
 }
