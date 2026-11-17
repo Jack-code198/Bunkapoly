@@ -9,7 +9,7 @@ public class BoardGenerator : MonoBehaviour
     [Header("Board Settings")]
     public int totalTiles = 40;
 
-    [Header("Tile Dimensions (格子尺寸)")]
+    [Header("Tile Dimensions")]
     public float tileDepth = 2.2f;
     public float cornerSize = 2.2f;
     public float sideWidth = 1.4f;
@@ -53,7 +53,7 @@ public class BoardGenerator : MonoBehaviour
         float innerSize = sideTotalLength - (tileDepth * 2f) - (spacing * 2f);
         float innerHalfBoard = innerSize / 2f;
 
-        // 1. 黑色大底板
+        // 1. Large black base plate
         GameObject blackBase = GameObject.CreatePrimitive(PrimitiveType.Quad);
         blackBase.name = "BlackBase";
         blackBase.transform.position = transform.position + new Vector3(0, -0.05f, 0);
@@ -63,7 +63,7 @@ public class BoardGenerator : MonoBehaviour
         blackBase.GetComponent<Renderer>().material = matBlack;
         DestroyImmediate(blackBase.GetComponent<Collider>());
 
-        // 2. 中心底板
+        // 2. Center platform
         GameObject centerPlatform = GameObject.CreatePrimitive(PrimitiveType.Quad);
         centerPlatform.name = "CenterPlatform";
         centerPlatform.transform.position = transform.position + new Vector3(0, -0.04f, 0);
@@ -75,7 +75,7 @@ public class BoardGenerator : MonoBehaviour
         else centerPlatform.GetComponent<Renderer>().sharedMaterial = new Material(Shader.Find("Universal Render Pipeline/Lit")) { color = new Color(0.95f, 0.95f, 0.9f) };
         DestroyImmediate(centerPlatform.GetComponent<Collider>());
 
-        // 3. 生成四面超高空气墙
+        // 3. Generate four ultra-high invisible walls
         float wallHeight = 20f;
         float wallThickness = 2f;
         float wallPos = innerHalfBoard - 0.1f;
@@ -85,7 +85,7 @@ public class BoardGenerator : MonoBehaviour
         CreateInvisibleWall("AirWall_Left", new Vector3(-wallPos, 0, 0), new Vector3(wallThickness, wallHeight, innerSize + 4f), wallHeight);
         CreateInvisibleWall("AirWall_Right", new Vector3(wallPos, 0, 0), new Vector3(wallThickness, wallHeight, innerSize + 4f), wallHeight);
 
-        // 4. 透明地板（接住骰子）
+        // 4. Transparent floor (to catch the dice)
         GameObject floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
         floor.name = "DiceFloor";
         floor.transform.position = transform.position + new Vector3(0, -0.1f, 0);
@@ -93,7 +93,7 @@ public class BoardGenerator : MonoBehaviour
         floor.transform.SetParent(transform);
         DestroyImmediate(floor.GetComponent<Renderer>());
 
-        // 5. 生成格子
+        // 5. Generate tiles
         float cornerCenterOffset = halfBoard - cornerSize / 2f;
         float tileCenterOffset = halfBoard - tileDepth / 2f;
 

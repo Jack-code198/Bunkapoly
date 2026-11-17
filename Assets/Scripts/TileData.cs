@@ -16,7 +16,7 @@ public class TileData : MonoBehaviour
     public int buildingLevel = 0;
     public string ownerName = "";
 
-    [Header("拖入你预制体里的文字")]
+    [Header("Drag in the text from your prefab")]
     public TextMeshProUGUI nameText;
 
     private Renderer tileRenderer;

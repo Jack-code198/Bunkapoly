@@ -15,7 +15,7 @@ public class GameUIManager : MonoBehaviour
     public TextMeshProUGUI cardTitleText;
     public TextMeshProUGUI cardDescriptionText;
 
-    [Header("Action Buttons (如果这里没连线，代码会自动生成)")]
+    [Header("Action Buttons (if not linked here, the code will find them automatically)")]
     public Button buyButton;
     public Button cancelButton;
     public Button upgradeButton;
@@ -34,7 +34,7 @@ public class GameUIManager : MonoBehaviour
         FindButtons();
     }
 
-    // 寻找按钮并绑定
+    // Find the buttons and bind them
     private void FindButtons()
     {
         if (eventCardPanel == null) return;
@@ -63,7 +63,7 @@ public class GameUIManager : MonoBehaviour
                 player.currentIP -= tile.purchaseCost;
                 UpdatePlayerHUD("HENG JUN ZHE", player.currentIP);
                 tile.SetPropertyOwner("HENG JUN ZHE", player.playerColor);
-                Debug.Log("💰 购买成功！");
+                Debug.Log("Purchase successful!");
             }
         }
         HideEventCard();
@@ -113,10 +113,10 @@ public class GameUIManager : MonoBehaviour
             if (cardTitleText != null) cardTitleText.text = title;
             if (cardDescriptionText != null) cardDescriptionText.text = description;
 
-            // 如果找不到按钮，再次尝试寻找
+            // If the buttons are not found, try finding them again
             if (buyButton == null) FindButtons();
 
-            // 开始排版
+            // Start laying out
             if (buyButton != null)
             {
                 buyButton.gameObject.SetActive(showBuy);
