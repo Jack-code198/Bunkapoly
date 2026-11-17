@@ -9,7 +9,7 @@ public class DiceManager : MonoBehaviour
     public Rigidbody[] diceRigidbodies;
     public Transform spawnPoint;
 
-    [Header("Camera References (拖入三个相机)")]
+    [Header("Camera References (drag in the three cameras)")]
     public Camera mainCamera;
     public Camera diceCamera;
     public Camera followCamera;
@@ -23,9 +23,9 @@ public class DiceManager : MonoBehaviour
     public PlayerController playerController;
 
     [Header("Dice Drop Settings")]
-    public float dropHeight = 15f;    // 下落高度
+    public float dropHeight = 15f;    // Drop height
     public float maxHeightLimit = 20f;
-    public float dropDownForce = 25f; // 高速砸下
+    public float dropDownForce = 25f; // Fast slam down
 
     private bool isWaitingForInput = true;
     private bool isRolling = false;
@@ -124,14 +124,14 @@ public class DiceManager : MonoBehaviour
         SwitchCamera("Dice");
         yield return null;
 
-        // 🌟 核心：完全同步的重力落体，不再做任何物理叠加
+        // Core: fully synchronized free fall, no extra physics stacking
         for (int i = 0; i < diceRigidbodies.Length; i++)
         {
             if (diceRigidbodies[i] != null)
             {
                 diceRigidbodies[i].isKinematic = true;
 
-                // 让它们保持一点点距离，防止刚出生就物理爆炸
+                // Keep a small gap between them so they do not explode on spawn
                 float xOffset = i == 0 ? -0.8f : 0.8f;
                 Vector3 targetSpawnPos = (spawnPoint != null)
                     ? new Vector3(spawnPoint.position.x + xOffset, dropHeight, spawnPoint.position.z)
@@ -142,13 +142,13 @@ public class DiceManager : MonoBehaviour
 
                 diceRigidbodies[i].isKinematic = false;
 
-                // 给所有骰子赋予完全相同的向下速度，保证同步！
+                // Give all dice an identical downward velocity to keep them synchronized
                 diceRigidbodies[i].linearVelocity = Vector3.down * dropDownForce;
 
-                // 🌟 关键：取消所有初始旋转，让它们直直地砸下去，落地后才开始翻滚
+                // Key: cancel all initial rotation so they fall straight down and only start rolling on landing
                 diceRigidbodies[i].angularVelocity = Vector3.zero;
 
-                // 落地时才给旋转力
+                // Only apply spin force on landing
                 diceRigidbodies[i].AddTorque(new Vector3(Random.Range(-10f, 10f), Random.Range(-10f, 10f), Random.Range(-10f, 10f)), ForceMode.Impulse);
             }
         }

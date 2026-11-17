@@ -129,7 +129,7 @@ public class PlayerController : MonoBehaviour
 
     public bool PlayerHasMonopoly(string groupName)
     {
-        // 完美适配 Unity 6，不使用被弃用的 FindObjectsSortMode
+        // Fully compatible with Unity 6, does not use the deprecated FindObjectsSortMode
         TileData[] allTiles = Object.FindObjectsByType<TileData>(FindObjectsInactive.Exclude);
         int totalInGroup = 0;
         int ownedByPlayer = 0;
