@@ -244,7 +244,11 @@ public class PlayerController : MonoBehaviour
                     break;
 
                 case TileType.CornerSpecial:
-                    GameUIManager.Instance.ShowEventCard(tileData.tileName, "Special Corner Zone.", false, false);
+                    if (GameUIManager.Instance != null)
+                    {
+                        GameUIManager.Instance.ShowEventCard(tileData.tileName, "Special Corner Zone.", false, false);
+                    }
+                    Invoke("FinishTurnDirectly", 1.5f);
                     break;
             }
         }
