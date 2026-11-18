@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using TMPro;
 using System.Collections;
+using Unity.Cinemachine;
 
 public class DiceManager : MonoBehaviour
 {
@@ -9,10 +10,10 @@ public class DiceManager : MonoBehaviour
     public Rigidbody[] diceRigidbodies;
     public Transform spawnPoint;
 
-    [Header("Cameras")]
-    public Camera mainCamera;
-    public Camera diceCamera;
-    public Camera[] playerCameras;
+    [Header("Cinemachine Virtual Cameras")]
+    public CinemachineCamera vcamMain;
+    public CinemachineCamera vcamDice;
+    public CinemachineCamera[] vcamPlayers;
 
     [Header("Players")]
     public PlayerController[] allPlayers;
@@ -235,20 +236,21 @@ public class DiceManager : MonoBehaviour
 
     private void SwitchCamera(string mode, int playerIdx)
     {
-        if (mainCamera != null) mainCamera.gameObject.SetActive(false);
-        if (diceCamera != null) diceCamera.gameObject.SetActive(false);
-        if (playerCameras != null)
+        // Reset all virtual camera priorities to a low baseline value
+        if (vcamMain != null) vcamMain.Priority = 10;
+        if (vcamDice != null) vcamDice.Priority = 10;
+        if (vcamPlayers != null)
         {
-            foreach (var cam in playerCameras)
+            foreach (var cam in vcamPlayers)
             {
-                if (cam != null) cam.gameObject.SetActive(false);
+                if (cam != null) cam.Priority = 10;
             }
         }
 
-        // 1. Only show the center turn message and all players IP panel when the Main Camera is active
+        // Set the active camera priority higher (20) and manage UI state
         if (mode == "Main")
         {
-            if (mainCamera != null) mainCamera.gameObject.SetActive(true);
+            if (vcamMain != null) vcamMain.Priority = 20;
 
             if (GameUIManager.Instance != null)
             {
@@ -261,7 +263,6 @@ public class DiceManager : MonoBehaviour
                     GameUIManager.Instance.SetCenterTurnMessage($"Your Turn ({playerController.playerName})");
                 }
 
-                // Display the panel containing all players IP balances
                 GameUIManager.Instance.ShowOtherPlayersIPPanel(allPlayers);
             }
 
@@ -271,23 +272,25 @@ public class DiceManager : MonoBehaviour
                 StartCoroutine(BotAutoPlayRoutine());
             }
         }
-        // 2. Automatically hide the center turn message and IP panel when switching to DiceCamera or PlayerFollow
-        else
+        else if (mode == "Dice")
         {
-            if (mode == "Dice")
+            if (vcamDice != null) vcamDice.Priority = 20;
+
+            if (GameUIManager.Instance != null)
             {
-                if (diceCamera != null) diceCamera.gameObject.SetActive(true);
+                GameUIManager.Instance.HideCenterTurnMessage();
+                GameUIManager.Instance.HideOtherPlayersIPPanel();
             }
-            else if (mode == "PlayerFollow")
+        }
+        else if (mode == "PlayerFollow")
+        {
+            if (vcamPlayers != null && playerIdx >= 0 && playerIdx < vcamPlayers.Length && vcamPlayers[playerIdx] != null)
             {
-                if (playerCameras != null && playerIdx >= 0 && playerIdx < playerCameras.Length && playerCameras[playerIdx] != null)
-                {
-                    playerCameras[playerIdx].gameObject.SetActive(true);
-                }
-                else
-                {
-                    if (mainCamera != null) mainCamera.gameObject.SetActive(true);
-                }
+                vcamPlayers[playerIdx].Priority = 20;
+            }
+            else if (vcamMain != null)
+            {
+                vcamMain.Priority = 20;
             }
 
             if (GameUIManager.Instance != null)
