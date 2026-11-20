@@ -1,8 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
-using TMPro;
 using System.Collections;
-using Unity.Cinemachine;
 
 public class DiceManager : MonoBehaviour
 {
@@ -10,10 +8,8 @@ public class DiceManager : MonoBehaviour
     public Rigidbody[] diceRigidbodies;
     public Transform spawnPoint;
 
-    [Header("Cinemachine Virtual Cameras")]
-    public CinemachineCamera vcamMain;
-    public CinemachineCamera vcamDice;
-    public CinemachineCamera[] vcamPlayers;
+    [Header("Camera Controller")]
+    public BoardCameraController cameraController;
 
     [Header("Players")]
     public PlayerController[] allPlayers;
@@ -36,6 +32,11 @@ public class DiceManager : MonoBehaviour
 
     void Start()
     {
+        if (cameraController == null)
+        {
+            cameraController = GetComponent<BoardCameraController>();
+        }
+
         audioSource = GetComponent<AudioSource>();
         if (audioSource == null) audioSource = gameObject.AddComponent<AudioSource>();
 
@@ -105,9 +106,6 @@ public class DiceManager : MonoBehaviour
 
         playerController = allPlayers[currentPlayerIndex];
 
-        // =========================================================
-        // INTEGRATED LOGIC: Skip turn if the player has the flag set
-        // =========================================================
         if (playerController.skipNextTurn)
         {
             playerController.skipNextTurn = false;
@@ -117,22 +115,42 @@ public class DiceManager : MonoBehaviour
             Invoke(nameof(ReadyForNextTurn), 1.5f);
             return;
         }
-        // =========================================================
+
+        if (GameUIManager.Instance != null)
+        {
+            SetRollButtonVisible(!playerController.isBot);
+        }
+
+        isWaitingForInput = true;
+        ApplyTurnStartCameraAndUI();
+    }
+
+    private void ApplyTurnStartCameraAndUI()
+    {
+        if (cameraController != null)
+        {
+            cameraController.SetCameraMode("Main", currentPlayerIndex);
+        }
 
         if (GameUIManager.Instance != null)
         {
             if (playerController.isBot)
             {
-                SetRollButtonVisible(false);
+                GameUIManager.Instance.SetCenterTurnMessage($"Turn: {playerController.playerName} (AI)");
             }
             else
             {
-                SetRollButtonVisible(true);
+                GameUIManager.Instance.SetCenterTurnMessage($"Your Turn ({playerController.playerName})");
             }
+
+            GameUIManager.Instance.ShowOtherPlayersIPPanel(allPlayers);
         }
 
-        isWaitingForInput = true;
-        SwitchCamera("Main", currentPlayerIndex);
+        if (playerController.isBot)
+        {
+            StopAllCoroutines();
+            StartCoroutine(BotAutoPlayRoutine());
+        }
     }
 
     private IEnumerator BotAutoPlayRoutine()
@@ -161,7 +179,18 @@ public class DiceManager : MonoBehaviour
         rollTimer = 0f;
 
         SetRollButtonVisible(false);
-        SwitchCamera("Dice", currentPlayerIndex);
+
+        if (cameraController != null)
+        {
+            cameraController.SetCameraMode("Dice", currentPlayerIndex);
+        }
+
+        if (GameUIManager.Instance != null)
+        {
+            GameUIManager.Instance.HideCenterTurnMessage();
+            GameUIManager.Instance.HideOtherPlayersIPPanel();
+        }
+
         yield return null;
 
         for (int i = 0; i < diceRigidbodies.Length; i++)
@@ -202,7 +231,17 @@ public class DiceManager : MonoBehaviour
             if (diceRigidbodies[i] != null) totalStepCount += GetDiceValue(diceRigidbodies[i].transform);
         }
 
-        SwitchCamera("PlayerFollow", currentPlayerIndex);
+        if (cameraController != null)
+        {
+            cameraController.SetCameraMode("PlayerFollow", currentPlayerIndex);
+        }
+
+        if (GameUIManager.Instance != null)
+        {
+            GameUIManager.Instance.HideCenterTurnMessage();
+            GameUIManager.Instance.HideOtherPlayersIPPanel();
+        }
+
         yield return null;
 
         if (playerController != null)
@@ -217,12 +256,7 @@ public class DiceManager : MonoBehaviour
 
     public void ReadyForNextTurn()
     {
-        // =========================================================
-        // INTEGRATED LOGIC: Cancel pending invokes to prevent turn glitches
-        // =========================================================
         CancelInvoke(nameof(ReadyForNextTurn));
-        // =========================================================
-
         currentPlayerIndex = (currentPlayerIndex + 1) % allPlayers.Length;
         StartTurn();
     }
@@ -245,80 +279,14 @@ public class DiceManager : MonoBehaviour
             new FaceMap { dir = Vector3.right, val = 4 }, new FaceMap { dir = Vector3.left, val = 3 }
         };
 
-        int bestValue = 2; float maxDot = -999f;
+        int bestValue = 2;
+        float maxDot = -999f;
         foreach (var face in faces)
         {
             float dot = Vector3.Dot(diceTransform.TransformDirection(face.dir), Vector3.up);
             if (dot > maxDot) { maxDot = dot; bestValue = face.val; }
         }
         return bestValue;
-    }
-
-    private void SwitchCamera(string mode, int playerIdx)
-    {
-        // Reset all virtual camera priorities to a low baseline value
-        if (vcamMain != null) vcamMain.Priority = 10;
-        if (vcamDice != null) vcamDice.Priority = 10;
-        if (vcamPlayers != null)
-        {
-            foreach (var cam in vcamPlayers)
-            {
-                if (cam != null) cam.Priority = 10;
-            }
-        }
-
-        // Set the active camera priority higher (20) and manage UI state
-        if (mode == "Main")
-        {
-            if (vcamMain != null) vcamMain.Priority = 20;
-
-            if (GameUIManager.Instance != null)
-            {
-                if (playerController.isBot)
-                {
-                    GameUIManager.Instance.SetCenterTurnMessage($"Turn: {playerController.playerName} (AI)");
-                }
-                else
-                {
-                    GameUIManager.Instance.SetCenterTurnMessage($"Your Turn ({playerController.playerName})");
-                }
-
-                GameUIManager.Instance.ShowOtherPlayersIPPanel(allPlayers);
-            }
-
-            if (playerController.isBot)
-            {
-                StopAllCoroutines();
-                StartCoroutine(BotAutoPlayRoutine());
-            }
-        }
-        else if (mode == "Dice")
-        {
-            if (vcamDice != null) vcamDice.Priority = 20;
-
-            if (GameUIManager.Instance != null)
-            {
-                GameUIManager.Instance.HideCenterTurnMessage();
-                GameUIManager.Instance.HideOtherPlayersIPPanel();
-            }
-        }
-        else if (mode == "PlayerFollow")
-        {
-            if (vcamPlayers != null && playerIdx >= 0 && playerIdx < vcamPlayers.Length && vcamPlayers[playerIdx] != null)
-            {
-                vcamPlayers[playerIdx].Priority = 20;
-            }
-            else if (vcamMain != null)
-            {
-                vcamMain.Priority = 20;
-            }
-
-            if (GameUIManager.Instance != null)
-            {
-                GameUIManager.Instance.HideCenterTurnMessage();
-                GameUIManager.Instance.HideOtherPlayersIPPanel();
-            }
-        }
     }
 
     private struct FaceMap { public Vector3 dir; public int val; }

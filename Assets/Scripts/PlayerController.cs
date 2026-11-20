@@ -83,8 +83,6 @@ public class PlayerController : MonoBehaviour
         return targetPos;
     }
 
-    // ------- Public movement API -------
-
     public void MoveSteps(int stepCount)
     {
         if (boardTiles == null || boardTiles.Length == 0 || boardTiles[0] == null) InitializeBoardPath();
@@ -92,7 +90,6 @@ public class PlayerController : MonoBehaviour
         StartCoroutine(MoveMultipleStepsCoroutine(stepCount));
     }
 
-    /// <summary>Returns true if the player actually started moving (arrival will fire the destination tile's event).</summary>
     public bool MoveToTile(int targetIndex)
     {
         if (boardTiles == null || boardTiles.Length == 0 || boardTiles[0] == null) InitializeBoardPath();
@@ -103,7 +100,6 @@ public class PlayerController : MonoBehaviour
         return true;
     }
 
-    /// <summary>Instant teleport (used for jail). Fires the destination tile's event.</summary>
     public void TeleportToTile(int targetIndex)
     {
         if (boardTiles == null || boardTiles.Length == 0 || boardTiles[0] == null) InitializeBoardPath();
@@ -170,7 +166,6 @@ public class PlayerController : MonoBehaviour
         transform.rotation = targetRotation;
         currentTileIndex = nextTileIndex;
 
-        // Salary for passing START
         if (direction > 0 && currentTileIndex == 0)
         {
             currentIP += salaryOnPassingStart;
@@ -201,8 +196,6 @@ public class PlayerController : MonoBehaviour
         return totalInGroup > 0 && totalInGroup == ownedByPlayer;
     }
 
-    // ------- Tile landing / card trigger -------
-
     private void TriggerCurrentTileEvent()
     {
         if (boardTiles == null || boardTiles.Length == 0) return;
@@ -218,7 +211,6 @@ public class PlayerController : MonoBehaviour
             return;
         }
 
-        // ---------- BOT PATH ----------
         if (isBot)
         {
             Debug.Log($"[AI Bot] {playerName} landed on {tileData.tileName}");
@@ -253,12 +245,9 @@ public class PlayerController : MonoBehaviour
                 TriggerCardForBot();
                 return;
             }
-            else if (tileData.tileType == TileType.CornerSpecial && tileData.tileIndex == 30)
+            else if (tileData.tileType == TileType.CornerSpecial)
             {
-                // Bot GO TO JAIL
-                if (getOutOfJailCards > 0) getOutOfJailCards--;
-                else skipNextTurn = true;
-                TeleportToTile(10);
+                HandleCornerTileEffect(tileData, true);
                 return;
             }
 
@@ -266,7 +255,6 @@ public class PlayerController : MonoBehaviour
             return;
         }
 
-        // ---------- HUMAN PATH ----------
         if (GameUIManager.Instance != null)
         {
             switch (tileData.tileType)
@@ -305,19 +293,83 @@ public class PlayerController : MonoBehaviour
                     break;
 
                 case TileType.CornerSpecial:
-                    if (tileData.tileIndex == 30)
-                    {
-                        // GO TO JAIL corner — teleport, then jail tile's corner message appears
-                        if (getOutOfJailCards > 0) getOutOfJailCards--;
-                        else skipNextTurn = true;
-                        TeleportToTile(10);
-                    }
-                    else
-                    {
-                        GameUIManager.Instance.ShowEventCard(tileData.tileName, "Special Corner Zone.", false, false);
-                    }
+                    HandleCornerTileEffect(tileData, false);
                     break;
             }
+        }
+    }
+
+    private void HandleCornerTileEffect(TileData tileData, bool botMode)
+    {
+        switch (tileData.cornerType)
+        {
+            case CornerSpecialType.Start:
+                if (!botMode && GameUIManager.Instance != null)
+                {
+                    GameUIManager.Instance.ShowEventCard("START", "Starting point of the heritage board.", false, false);
+                }
+                else
+                {
+                    Invoke(nameof(FinishTurnDirectly), 1.0f);
+                }
+                break;
+
+            case CornerSpecialType.HeritageInspection:
+                currentIP -= tileData.inspectionPenaltyIP;
+                if (!botMode && GameUIManager.Instance != null)
+                {
+                    GameUIManager.Instance.UpdatePlayerHUD(playerName, currentIP);
+                    GameUIManager.Instance.ShowEventCard(
+                        "HERITAGE INSPECTION",
+                        $"Evaluation / Fine Zone\n-{tileData.inspectionPenaltyIP} IP",
+                        false, false);
+                    CheckBankruptcy();
+                }
+                else
+                {
+                    if (currentIP < 0) currentIP = 0;
+                    Invoke(nameof(FinishTurnDirectly), 1.5f);
+                }
+                break;
+
+            case CornerSpecialType.HeritageCourier:
+                if (botMode)
+                {
+                    TriggerCardForBot();
+                }
+                else
+                {
+                    TriggerCardForHuman();
+                }
+                break;
+
+            case CornerSpecialType.ExpeditionRetreat:
+                currentIP += tileData.retreatRewardIP;
+                if (!botMode && GameUIManager.Instance != null)
+                {
+                    GameUIManager.Instance.UpdatePlayerHUD(playerName, currentIP);
+                    GameUIManager.Instance.ShowEventCard(
+                        "EXPEDITION RETREAT",
+                        $"Study & Rest Zone\n+{tileData.retreatRewardIP} IP / turn",
+                        false, false);
+                    CheckVictory();
+                }
+                else
+                {
+                    Invoke(nameof(FinishTurnDirectly), 1.5f);
+                }
+                break;
+
+            default:
+                if (!botMode && GameUIManager.Instance != null)
+                {
+                    GameUIManager.Instance.ShowEventCard(tileData.tileName, "Special Corner Zone.", false, false);
+                }
+                else
+                {
+                    Invoke(nameof(FinishTurnDirectly), 1.5f);
+                }
+                break;
         }
     }
 
@@ -371,7 +423,6 @@ public class PlayerController : MonoBehaviour
         }, 1.5f);
     }
 
-    /// <summary>Applies all card effects. Returns true if the player started moving (arrival handles turn end).</summary>
     private bool ApplyCardEffects(CardData card)
     {
         if (card == null || card.effects == null) return false;
@@ -434,8 +485,8 @@ public class PlayerController : MonoBehaviour
                 {
                     if (getOutOfJailCards > 0) getOutOfJailCards--;
                     else skipNextTurn = true;
-                    TeleportToTile(moveTarget);   // fires CornerSpecial on tile 10
-                    return true;                  // destination handles turn end
+                    TeleportToTile(moveTarget);
+                    return true;
                 }
                 return MoveToTile(moveTarget);
             }
