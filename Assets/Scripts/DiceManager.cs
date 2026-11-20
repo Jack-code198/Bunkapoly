@@ -105,6 +105,20 @@ public class DiceManager : MonoBehaviour
 
         playerController = allPlayers[currentPlayerIndex];
 
+        // =========================================================
+        // INTEGRATED LOGIC: Skip turn if the player has the flag set
+        // =========================================================
+        if (playerController.skipNextTurn)
+        {
+            playerController.skipNextTurn = false;
+            if (GameUIManager.Instance != null)
+                GameUIManager.Instance.ShowNotification($"{playerController.playerName} skips a turn.");
+
+            Invoke(nameof(ReadyForNextTurn), 1.5f);
+            return;
+        }
+        // =========================================================
+
         if (GameUIManager.Instance != null)
         {
             if (playerController.isBot)
@@ -203,6 +217,12 @@ public class DiceManager : MonoBehaviour
 
     public void ReadyForNextTurn()
     {
+        // =========================================================
+        // INTEGRATED LOGIC: Cancel pending invokes to prevent turn glitches
+        // =========================================================
+        CancelInvoke(nameof(ReadyForNextTurn));
+        // =========================================================
+
         currentPlayerIndex = (currentPlayerIndex + 1) % allPlayers.Length;
         StartTurn();
     }
