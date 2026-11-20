@@ -14,6 +14,7 @@ public class PlayerController : MonoBehaviour
     public float moveSpeed = 10f;
     public float rotationSpeed = 10f;
     public float yOffset = 0.0f;
+    public int salaryOnPassingStart = 200;
 
     [Header("Player Econ & Visual")]
     public int currentIP = 2050;
@@ -22,6 +23,10 @@ public class PlayerController : MonoBehaviour
 
     [Header("Current State")]
     public TileData currentLandedTile;
+
+    [Header("Card / Status State")]
+    [HideInInspector] public bool skipNextTurn = false;
+    [HideInInspector] public int getOutOfJailCards = 0;
 
     private Animator animator;
     private Transform[] boardTiles;
@@ -38,9 +43,7 @@ public class PlayerController : MonoBehaviour
         SetPlayerColor(playerColor);
 
         if (!isBot && GameUIManager.Instance != null)
-        {
             GameUIManager.Instance.UpdatePlayerHUD(playerName, currentIP);
-        }
     }
 
     public void SetPlayerColor(Color newColor)
@@ -80,30 +83,58 @@ public class PlayerController : MonoBehaviour
         return targetPos;
     }
 
+    // ------- Public movement API -------
+
     public void MoveSteps(int stepCount)
     {
         if (boardTiles == null || boardTiles.Length == 0 || boardTiles[0] == null) InitializeBoardPath();
-        if (!isMoving) StartCoroutine(MoveMultipleStepsCoroutine(stepCount));
+        if (isMoving || stepCount == 0) return;
+        StartCoroutine(MoveMultipleStepsCoroutine(stepCount));
+    }
+
+    /// <summary>Returns true if the player actually started moving (arrival will fire the destination tile's event).</summary>
+    public bool MoveToTile(int targetIndex)
+    {
+        if (boardTiles == null || boardTiles.Length == 0 || boardTiles[0] == null) InitializeBoardPath();
+        if (boardTiles == null || boardTiles.Length == 0) return false;
+        int steps = (targetIndex - currentTileIndex + boardTiles.Length) % boardTiles.Length;
+        if (steps == 0) return false;
+        MoveSteps(steps);
+        return true;
+    }
+
+    /// <summary>Instant teleport (used for jail). Fires the destination tile's event.</summary>
+    public void TeleportToTile(int targetIndex)
+    {
+        if (boardTiles == null || boardTiles.Length == 0 || boardTiles[0] == null) InitializeBoardPath();
+        if (boardTiles == null || targetIndex < 0 || targetIndex >= boardTiles.Length) return;
+
+        currentTileIndex = targetIndex;
+        transform.position = GetTileTopPosition(boardTiles[targetIndex]);
+        TriggerCurrentTileEvent();
     }
 
     private IEnumerator MoveMultipleStepsCoroutine(int stepCount)
     {
         isMoving = true;
-        for (int step = 0; step < stepCount; step++)
+        int direction = stepCount >= 0 ? 1 : -1;
+        int steps = Mathf.Abs(stepCount);
+
+        for (int step = 0; step < steps; step++)
         {
-            yield return StartCoroutine(MoveSingleStepCoroutine());
+            yield return StartCoroutine(MoveSingleStepCoroutine(direction));
             yield return new WaitForSeconds(0.1f);
         }
         isMoving = false;
         TriggerCurrentTileEvent();
     }
 
-    private IEnumerator MoveSingleStepCoroutine()
+    private IEnumerator MoveSingleStepCoroutine(int direction)
     {
         int totalTiles = boardTiles.Length;
         if (animator != null) animator.SetBool("IsWalking", true);
 
-        int nextTileIndex = (currentTileIndex + 1) % totalTiles;
+        int nextTileIndex = (currentTileIndex + direction + totalTiles) % totalTiles;
         Transform targetTile = boardTiles[nextTileIndex];
 
         if (targetTile == null)
@@ -117,9 +148,11 @@ public class PlayerController : MonoBehaviour
         Vector3 targetPos = GetTileTopPosition(targetTile);
         targetPos.y = startPos.y;
 
-        Vector3 direction = (targetPos - startPos);
-        direction.y = 0;
-        Quaternion targetRotation = startPos != targetPos ? Quaternion.LookRotation(direction.normalized) : transform.rotation;
+        Vector3 directionVec = (targetPos - startPos);
+        directionVec.y = 0;
+        Quaternion targetRotation = directionVec.sqrMagnitude > 0.001f
+            ? Quaternion.LookRotation(directionVec.normalized)
+            : transform.rotation;
 
         float journeyLength = Vector3.Distance(startPos, targetPos);
         float distanceCovered = 0f;
@@ -136,6 +169,17 @@ public class PlayerController : MonoBehaviour
         transform.position = targetPos;
         transform.rotation = targetRotation;
         currentTileIndex = nextTileIndex;
+
+        // Salary for passing START
+        if (direction > 0 && currentTileIndex == 0)
+        {
+            currentIP += salaryOnPassingStart;
+            if (!isBot && GameUIManager.Instance != null)
+            {
+                GameUIManager.Instance.UpdatePlayerHUD(playerName, currentIP);
+                GameUIManager.Instance.ShowNotification($"Passed START: +{salaryOnPassingStart} IP");
+            }
+        }
 
         if (animator != null) animator.SetBool("IsWalking", false);
     }
@@ -157,6 +201,8 @@ public class PlayerController : MonoBehaviour
         return totalInGroup > 0 && totalInGroup == ownedByPlayer;
     }
 
+    // ------- Tile landing / card trigger -------
+
     private void TriggerCurrentTileEvent()
     {
         if (boardTiles == null || boardTiles.Length == 0) return;
@@ -172,7 +218,7 @@ public class PlayerController : MonoBehaviour
             return;
         }
 
-        // Bot automated logic: auto evaluation, purchasing, coloring, and rent deduction
+        // ---------- BOT PATH ----------
         if (isBot)
         {
             Debug.Log($"[AI Bot] {playerName} landed on {tileData.tileName}");
@@ -185,27 +231,42 @@ public class PlayerController : MonoBehaviour
                     {
                         currentIP -= tileData.purchaseCost;
                         tileData.SetPropertyOwner(playerName, playerColor);
-                        Debug.Log($"[AI Purchase] {playerName} automatically bought {tileData.tileName} for {tileData.purchaseCost} IP.");
+                        Debug.Log($"[AI Purchase] {playerName} bought {tileData.tileName} for {tileData.purchaseCost} IP.");
                     }
+                    Invoke(nameof(FinishTurnDirectly), 1.5f);
                 }
                 else if (tileData.ownerName != playerName)
                 {
                     currentIP -= tileData.baseRent;
                     if (currentIP < 0) currentIP = 0;
                     Debug.Log($"[AI Rent] {playerName} paid rent {tileData.baseRent} to {tileData.ownerName}.");
+                    Invoke(nameof(FinishTurnDirectly), 1.5f);
                 }
+                else
+                {
+                    Invoke(nameof(FinishTurnDirectly), 1.5f);
+                }
+                return;
             }
             else if (tileData.tileType == TileType.ChanceOrCommunity)
             {
-                currentIP += 150;
+                TriggerCardForBot();
+                return;
+            }
+            else if (tileData.tileType == TileType.CornerSpecial && tileData.tileIndex == 30)
+            {
+                // Bot GO TO JAIL
+                if (getOutOfJailCards > 0) getOutOfJailCards--;
+                else skipNextTurn = true;
+                TeleportToTile(10);
+                return;
             }
 
-            // Wait 1.5 seconds after AI action before passing the turn to the next player
-            Invoke("FinishTurnDirectly", 1.5f);
+            Invoke(nameof(FinishTurnDirectly), 1.5f);
             return;
         }
 
-        // Human player logic: prompt corresponding UI action cards
+        // ---------- HUMAN PATH ----------
         if (GameUIManager.Instance != null)
         {
             switch (tileData.tileType)
@@ -213,14 +274,16 @@ public class PlayerController : MonoBehaviour
                 case TileType.CulturalBuilding:
                     if (string.IsNullOrEmpty(tileData.ownerName))
                     {
-                        GameUIManager.Instance.ShowEventCard(tileData.tileName, $"Cultural Building\nPurchase Cost: {tileData.purchaseCost} IP", true, false);
+                        GameUIManager.Instance.ShowEventCard(tileData.tileName,
+                            $"Cultural Building\nPurchase Cost: {tileData.purchaseCost} IP", true, false);
                     }
                     else if (tileData.ownerName == playerName)
                     {
                         bool hasMonopoly = PlayerHasMonopoly(tileData.colorGroup);
                         if (hasMonopoly && tileData.buildingLevel < 3)
                         {
-                            GameUIManager.Instance.ShowEventCard(tileData.tileName, $"Your Property (Monopoly)\nUpgrade Cost: {tileData.upgradeCost} IP", false, true);
+                            GameUIManager.Instance.ShowEventCard(tileData.tileName,
+                                $"Your Property (Monopoly)\nUpgrade Cost: {tileData.upgradeCost} IP", false, true);
                         }
                         else
                         {
@@ -229,7 +292,8 @@ public class PlayerController : MonoBehaviour
                     }
                     else
                     {
-                        GameUIManager.Instance.ShowEventCard(tileData.tileName, $"Owned by {tileData.ownerName}\nPay Rent: {tileData.baseRent} IP", false, false);
+                        GameUIManager.Instance.ShowEventCard(tileData.tileName,
+                            $"Owned by {tileData.ownerName}\nPay Rent: {tileData.baseRent} IP", false, false);
                         currentIP -= tileData.baseRent;
                         GameUIManager.Instance.UpdatePlayerHUD(playerName, currentIP);
                         CheckBankruptcy();
@@ -237,21 +301,178 @@ public class PlayerController : MonoBehaviour
                     break;
 
                 case TileType.ChanceOrCommunity:
-                    GameUIManager.Instance.ShowEventCard("Celestial Fate", "Gain 150 Inspiration Points!", false, false);
-                    currentIP += 150;
-                    GameUIManager.Instance.UpdatePlayerHUD(playerName, currentIP);
-                    CheckVictory();
+                    TriggerCardForHuman();
                     break;
 
                 case TileType.CornerSpecial:
-                    if (GameUIManager.Instance != null)
+                    if (tileData.tileIndex == 30)
+                    {
+                        // GO TO JAIL corner — teleport, then jail tile's corner message appears
+                        if (getOutOfJailCards > 0) getOutOfJailCards--;
+                        else skipNextTurn = true;
+                        TeleportToTile(10);
+                    }
+                    else
                     {
                         GameUIManager.Instance.ShowEventCard(tileData.tileName, "Special Corner Zone.", false, false);
                     }
-                    Invoke("FinishTurnDirectly", 1.5f);
                     break;
             }
         }
+    }
+
+    private CardDeck DeckForTile(int tileIndex) =>
+        ((tileIndex / 10) % 2 == 0) ? CardDeck.Chance : CardDeck.Community;
+
+    private void TriggerCardForHuman()
+    {
+        if (CardDeckManager.Instance == null || CardEventUI.Instance == null)
+        {
+            currentIP += 150;
+            if (GameUIManager.Instance != null)
+            {
+                GameUIManager.Instance.UpdatePlayerHUD(playerName, currentIP);
+                GameUIManager.Instance.ShowNotification("Fate smiles: +150 IP");
+            }
+            FinishTurnDirectly();
+            return;
+        }
+
+        CardData card = CardDeckManager.Instance.Draw(DeckForTile(currentTileIndex));
+        if (card == null) { FinishTurnDirectly(); return; }
+
+        CardEventUI.Instance.ShowCard(card, () =>
+        {
+            bool moved = ApplyCardEffects(card);
+            if (!moved)
+            {
+                CheckBankruptcy();
+                CheckVictory();
+                FinishTurnDirectly();
+            }
+        });
+    }
+
+    private void TriggerCardForBot()
+    {
+        if (CardDeckManager.Instance == null || CardEventUI.Instance == null)
+        {
+            Invoke(nameof(FinishTurnDirectly), 1.5f);
+            return;
+        }
+
+        CardData card = CardDeckManager.Instance.Draw(DeckForTile(currentTileIndex));
+        if (card == null) { Invoke(nameof(FinishTurnDirectly), 1.5f); return; }
+
+        CardEventUI.Instance.ShowCard(card, () =>
+        {
+            bool moved = ApplyCardEffects(card);
+            if (!moved) Invoke(nameof(FinishTurnDirectly), 1.5f);
+        }, 1.5f);
+    }
+
+    /// <summary>Applies all card effects. Returns true if the player started moving (arrival handles turn end).</summary>
+    private bool ApplyCardEffects(CardData card)
+    {
+        if (card == null || card.effects == null) return false;
+
+        bool willMove = false;
+        bool useMoveTarget = false;
+        int moveSteps = 0;
+        int moveTarget = -1;
+        bool isJailMove = false;
+
+        foreach (var eff in card.effects)
+        {
+            if (eff == null) continue;
+            switch (eff.type)
+            {
+                case CardEffectType.Money:
+                    currentIP += eff.value;
+                    break;
+                case CardEffectType.MoveSteps:
+                    willMove = true;
+                    moveSteps = eff.value;
+                    break;
+                case CardEffectType.MoveToTile:
+                    willMove = true;
+                    useMoveTarget = true;
+                    moveTarget = eff.value;
+                    break;
+                case CardEffectType.GoToJail:
+                    willMove = true;
+                    useMoveTarget = true;
+                    moveTarget = 10;
+                    isJailMove = true;
+                    break;
+                case CardEffectType.GetOutOfJail:
+                    getOutOfJailCards++;
+                    break;
+                case CardEffectType.SkipTurn:
+                    skipNextTurn = true;
+                    break;
+                case CardEffectType.CollectFromEachPlayer:
+                    CollectFromOthers(eff.value);
+                    break;
+                case CardEffectType.PayEachPlayer:
+                    PayOthers(eff.value);
+                    break;
+                case CardEffectType.Custom:
+                    CardEvents.RaiseCustom(eff.customKey, this);
+                    break;
+            }
+        }
+
+        if (GameUIManager.Instance != null)
+            GameUIManager.Instance.UpdatePlayerHUD(playerName, currentIP);
+
+        if (willMove)
+        {
+            if (useMoveTarget)
+            {
+                if (isJailMove)
+                {
+                    if (getOutOfJailCards > 0) getOutOfJailCards--;
+                    else skipNextTurn = true;
+                    TeleportToTile(moveTarget);   // fires CornerSpecial on tile 10
+                    return true;                  // destination handles turn end
+                }
+                return MoveToTile(moveTarget);
+            }
+            if (moveSteps != 0)
+            {
+                MoveSteps(moveSteps);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void CollectFromOthers(int amount)
+    {
+        var all = Object.FindObjectsByType<PlayerController>(FindObjectsSortMode.None);
+        foreach (var p in all)
+        {
+            if (p == null || p == this) continue;
+            p.currentIP = Mathf.Max(0, p.currentIP - amount);
+            currentIP += amount;
+        }
+        if (GameUIManager.Instance != null)
+            GameUIManager.Instance.ShowNotification($"{playerName} collected {amount} IP from each player");
+    }
+
+    private void PayOthers(int amount)
+    {
+        var all = Object.FindObjectsByType<PlayerController>(FindObjectsSortMode.None);
+        foreach (var p in all)
+        {
+            if (p == null || p == this) continue;
+            p.currentIP += amount;
+            currentIP -= amount;
+        }
+        if (currentIP < 0) currentIP = 0;
+        if (GameUIManager.Instance != null)
+            GameUIManager.Instance.ShowNotification($"{playerName} paid {amount} IP to each player");
     }
 
     private void FinishTurnDirectly()
