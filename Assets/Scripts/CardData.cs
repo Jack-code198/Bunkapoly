@@ -21,6 +21,8 @@ public class CardData : ScriptableObject
 {
     public CardDeck deck = CardDeck.Chance;
     public string title = "Chance";
+    public Sprite cardArtwork;
+    public Sprite cardBackArtwork;
 
     [TextArea(2, 4)]
     public string message = "You found a lucky coin! Collect 100 IP.";

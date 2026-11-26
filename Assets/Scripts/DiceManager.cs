@@ -11,6 +11,9 @@ public class DiceManager : MonoBehaviour
     [Header("Camera Controller")]
     public BoardCameraController cameraController;
 
+    [Header("Action UI To Hide Outside Main Camera")]
+    public PlayerActionsAndTabUI playerActionsAndTabUI;
+
     [Header("Players")]
     public PlayerController[] allPlayers;
     private int currentPlayerIndex = 0;
@@ -27,6 +30,7 @@ public class DiceManager : MonoBehaviour
     private bool isRolling = false;
     private bool isProcessingResult = false;
     private float rollTimer = 0f;
+    private Coroutine activeTurnRoutine;
 
     [HideInInspector] public PlayerController playerController;
 
@@ -35,6 +39,11 @@ public class DiceManager : MonoBehaviour
         if (cameraController == null)
         {
             cameraController = GetComponent<BoardCameraController>();
+        }
+
+        if (playerActionsAndTabUI == null)
+        {
+            playerActionsAndTabUI = Object.FindAnyObjectByType<PlayerActionsAndTabUI>();
         }
 
         audioSource = GetComponent<AudioSource>();
@@ -54,13 +63,14 @@ public class DiceManager : MonoBehaviour
 
         if (GameUIManager.Instance != null && GameUIManager.Instance.rollDiceButton != null)
         {
+            GameUIManager.Instance.rollDiceButton.onClick.RemoveAllListeners();
             GameUIManager.Instance.rollDiceButton.onClick.AddListener(OnRollDiceButtonClicked);
         }
 
         if (allPlayers != null && allPlayers.Length > 0)
         {
             currentPlayerIndex = 0;
-            if (GameUIManager.Instance != null)
+            if (GameUIManager.Instance != null && allPlayers[0] != null)
             {
                 GameUIManager.Instance.UpdateMyHUD(allPlayers[0].playerName, allPlayers[0].currentIP);
             }
@@ -75,7 +85,7 @@ public class DiceManager : MonoBehaviour
         if (isWaitingForInput && !isProcessingResult && !playerController.isBot && Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame)
         {
             if (playerController.IsMoving) return;
-            StartCoroutine(RollSequence());
+            StartTurnRoutine(RollSequence());
         }
 
         if (isRolling)
@@ -95,16 +105,35 @@ public class DiceManager : MonoBehaviour
             {
                 isRolling = false;
                 isProcessingResult = true;
-                StartCoroutine(ProcessResultsAndMoveSequence());
+                StartTurnRoutine(ProcessResultsAndMoveSequence());
             }
         }
     }
 
+    private void StartTurnRoutine(IEnumerator routine)
+    {
+        if (activeTurnRoutine != null)
+        {
+            StopCoroutine(activeTurnRoutine);
+            activeTurnRoutine = null;
+        }
+        activeTurnRoutine = StartCoroutine(routine);
+    }
+
     public void StartTurn()
     {
-        if (allPlayers.Length == 0) return;
+        if (allPlayers == null || allPlayers.Length == 0) return;
+
+        isRolling = false;
+        isProcessingResult = false;
+        rollTimer = 0f;
 
         playerController = allPlayers[currentPlayerIndex];
+        if (playerController == null)
+        {
+            ReadyForNextTurn();
+            return;
+        }
 
         if (playerController.skipNextTurn)
         {
@@ -125,49 +154,102 @@ public class DiceManager : MonoBehaviour
         ApplyTurnStartCameraAndUI();
     }
 
-    private void ApplyTurnStartCameraAndUI()
+    private void ApplyCameraModeAndUI(string mode)
     {
         if (cameraController != null)
         {
-            cameraController.SetCameraMode("Main", currentPlayerIndex);
+            cameraController.SetCameraMode(mode, currentPlayerIndex);
         }
+
+        bool isMainCamera = mode == "Main";
+        bool showPlayerActionButtons = isMainCamera && playerController != null && !playerController.isBot;
+
+        SetActionButtonsVisible(showPlayerActionButtons);
 
         if (GameUIManager.Instance != null)
         {
-            if (playerController.isBot)
+            GameUIManager.Instance.SetMainCameraMode(isMainCamera);
+
+            if (isMainCamera && playerController != null)
             {
-                GameUIManager.Instance.SetCenterTurnMessage($"Turn: {playerController.playerName} (AI)");
+                if (playerController.isBot)
+                {
+                    GameUIManager.Instance.SetCenterTurnMessage($"Turn: {playerController.playerName} (AI)");
+                }
+                else
+                {
+                    GameUIManager.Instance.SetCenterTurnMessage($"Your Turn ({playerController.playerName})");
+                }
+                GameUIManager.Instance.ShowOtherPlayersIPPanel(allPlayers);
             }
             else
             {
-                GameUIManager.Instance.SetCenterTurnMessage($"Your Turn ({playerController.playerName})");
+                GameUIManager.Instance.HideCenterTurnMessage();
+                GameUIManager.Instance.HideOtherPlayersIPPanel();
+                GameUIManager.Instance.HideEventCard();
+                GameUIManager.Instance.HideUpgradePanel();
             }
+        }
+    }
 
-            GameUIManager.Instance.ShowOtherPlayersIPPanel(allPlayers);
+    private void SetActionButtonsVisible(bool visible)
+    {
+        if (playerActionsAndTabUI == null)
+        {
+            playerActionsAndTabUI = Object.FindAnyObjectByType<PlayerActionsAndTabUI>();
         }
 
-        if (playerController.isBot)
+        if (playerActionsAndTabUI == null) return;
+
+        if (playerActionsAndTabUI.propertiesButton != null)
         {
-            StopAllCoroutines();
-            StartCoroutine(BotAutoPlayRoutine());
+            playerActionsAndTabUI.propertiesButton.gameObject.SetActive(visible);
+        }
+
+        if (playerActionsAndTabUI.tradeButton != null)
+        {
+            playerActionsAndTabUI.tradeButton.gameObject.SetActive(visible);
+        }
+
+        if (!visible)
+        {
+            if (playerActionsAndTabUI.myPropertiesPanel != null)
+            {
+                playerActionsAndTabUI.myPropertiesPanel.SetActive(false);
+            }
+
+            if (playerActionsAndTabUI.tradePanel != null)
+            {
+                playerActionsAndTabUI.tradePanel.SetActive(false);
+            }
+        }
+    }
+
+    private void ApplyTurnStartCameraAndUI()
+    {
+        ApplyCameraModeAndUI("Main");
+
+        if (playerController != null && playerController.isBot)
+        {
+            StartTurnRoutine(BotAutoPlayRoutine());
         }
     }
 
     private IEnumerator BotAutoPlayRoutine()
     {
         yield return new WaitForSeconds(1.5f);
-        if (playerController.isBot && isWaitingForInput)
+        if (playerController != null && playerController.isBot && isWaitingForInput && !isProcessingResult)
         {
-            StartCoroutine(RollSequence());
+            StartTurnRoutine(RollSequence());
         }
     }
 
     public void OnRollDiceButtonClicked()
     {
-        if (isWaitingForInput && !isProcessingResult && !playerController.isBot)
+        if (isWaitingForInput && !isProcessingResult && playerController != null && !playerController.isBot)
         {
-            if (playerController != null && playerController.IsMoving) return;
-            StartCoroutine(RollSequence());
+            if (playerController.IsMoving) return;
+            StartTurnRoutine(RollSequence());
         }
     }
 
@@ -179,17 +261,7 @@ public class DiceManager : MonoBehaviour
         rollTimer = 0f;
 
         SetRollButtonVisible(false);
-
-        if (cameraController != null)
-        {
-            cameraController.SetCameraMode("Dice", currentPlayerIndex);
-        }
-
-        if (GameUIManager.Instance != null)
-        {
-            GameUIManager.Instance.HideCenterTurnMessage();
-            GameUIManager.Instance.HideOtherPlayersIPPanel();
-        }
+        ApplyCameraModeAndUI("Dice");
 
         yield return null;
 
@@ -231,16 +303,7 @@ public class DiceManager : MonoBehaviour
             if (diceRigidbodies[i] != null) totalStepCount += GetDiceValue(diceRigidbodies[i].transform);
         }
 
-        if (cameraController != null)
-        {
-            cameraController.SetCameraMode("PlayerFollow", currentPlayerIndex);
-        }
-
-        if (GameUIManager.Instance != null)
-        {
-            GameUIManager.Instance.HideCenterTurnMessage();
-            GameUIManager.Instance.HideOtherPlayersIPPanel();
-        }
+        ApplyCameraModeAndUI("PlayerFollow");
 
         yield return null;
 
@@ -257,6 +320,11 @@ public class DiceManager : MonoBehaviour
     public void ReadyForNextTurn()
     {
         CancelInvoke(nameof(ReadyForNextTurn));
+        if (activeTurnRoutine != null)
+        {
+            StopCoroutine(activeTurnRoutine);
+            activeTurnRoutine = null;
+        }
         currentPlayerIndex = (currentPlayerIndex + 1) % allPlayers.Length;
         StartTurn();
     }

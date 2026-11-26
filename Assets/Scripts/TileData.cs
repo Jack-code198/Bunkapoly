@@ -1,7 +1,18 @@
+using System.Collections.Generic;
 using UnityEngine;
 using TMPro;
 
-public enum TileType { CornerSpecial, CulturalBuilding, ChanceOrCommunity }
+public enum TileType
+{
+    Start,
+    CulturalBuilding,
+    ChanceCard,
+    CommunityChest,
+    ChanceOrCommunity,
+    TaxOrRest,
+    CornerEvent,
+    CornerSpecial
+}
 
 public enum CornerSpecialType
 {
@@ -9,93 +20,396 @@ public enum CornerSpecialType
     Start,
     HeritageInspection,
     HeritageCourier,
-    ExpeditionRetreat
+    CulturalFestival,
+    GrandRetreat,
+    ExpeditionRetreat,
+    ChanceOrCommunity
 }
 
 public class TileData : MonoBehaviour
 {
-    // Index and identity of this tile on the board
+    [Header("Tile Identity")]
     public int tileIndex;
-    public string tileName;
-    public TileType tileType;
-    public CornerSpecialType cornerType = CornerSpecialType.None; // Specific corner rule type
-    public string colorGroup = "DefaultGroup";
-    public int districtID = 0; // District identifier (1..11) for grouped cultural tiles
+    public string tileName = "Cultural Tile";
+    public TileType tileType = TileType.CulturalBuilding;
+    public CornerSpecialType cornerType = CornerSpecialType.None;
 
-    // Property economy and ownership state
+    [Header("District / Color Group (1-11)")]
+    public int districtID = 1;
+    public string colorGroup = "District_1";
+
+    [Header("Economy & Special Values")]
     public int purchaseCost = 200;
-    public int baseRent = 20;
-    public int upgradeCost = 150;
-    public int buildingLevel = 0;
+    public int baseRent = 50;
+    public int inspectionPenaltyIP = 100;
+    public int retreatRewardIP = 150;
+
+    [Header("Tiered Upgrade Costs")]
+    public int upgradeCostLv1 = 150;
+    public int upgradeCostLv2 = 300;
+    public int upgradeCostLv3 = 500;
+
+    [Header("Ownership & Building Level")]
     public string ownerName = "";
+    public int buildingLevel = 0; // 0 = No building, 1..3 = Building levels
 
-    // Corner effect settings
-    public int inspectionPenaltyIP = 150; // Deducted IP on Heritage Inspection
-    public int retreatRewardIP = 60;      // Reward IP per turn/visit on Expedition Retreat
+    [Header("Visual / Anchor References")]
+    public Renderer tileRenderer;
+    public Renderer borderRenderer;
+    public Renderer outlineRenderer;
+    public TextMeshProUGUI labelText;
+    public Transform buildingAnchor;
 
-    [Header("UI References")]
-    public TextMeshProUGUI nameText;
+    [Header("Building Prefabs Per Level (Lv.1 - Lv.3)")]
+    public GameObject buildingLv1Prefab;
+    public GameObject buildingLv2Prefab;
+    public GameObject buildingLv3Prefab;
+    public float[] buildingScalePerLevel = new float[] { 0.05f, 0.06f, 0.07f };
 
-    [Header("Outline & Visuals")]
-    public Renderer tileRenderer;       // Main surface renderer of the tile
-    public Renderer outlineRenderer;    // Border outline renderer used for owner color
+    [Header("Building Transform Tuning")]
+    public Vector3 tileImageTopLocalOffset = new Vector3(0f, 0.25f, -0.04f);
+    public Vector3 buildingPositionOffset = Vector3.zero;
+    public Vector3 buildingRotationOffset = Vector3.zero;
 
-    void Awake()
+    [Header("Border Color Settings")]
+    public Color defaultBorderColor = Color.white;
+    public bool tintBorderByOwner = true;
+
+    private GameObject ownBuildingInstance;
+    private Color lastOwnerColor = Color.white;
+    private bool isHoverHighlighted = false;
+
+    private MaterialPropertyBlock sharedPropBlock;
+    private int baseColorId = -1;
+    private int colorId = -1;
+
+    private void Awake()
     {
-        // Cache the main tile renderer if not already assigned
-        if (tileRenderer == null) tileRenderer = GetComponent<Renderer>();
-    }
+        if (tileRenderer == null) tileRenderer = GetComponentInChildren<Renderer>();
+        if (outlineRenderer == null && borderRenderer != null) outlineRenderer = borderRenderer;
+        if (labelText == null) labelText = GetComponentInChildren<TextMeshProUGUI>(true);
 
-    void Start()
-    {
-        // Sync displayed tile text on startup
+        if (buildingAnchor == null)
+        {
+            foreach (Transform child in GetComponentsInChildren<Transform>(true))
+            {
+                if (child != transform && child.name.StartsWith("Building Anchor"))
+                {
+                    buildingAnchor = child;
+                    break;
+                }
+            }
+            if (buildingAnchor == null) buildingAnchor = transform;
+        }
+
+        SyncDistrictKey();
         RefreshTileUI();
     }
 
-    // Assign property ownership and tint all four border bars (or fallback outline/tile) with the owner's color
-    public void SetPropertyOwner(string name, Color ownerColor)
+    private void OnValidate()
     {
-        ownerName = name;
+        SyncDistrictKey();
+    }
 
-        Transform borderGroup = transform.Find("TileBorderGroup");
-        if (borderGroup != null)
+    public string GetDistrictKey()
+    {
+        if (districtID >= 1 && districtID <= 11) return $"District_{districtID}";
+        if (!string.IsNullOrWhiteSpace(colorGroup)) return colorGroup.Trim();
+        return "";
+    }
+
+    private void SyncDistrictKey()
+    {
+        string key = GetDistrictKey();
+        if (!string.IsNullOrEmpty(key) && string.IsNullOrWhiteSpace(colorGroup))
         {
-            Renderer[] barRenderers = borderGroup.GetComponentsInChildren<Renderer>();
-            foreach (var r in barRenderers)
+            colorGroup = key;
+        }
+    }
+
+    public int GetNextUpgradeCost()
+    {
+        switch (buildingLevel)
+        {
+            case 0: return upgradeCostLv1;
+            case 1: return upgradeCostLv2;
+            case 2: return upgradeCostLv3;
+            default: return 0;
+        }
+    }
+
+    public bool IsDistrictCompletedByOwner(string targetOwner = null)
+    {
+        if (tileType != TileType.CulturalBuilding) return false;
+
+        string ownerToCheck = !string.IsNullOrEmpty(targetOwner) ? targetOwner : ownerName;
+        if (string.IsNullOrEmpty(ownerToCheck)) return false;
+
+        string districtKey = GetDistrictKey();
+        if (string.IsNullOrEmpty(districtKey)) return false;
+
+        TileData[] allTiles = Object.FindObjectsByType<TileData>(FindObjectsSortMode.None);
+        bool foundAny = false;
+
+        foreach (TileData t in allTiles)
+        {
+            if (t == null || t.tileType != TileType.CulturalBuilding) continue;
+            if (t.GetDistrictKey() == districtKey)
             {
-                if (r != null) r.material.color = ownerColor;
+                foundAny = true;
+                if (t.ownerName != ownerToCheck) return false;
             }
         }
-        else if (outlineRenderer != null)
-        {
-            outlineRenderer.material.color = ownerColor;
-        }
-        else if (tileRenderer != null)
-        {
-            tileRenderer.material.color = ownerColor;
-        }
 
-        RefreshTileUI();
+        return foundAny;
     }
 
-    // Increment building level up to Lv.3 and refresh the label
-    public bool UpgradeBuilding(Color ownerColor)
+    public void SetPropertyOwner(string newOwnerName, Color ownerColor)
     {
-        if (buildingLevel < 3)
+        ownerName = newOwnerName ?? "";
+        lastOwnerColor = ownerColor;
+        ApplyOwnerVisual(ownerColor);
+        RefreshTileUI();
+
+        if (buildingLevel > 0 && IsDistrictCompletedByOwner(ownerName))
         {
-            buildingLevel++;
-            RefreshTileUI();
-            return true;
+            SpawnOwnBuildingForCurrentLevel();
         }
+        else if (!IsDistrictCompletedByOwner(ownerName))
+        {
+            ClearOwnBuilding();
+        }
+    }
+
+    public bool UnlockLevelOneBuilding()
+    {
+        return UnlockLevelOneBuilding(lastOwnerColor);
+    }
+
+    public bool UnlockLevelOneBuilding(Color ownerColor)
+    {
+        if (tileType != TileType.CulturalBuilding) return false;
+        if (string.IsNullOrEmpty(ownerName) || !IsDistrictCompletedByOwner(ownerName)) return false;
+        if (buildingLevel > 0) return false;
+
+        lastOwnerColor = ownerColor;
+        buildingLevel = 1;
+        SpawnOwnBuildingForCurrentLevel();
+        ApplyOwnerVisual(ownerColor);
+        RefreshTileUI();
+        return true;
+    }
+
+    public bool PurchaseBuildingAfterDistrictCompleted()
+    {
+        if (string.IsNullOrEmpty(ownerName)) return false;
+
+        PlayerController[] players = Object.FindObjectsByType<PlayerController>(FindObjectsSortMode.None);
+        foreach (PlayerController p in players)
+        {
+            if (p != null && p.playerName == ownerName)
+            {
+                return PurchaseBuildingAfterDistrictCompleted(p);
+            }
+        }
+
         return false;
     }
 
-    // Update tile UI label with cost/level for cultural buildings or tile name otherwise
+    public bool PurchaseBuildingAfterDistrictCompleted(PlayerController buyer)
+    {
+        if (buyer == null || tileType != TileType.CulturalBuilding) return false;
+        if (ownerName != buyer.playerName) return false;
+        if (!IsDistrictCompletedByOwner(buyer.playerName)) return false;
+        if (buildingLevel >= 3) return false;
+
+        int cost = GetNextUpgradeCost();
+        if (buyer.currentIP < cost) return false;
+
+        buyer.currentIP -= cost;
+        lastOwnerColor = buyer.playerColor;
+
+        buildingLevel++;
+        SpawnOwnBuildingForCurrentLevel();
+        ApplyOwnerVisual(buyer.playerColor);
+        RefreshTileUI();
+        return true;
+    }
+
+    public void UpgradeBuilding(Color ownerColor)
+    {
+        if (tileType != TileType.CulturalBuilding) return;
+        if (string.IsNullOrEmpty(ownerName) || !IsDistrictCompletedByOwner(ownerName)) return;
+        if (buildingLevel >= 3) return;
+
+        lastOwnerColor = ownerColor;
+        buildingLevel++;
+
+        SpawnOwnBuildingForCurrentLevel();
+        ApplyOwnerVisual(ownerColor);
+        RefreshTileUI();
+    }
+
+    public void SpawnPrefabForCurrentLevel()
+    {
+        SpawnOwnBuildingForCurrentLevel();
+    }
+
+    public void SpawnOwnBuildingForCurrentLevel()
+    {
+        if (tileType != TileType.CulturalBuilding || buildingLevel <= 0 || !IsDistrictCompletedByOwner())
+        {
+            ClearOwnBuilding();
+            return;
+        }
+
+        ClearOwnBuilding();
+
+        Transform anchor = buildingAnchor != null ? buildingAnchor : transform;
+        Vector3 baseWorldPos = buildingAnchor != null
+            ? buildingAnchor.position
+            : transform.TransformPoint(tileImageTopLocalOffset);
+
+        Vector3 finalPos = baseWorldPos + buildingPositionOffset;
+        Quaternion finalRot = anchor.rotation * Quaternion.Euler(buildingRotationOffset);
+
+        GameObject prefabToSpawn = GetPrefabForLevel(buildingLevel);
+        if (prefabToSpawn != null)
+        {
+            ownBuildingInstance = Instantiate(prefabToSpawn, finalPos, finalRot);
+            ownBuildingInstance.name = $"TileBuilding_{tileIndex}_{tileName}_Lv{buildingLevel}";
+
+            float scale = 0.05f;
+            if (buildingScalePerLevel != null && buildingScalePerLevel.Length >= buildingLevel)
+            {
+                scale = buildingScalePerLevel[buildingLevel - 1];
+            }
+            ownBuildingInstance.transform.localScale = Vector3.one * scale;
+        }
+        else
+        {
+            ownBuildingInstance = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            ownBuildingInstance.name = $"TileBuilding_{tileIndex}_{tileName}_Lv{buildingLevel}";
+            ownBuildingInstance.transform.SetPositionAndRotation(finalPos, Quaternion.identity);
+            float h = 0.6f * buildingLevel;
+            ownBuildingInstance.transform.localScale = new Vector3(0.8f, h, 0.8f);
+        }
+    }
+
+    public void ClearOwnBuilding()
+    {
+        if (ownBuildingInstance != null)
+        {
+            if (Application.isPlaying) Destroy(ownBuildingInstance);
+            else DestroyImmediate(ownBuildingInstance);
+            ownBuildingInstance = null;
+        }
+    }
+
+    private GameObject GetPrefabForLevel(int level)
+    {
+        switch (level)
+        {
+            case 1: return buildingLv1Prefab;
+            case 2: return buildingLv2Prefab;
+            case 3: return buildingLv3Prefab;
+            default: return null;
+        }
+    }
+
+    private void TintSingleRenderer(Renderer rend, Color col)
+    {
+        if (rend == null) return;
+
+        if (sharedPropBlock == null) sharedPropBlock = new MaterialPropertyBlock();
+        if (baseColorId == -1) baseColorId = Shader.PropertyToID("_BaseColor");
+        if (colorId == -1) colorId = Shader.PropertyToID("_Color");
+
+        rend.GetPropertyBlock(sharedPropBlock);
+        sharedPropBlock.SetColor(baseColorId, col);
+        sharedPropBlock.SetColor(colorId, col);
+        rend.SetPropertyBlock(sharedPropBlock);
+
+        if (Application.isPlaying && rend.material != null)
+        {
+            if (rend.material.HasProperty(baseColorId)) rend.material.SetColor(baseColorId, col);
+            if (rend.material.HasProperty(colorId)) rend.material.SetColor(colorId, col);
+        }
+    }
+
+    private void ApplyBorderColor(Color col)
+    {
+        Transform borderGroup = transform.Find("TileBorderGroup");
+        if (borderGroup != null)
+        {
+            Renderer[] groupRenderers = borderGroup.GetComponentsInChildren<Renderer>(true);
+            foreach (Renderer r in groupRenderers)
+            {
+                TintSingleRenderer(r, col);
+            }
+            return;
+        }
+
+        if (borderRenderer != null) TintSingleRenderer(borderRenderer, col);
+        if (outlineRenderer != null && outlineRenderer != tileRenderer) TintSingleRenderer(outlineRenderer, col);
+    }
+
+    private void ApplyOwnerVisual(Color ownerColor)
+    {
+        if (isHoverHighlighted) return;
+
+        Color appliedColor = (!string.IsNullOrEmpty(ownerName) && tintBorderByOwner) ? ownerColor : defaultBorderColor;
+        ApplyBorderColor(appliedColor);
+    }
+
+    public void SetHoverHighlight(bool active, Color hoverColor)
+    {
+        isHoverHighlighted = active;
+
+        if (active)
+        {
+            ApplyBorderColor(hoverColor);
+        }
+        else
+        {
+            Color restoredColor = (!string.IsNullOrEmpty(ownerName) && tintBorderByOwner) ? lastOwnerColor : defaultBorderColor;
+            ApplyBorderColor(restoredColor);
+        }
+    }
+
     public void RefreshTileUI()
     {
-        if (nameText != null)
+        if (labelText == null) return;
+
+        string districtLabel = GetDistrictKey();
+        if (tileType == TileType.CulturalBuilding)
         {
-            nameText.text = tileType == TileType.CulturalBuilding ? $"{tileName}\n${purchaseCost} | Lv.{buildingLevel}" : tileName;
+            string lvText = buildingLevel > 0 ? $" Lv.{buildingLevel}" : "";
+            string ownerPart = string.IsNullOrEmpty(ownerName) ? "" : $"\n[{ownerName}{lvText}]";
+            labelText.text = string.IsNullOrEmpty(districtLabel)
+                ? $"{tileName}{ownerPart}"
+                : $"{tileName} ({districtLabel}){ownerPart}";
         }
+        else
+        {
+            labelText.text = tileName;
+        }
+    }
+
+    public int GetCurrentRent()
+    {
+        if (tileType != TileType.CulturalBuilding) return 0;
+
+        float multiplier = 1f;
+        if (buildingLevel == 1) multiplier = 1.5f;
+        else if (buildingLevel == 2) multiplier = 3.0f;
+        else if (buildingLevel >= 3) multiplier = 6.0f;
+
+        if (IsDistrictCompletedByOwner())
+        {
+            multiplier *= 1.5f;
+        }
+
+        return Mathf.RoundToInt(baseRent * multiplier);
     }
 }

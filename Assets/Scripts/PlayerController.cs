@@ -169,11 +169,13 @@ public class PlayerController : MonoBehaviour
         if (direction > 0 && currentTileIndex == 0)
         {
             currentIP += salaryOnPassingStart;
+            BottomRightEventLogUI.Log($"{playerName} passed START (+{salaryOnPassingStart} IP)", EventFeedCategory.General);
             if (!isBot && GameUIManager.Instance != null)
             {
                 GameUIManager.Instance.UpdatePlayerHUD(playerName, currentIP);
                 GameUIManager.Instance.ShowNotification($"Passed START: +{salaryOnPassingStart} IP");
             }
+            CheckVictory();
         }
 
         if (animator != null) animator.SetBool("IsWalking", false);
@@ -181,19 +183,66 @@ public class PlayerController : MonoBehaviour
 
     public bool PlayerHasMonopoly(string groupName)
     {
-        TileData[] allTiles = Object.FindObjectsByType<TileData>(FindObjectsInactive.Exclude);
+        if (string.IsNullOrEmpty(groupName)) return false;
+
+        TileData[] allTiles = Object.FindObjectsByType<TileData>(FindObjectsSortMode.None);
         int totalInGroup = 0;
         int ownedByPlayer = 0;
 
         foreach (var tile in allTiles)
         {
+            if (tile == null || tile.tileType != TileType.CulturalBuilding) continue;
             if (tile.colorGroup == groupName)
             {
                 totalInGroup++;
-                if (tile.ownerName == playerName) ownedByPlayer++;
+                if (tile.ownerName == playerName)
+                {
+                    ownedByPlayer++;
+                }
             }
         }
         return totalInGroup > 0 && totalInGroup == ownedByPlayer;
+    }
+
+    public void UnlockDistrictLevelOne(string groupName)
+    {
+        if (string.IsNullOrEmpty(groupName)) return;
+
+        TileData[] allTiles = Object.FindObjectsByType<TileData>(FindObjectsSortMode.None);
+        foreach (var tile in allTiles)
+        {
+            if (tile != null &&
+                tile.tileType == TileType.CulturalBuilding &&
+                tile.colorGroup == groupName &&
+                tile.ownerName == playerName)
+            {
+                tile.UnlockLevelOneBuilding();
+            }
+        }
+    }
+
+    private void PayRentToOwner(string ownerName, int rentAmount)
+    {
+        currentIP -= rentAmount;
+        BottomRightEventLogUI.LogPayment(playerName, ownerName, rentAmount, "Rent");
+
+        PlayerController[] allPlayers = Object.FindObjectsByType<PlayerController>(FindObjectsSortMode.None);
+        foreach (var p in allPlayers)
+        {
+            if (p != null && p.playerName == ownerName)
+            {
+                p.currentIP += rentAmount;
+                p.CheckVictory();
+                break;
+            }
+        }
+
+        if (!isBot && GameUIManager.Instance != null)
+        {
+            GameUIManager.Instance.UpdatePlayerHUD(playerName, currentIP);
+        }
+
+        CheckBankruptcy();
     }
 
     private void TriggerCurrentTileEvent()
@@ -223,29 +272,44 @@ public class PlayerController : MonoBehaviour
                     {
                         currentIP -= tileData.purchaseCost;
                         tileData.SetPropertyOwner(playerName, playerColor);
+                        BottomRightEventLogUI.LogBuyProperty(playerName, tileData.tileName, tileData.purchaseCost);
+                        if (PlayerHasMonopoly(tileData.colorGroup))
+                        {
+                            UnlockDistrictLevelOne(tileData.colorGroup);
+                        }
                         Debug.Log($"[AI Purchase] {playerName} bought {tileData.tileName} for {tileData.purchaseCost} IP.");
                     }
                     Invoke(nameof(FinishTurnDirectly), 1.5f);
                 }
                 else if (tileData.ownerName != playerName)
                 {
-                    currentIP -= tileData.baseRent;
-                    if (currentIP < 0) currentIP = 0;
-                    Debug.Log($"[AI Rent] {playerName} paid rent {tileData.baseRent} to {tileData.ownerName}.");
+                    int rent = tileData.GetCurrentRent();
+                    PayRentToOwner(tileData.ownerName, rent);
+                    Debug.Log($"[AI Rent] {playerName} paid rent {rent} to {tileData.ownerName}.");
                     Invoke(nameof(FinishTurnDirectly), 1.5f);
                 }
                 else
                 {
+                    bool hasMonopoly = PlayerHasMonopoly(tileData.colorGroup);
+                    int nextCost = tileData.GetNextUpgradeCost();
+                    if (hasMonopoly && tileData.buildingLevel < 3 && currentIP >= nextCost)
+                    {
+                        currentIP -= nextCost;
+                        tileData.UpgradeBuilding(playerColor);
+                        BottomRightEventLogUI.LogUpgradeProperty(playerName, tileData.tileName, tileData.buildingLevel, nextCost);
+                    }
                     Invoke(nameof(FinishTurnDirectly), 1.5f);
                 }
                 return;
             }
-            else if (tileData.tileType == TileType.ChanceOrCommunity)
+            else if (tileData.tileType == TileType.ChanceOrCommunity ||
+                     tileData.tileType == TileType.ChanceCard ||
+                     tileData.tileType == TileType.CommunityChest)
             {
                 TriggerCardForBot();
                 return;
             }
-            else if (tileData.tileType == TileType.CornerSpecial)
+            else if (tileData.tileType == TileType.CornerSpecial || tileData.tileType == TileType.CornerEvent)
             {
                 HandleCornerTileEffect(tileData, true);
                 return;
@@ -262,51 +326,173 @@ public class PlayerController : MonoBehaviour
                 case TileType.CulturalBuilding:
                     if (string.IsNullOrEmpty(tileData.ownerName))
                     {
-                        GameUIManager.Instance.ShowEventCard(tileData.tileName,
-                            $"Cultural Building\nPurchase Cost: {tileData.purchaseCost} IP", true, false);
+                        GameUIManager.Instance.ShowEventCard(
+                            tileData.tileName,
+                            $"Cultural Building\nPurchase Cost: {tileData.purchaseCost} IP",
+                            true,
+                            true,
+                            onConfirm: () =>
+                            {
+                                if (currentIP >= tileData.purchaseCost)
+                                {
+                                    currentIP -= tileData.purchaseCost;
+                                    tileData.SetPropertyOwner(playerName, playerColor);
+                                    BottomRightEventLogUI.LogBuyProperty(playerName, tileData.tileName, tileData.purchaseCost);
+                                    if (PlayerHasMonopoly(tileData.colorGroup))
+                                    {
+                                        UnlockDistrictLevelOne(tileData.colorGroup);
+                                    }
+                                    GameUIManager.Instance.UpdatePlayerHUD(playerName, currentIP);
+                                    GameUIManager.Instance.ShowNotification($"Bought {tileData.tileName}!");
+                                    CheckVictory();
+                                }
+                                else
+                                {
+                                    GameUIManager.Instance.ShowNotification($"Not enough IP to buy {tileData.tileName}.");
+                                }
+                                FinishTurnDirectly();
+                            },
+                            onCancel: () =>
+                            {
+                                FinishTurnDirectly();
+                            }
+                        );
                     }
                     else if (tileData.ownerName == playerName)
                     {
                         bool hasMonopoly = PlayerHasMonopoly(tileData.colorGroup);
-                        if (hasMonopoly && tileData.buildingLevel < 3)
+                        int nextCost = tileData.GetNextUpgradeCost();
+
+                        if (hasMonopoly && tileData.buildingLevel <= 0)
                         {
-                            GameUIManager.Instance.ShowEventCard(tileData.tileName,
-                                $"Your Property (Monopoly)\nUpgrade Cost: {tileData.upgradeCost} IP", false, true);
+                            GameUIManager.Instance.ShowEventCard(
+                                tileData.tileName,
+                                $"Full District Owned!\nBuild Lv.1 Cost: {nextCost} IP",
+                                true,
+                                true,
+                                onConfirm: () =>
+                                {
+                                    if (currentIP >= nextCost)
+                                    {
+                                        tileData.PurchaseBuildingAfterDistrictCompleted(this);
+                                        BottomRightEventLogUI.LogUpgradeProperty(playerName, tileData.tileName, tileData.buildingLevel, nextCost);
+                                        GameUIManager.Instance.UpdatePlayerHUD(playerName, currentIP);
+                                        CheckVictory();
+                                    }
+                                    FinishTurnDirectly();
+                                },
+                                onCancel: () =>
+                                {
+                                    FinishTurnDirectly();
+                                }
+                            );
+                        }
+                        else if (hasMonopoly && tileData.buildingLevel < 3)
+                        {
+                            GameUIManager.Instance.ShowEventCard(
+                                tileData.tileName,
+                                $"Full District Owned! Upgrade to Lv.{tileData.buildingLevel + 1}\nUpgrade Cost: {nextCost} IP",
+                                true,
+                                true,
+                                onConfirm: () =>
+                                {
+                                    if (currentIP >= nextCost)
+                                    {
+                                        currentIP -= nextCost;
+                                        tileData.UpgradeBuilding(playerColor);
+                                        BottomRightEventLogUI.LogUpgradeProperty(playerName, tileData.tileName, tileData.buildingLevel, nextCost);
+                                        GameUIManager.Instance.UpdatePlayerHUD(playerName, currentIP);
+                                        CheckVictory();
+                                    }
+                                    FinishTurnDirectly();
+                                },
+                                onCancel: () =>
+                                {
+                                    FinishTurnDirectly();
+                                }
+                            );
+                        }
+                        else if (!hasMonopoly)
+                        {
+                            GameUIManager.Instance.ShowEventCard(
+                                tileData.tileName,
+                                $"Your Property ({tileData.colorGroup})\nOwn the full district to unlock building & upgrades.",
+                                false,
+                                true,
+                                onCancel: () => FinishTurnDirectly()
+                            );
                         }
                         else
                         {
-                            GameUIManager.Instance.ShowEventCard(tileData.tileName, "Your own property.", false, false);
+                            GameUIManager.Instance.ShowEventCard(
+                                tileData.tileName,
+                                "Max building level (Lv.3) reached.",
+                                false,
+                                true,
+                                onCancel: () => FinishTurnDirectly()
+                            );
                         }
                     }
                     else
                     {
-                        GameUIManager.Instance.ShowEventCard(tileData.tileName,
-                            $"Owned by {tileData.ownerName}\nPay Rent: {tileData.baseRent} IP", false, false);
-                        currentIP -= tileData.baseRent;
-                        GameUIManager.Instance.UpdatePlayerHUD(playerName, currentIP);
-                        CheckBankruptcy();
+                        int rent = tileData.GetCurrentRent();
+                        GameUIManager.Instance.ShowEventCard(
+                            tileData.tileName,
+                            $"Owned by {tileData.ownerName}\nPay Rent: {rent} IP",
+                            false,
+                            true,
+                            onCancel: () => FinishTurnDirectly()
+                        );
+                        PayRentToOwner(tileData.ownerName, rent);
                     }
                     break;
 
                 case TileType.ChanceOrCommunity:
+                case TileType.ChanceCard:
+                case TileType.CommunityChest:
                     TriggerCardForHuman();
                     break;
 
                 case TileType.CornerSpecial:
+                case TileType.CornerEvent:
                     HandleCornerTileEffect(tileData, false);
                     break;
+
+                default:
+                    BottomRightEventLogUI.LogEvent(playerName, string.IsNullOrEmpty(tileData.tileName) ? "Board Event" : tileData.tileName);
+                    GameUIManager.Instance.ShowEventCard(
+                        string.IsNullOrEmpty(tileData.tileName) ? "Board Event" : tileData.tileName,
+                        "Special board tile reached.",
+                        false,
+                        true,
+                        onCancel: () => FinishTurnDirectly()
+                    );
+                    break;
             }
+        }
+        else
+        {
+            FinishTurnDirectly();
         }
     }
 
     private void HandleCornerTileEffect(TileData tileData, bool botMode)
     {
+        string cornerTitle = string.IsNullOrEmpty(tileData.tileName) ? "CORNER EVENT" : tileData.tileName;
+        BottomRightEventLogUI.LogEvent(playerName, cornerTitle);
+
         switch (tileData.cornerType)
         {
             case CornerSpecialType.Start:
                 if (!botMode && GameUIManager.Instance != null)
                 {
-                    GameUIManager.Instance.ShowEventCard("START", "Starting point of the heritage board.", false, false);
+                    GameUIManager.Instance.ShowEventCard(
+                        cornerTitle,
+                        "Starting point of the heritage board.",
+                        false,
+                        true,
+                        onCancel: () => FinishTurnDirectly()
+                    );
                 }
                 else
                 {
@@ -316,46 +502,59 @@ public class PlayerController : MonoBehaviour
 
             case CornerSpecialType.HeritageInspection:
                 currentIP -= tileData.inspectionPenaltyIP;
+                BottomRightEventLogUI.LogPayment(playerName, "Heritage Inspection", tileData.inspectionPenaltyIP, cornerTitle);
                 if (!botMode && GameUIManager.Instance != null)
                 {
                     GameUIManager.Instance.UpdatePlayerHUD(playerName, currentIP);
                     GameUIManager.Instance.ShowEventCard(
-                        "HERITAGE INSPECTION",
+                        cornerTitle,
                         $"Evaluation / Fine Zone\n-{tileData.inspectionPenaltyIP} IP",
-                        false, false);
-                    CheckBankruptcy();
+                        false,
+                        true,
+                        onCancel: () =>
+                        {
+                            CheckBankruptcy();
+                            FinishTurnDirectly();
+                        }
+                    );
                 }
                 else
                 {
-                    if (currentIP < 0) currentIP = 0;
+                    if (GameUIManager.Instance != null)
+                        GameUIManager.Instance.UpdatePlayerHUD(playerName, currentIP);
+                    CheckBankruptcy();
                     Invoke(nameof(FinishTurnDirectly), 1.5f);
                 }
                 break;
 
             case CornerSpecialType.HeritageCourier:
-                if (botMode)
-                {
-                    TriggerCardForBot();
-                }
-                else
-                {
-                    TriggerCardForHuman();
-                }
+                if (botMode) TriggerCardForBot();
+                else TriggerCardForHuman();
                 break;
 
             case CornerSpecialType.ExpeditionRetreat:
                 currentIP += tileData.retreatRewardIP;
+                BottomRightEventLogUI.Log($"{playerName} gained +{tileData.retreatRewardIP} IP at {cornerTitle}", EventFeedCategory.General);
                 if (!botMode && GameUIManager.Instance != null)
                 {
                     GameUIManager.Instance.UpdatePlayerHUD(playerName, currentIP);
                     GameUIManager.Instance.ShowEventCard(
-                        "EXPEDITION RETREAT",
-                        $"Study & Rest Zone\n+{tileData.retreatRewardIP} IP / turn",
-                        false, false);
-                    CheckVictory();
+                        cornerTitle,
+                        $"Study & Rest Zone\n+{tileData.retreatRewardIP} IP",
+                        false,
+                        true,
+                        onCancel: () =>
+                        {
+                            CheckVictory();
+                            FinishTurnDirectly();
+                        }
+                    );
                 }
                 else
                 {
+                    if (GameUIManager.Instance != null)
+                        GameUIManager.Instance.UpdatePlayerHUD(playerName, currentIP);
+                    CheckVictory();
                     Invoke(nameof(FinishTurnDirectly), 1.5f);
                 }
                 break;
@@ -363,7 +562,13 @@ public class PlayerController : MonoBehaviour
             default:
                 if (!botMode && GameUIManager.Instance != null)
                 {
-                    GameUIManager.Instance.ShowEventCard(tileData.tileName, "Special Corner Zone.", false, false);
+                    GameUIManager.Instance.ShowEventCard(
+                        cornerTitle,
+                        "Corner Event triggered!",
+                        false,
+                        true,
+                        onCancel: () => FinishTurnDirectly()
+                    );
                 }
                 else
                 {
@@ -381,17 +586,21 @@ public class PlayerController : MonoBehaviour
         if (CardDeckManager.Instance == null || CardEventUI.Instance == null)
         {
             currentIP += 150;
+            BottomRightEventLogUI.LogEvent(playerName, "Fate Card (+150 IP)");
             if (GameUIManager.Instance != null)
             {
                 GameUIManager.Instance.UpdatePlayerHUD(playerName, currentIP);
                 GameUIManager.Instance.ShowNotification("Fate smiles: +150 IP");
             }
+            CheckVictory();
             FinishTurnDirectly();
             return;
         }
 
         CardData card = CardDeckManager.Instance.Draw(DeckForTile(currentTileIndex));
         if (card == null) { FinishTurnDirectly(); return; }
+
+        BottomRightEventLogUI.LogEvent(playerName, card.title);
 
         CardEventUI.Instance.ShowCard(card, () =>
         {
@@ -409,6 +618,7 @@ public class PlayerController : MonoBehaviour
     {
         if (CardDeckManager.Instance == null || CardEventUI.Instance == null)
         {
+            BottomRightEventLogUI.LogEvent(playerName, "Card Event");
             Invoke(nameof(FinishTurnDirectly), 1.5f);
             return;
         }
@@ -416,10 +626,17 @@ public class PlayerController : MonoBehaviour
         CardData card = CardDeckManager.Instance.Draw(DeckForTile(currentTileIndex));
         if (card == null) { Invoke(nameof(FinishTurnDirectly), 1.5f); return; }
 
+        BottomRightEventLogUI.LogEvent(playerName, card.title);
+
         CardEventUI.Instance.ShowCard(card, () =>
         {
             bool moved = ApplyCardEffects(card);
-            if (!moved) Invoke(nameof(FinishTurnDirectly), 1.5f);
+            if (!moved)
+            {
+                CheckBankruptcy();
+                CheckVictory();
+                Invoke(nameof(FinishTurnDirectly), 1.5f);
+            }
         }, 1.5f);
     }
 
@@ -440,6 +657,8 @@ public class PlayerController : MonoBehaviour
             {
                 case CardEffectType.Money:
                     currentIP += eff.value;
+                    if (eff.value < 0)
+                        BottomRightEventLogUI.LogPayment(playerName, "Card Penalty", Mathf.Abs(eff.value), card.title);
                     break;
                 case CardEffectType.MoveSteps:
                     willMove = true;
@@ -477,6 +696,9 @@ public class PlayerController : MonoBehaviour
         if (GameUIManager.Instance != null)
             GameUIManager.Instance.UpdatePlayerHUD(playerName, currentIP);
 
+        CheckBankruptcy();
+        CheckVictory();
+
         if (willMove)
         {
             if (useMoveTarget)
@@ -507,6 +729,7 @@ public class PlayerController : MonoBehaviour
             if (p == null || p == this) continue;
             p.currentIP = Mathf.Max(0, p.currentIP - amount);
             currentIP += amount;
+            BottomRightEventLogUI.LogPayment(p.playerName, playerName, amount, "Collected");
         }
         if (GameUIManager.Instance != null)
             GameUIManager.Instance.ShowNotification($"{playerName} collected {amount} IP from each player");
@@ -519,35 +742,57 @@ public class PlayerController : MonoBehaviour
         {
             if (p == null || p == this) continue;
             p.currentIP += amount;
+            p.CheckVictory();
             currentIP -= amount;
+            BottomRightEventLogUI.LogPayment(playerName, p.playerName, amount, "Card Payment");
         }
-        if (currentIP < 0) currentIP = 0;
         if (GameUIManager.Instance != null)
             GameUIManager.Instance.ShowNotification($"{playerName} paid {amount} IP to each player");
     }
 
     private void FinishTurnDirectly()
     {
+        if (isBot && TradeManager.Instance != null)
+        {
+            TradeManager.Instance.TryBotInitiateTrade(this);
+        }
+
         DiceManager diceManager = Object.FindAnyObjectByType<DiceManager>();
         if (diceManager != null) diceManager.ReadyForNextTurn();
     }
 
-    private void CheckBankruptcy()
+    public void CheckBankruptcy()
     {
-        if (currentIP < 0)
+        if (currentIP <= 0)
         {
             currentIP = 0;
-            GameUIManager.Instance.UpdatePlayerHUD(playerName, currentIP);
-            GameUIManager.Instance.ShowNotification("Game Over: You are bankrupt");
+            if (GameUIManager.Instance != null)
+            {
+                GameUIManager.Instance.UpdatePlayerHUD(playerName, currentIP);
+                GameUIManager.Instance.ShowNotification($"Game Over: {playerName} is bankrupt!");
+            }
+
+            if (PlayerActionsAndTabUI.Instance != null)
+            {
+                PlayerActionsAndTabUI.Instance.SurrenderPlayer(this);
+            }
+
             Time.timeScale = 0f;
         }
     }
 
-    private void CheckVictory()
+    public void CheckVictory()
     {
-        if (currentIP >= 3000)
+        if (PlayerActionsAndTabUI.Instance != null)
         {
-            GameUIManager.Instance.ShowNotification("You Win: Reached 3000 IP");
+            PlayerActionsAndTabUI.Instance.CheckGameWinLoseConditions();
+        }
+        else if (currentIP >= 4000)
+        {
+            if (GameUIManager.Instance != null)
+            {
+                GameUIManager.Instance.ShowNotification($"{playerName} Wins: Reached 4,000 IP!");
+            }
             Time.timeScale = 0f;
         }
     }
