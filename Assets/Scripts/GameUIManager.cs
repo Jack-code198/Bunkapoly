@@ -1,282 +1,275 @@
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 
 public class GameUIManager : MonoBehaviour
 {
-    public static GameUIManager Instance;
-
-    [Header("HUD (Personal Player Info)")]
-    public TextMeshProUGUI playerNameText;
-    public TextMeshProUGUI ipBalanceText;
-    public TextMeshProUGUI notificationText;
+    public static GameUIManager Instance { get; private set; }
 
     [Header("Turn Message Panel & Text")]
     public GameObject turnMessagePanel;
     public TextMeshProUGUI turnMessageText;
 
-    [Header("Other Players IP Panel")]
+    [Header("Other Players IP Panel (Row by Row)")]
     public GameObject otherPlayersIPPanel;
-    public TextMeshProUGUI otherPlayersIPText;
+    public List<TextMeshProUGUI> rowPlayerIPTexts = new List<TextMeshProUGUI>();
 
-    [Header("Modal Panel")]
+    [Header("Modal Panels")]
     public GameObject eventCardPanel;
     public TextMeshProUGUI cardTitleText;
     public TextMeshProUGUI cardDescriptionText;
-
-    [Header("Action Buttons")]
-    public Button buyButton;
+    public Button confirmButton;
     public Button cancelButton;
-    public Button upgradeButton;
+    public GameObject buyPanel;
+    public GameObject upgradePanel;
 
     [Header("Controls")]
     public Button rollDiceButton;
 
+    public event Action OnEventCardConfirm;
+    public event Action OnEventCardCancel;
+
+    private Action pendingConfirmCallback;
+    private Action pendingCancelCallback;
+    private bool isMainCameraMode = true;
+
     private void Awake()
     {
-        if (Instance == null)
+        if (Instance != null && Instance != this)
         {
-            Instance = this;
+            Destroy(gameObject);
+            return;
         }
-    }
 
-    private void Start()
-    {
-        HideEventCard();
-        HideCenterTurnMessage();
-        HideOtherPlayersIPPanel();
+        Instance = this;
 
-        if (buyButton != null)
+        if (turnMessageText != null)
         {
-            buyButton.onClick.RemoveAllListeners();
-            buyButton.onClick.AddListener(OnBuyClicked);
+            turnMessageText.raycastTarget = false;
+        }
+
+        if (eventCardPanel != null)
+        {
+            eventCardPanel.SetActive(false);
+        }
+
+        if (buyPanel != null)
+        {
+            buyPanel.SetActive(false);
+        }
+
+        if (upgradePanel != null)
+        {
+            upgradePanel.SetActive(false);
+        }
+
+        if (confirmButton != null)
+        {
+            confirmButton.onClick.RemoveAllListeners();
+            confirmButton.onClick.AddListener(HandleConfirmClicked);
         }
 
         if (cancelButton != null)
         {
             cancelButton.onClick.RemoveAllListeners();
-            cancelButton.onClick.AddListener(OnCancelClicked);
+            cancelButton.onClick.AddListener(HandleCancelClicked);
         }
 
-        if (upgradeButton != null)
-        {
-            upgradeButton.onClick.RemoveAllListeners();
-            upgradeButton.onClick.AddListener(OnUpgradeClicked);
-        }
+        HideCenterTurnMessage();
     }
 
-    private void OnBuyClicked()
+    private void HandleConfirmClicked()
     {
-        DiceManager diceManager = Object.FindAnyObjectByType<DiceManager>();
-        PlayerController player = (diceManager != null) ? diceManager.playerController : Object.FindAnyObjectByType<PlayerController>();
-
-        if (player != null && player.currentLandedTile != null)
-        {
-            TileData tile = player.currentLandedTile;
-            if (tile.tileType == TileType.CulturalBuilding && string.IsNullOrEmpty(tile.ownerName) && player.currentIP >= tile.purchaseCost)
-            {
-                player.currentIP -= tile.purchaseCost;
-                tile.SetPropertyOwner(player.playerName, player.playerColor);
-                UpdatePlayerHUD(player.playerName, player.currentIP);
-                ShowNotification($"Purchased {tile.tileName}");
-            }
-        }
+        Action cb = pendingConfirmCallback;
+        pendingConfirmCallback = null;
+        pendingCancelCallback = null;
         HideEventCard();
-        FinishTurn();
+        cb?.Invoke();
+        OnEventCardConfirm?.Invoke();
     }
 
-    private void OnCancelClicked()
+    private void HandleCancelClicked()
     {
+        Action cb = pendingCancelCallback;
+        pendingConfirmCallback = null;
+        pendingCancelCallback = null;
         HideEventCard();
-        FinishTurn();
+        cb?.Invoke();
+        OnEventCardCancel?.Invoke();
     }
 
-    private void OnUpgradeClicked()
+    private void ApplyTurnMessageVisibility(bool visible)
     {
-        DiceManager diceManager = Object.FindAnyObjectByType<DiceManager>();
-        PlayerController player = (diceManager != null) ? diceManager.playerController : Object.FindAnyObjectByType<PlayerController>();
+        bool finalVisible = visible && isMainCameraMode;
 
-        if (player != null && player.currentLandedTile != null)
+        if (turnMessagePanel != null)
         {
-            TileData tile = player.currentLandedTile;
-            if (tile.ownerName == player.playerName && tile.buildingLevel < 3 && player.currentIP >= tile.upgradeCost)
-            {
-                player.currentIP -= tile.upgradeCost;
-                tile.UpgradeBuilding(player.playerColor);
-                UpdatePlayerHUD(player.playerName, player.currentIP);
-                ShowNotification($"Upgraded {tile.tileName}");
-            }
+            turnMessagePanel.SetActive(finalVisible);
         }
-        HideEventCard();
-        FinishTurn();
-    }
 
-    private void FinishTurn()
-    {
-        DiceManager diceManager = Object.FindAnyObjectByType<DiceManager>();
-        if (diceManager != null)
+        if (turnMessageText != null)
         {
-            diceManager.ReadyForNextTurn();
+            turnMessageText.raycastTarget = false;
+            turnMessageText.gameObject.SetActive(finalVisible);
         }
     }
 
-    public void UpdatePlayerHUD(string name, int ipAmount)
+    public void SetMainCameraMode(bool isMain)
     {
-        UpdateMyHUD(name, ipAmount);
+        isMainCameraMode = isMain;
+
+        if (!isMainCameraMode)
+        {
+            HideCenterTurnMessage();
+        }
+        else if (turnMessageText != null && !string.IsNullOrEmpty(turnMessageText.text))
+        {
+            ApplyTurnMessageVisibility(true);
+        }
+        else
+        {
+            ApplyTurnMessageVisibility(false);
+        }
     }
 
-    public void UpdateMyHUD(string name, int ipAmount)
+    public void ShowNotification(string message)
     {
-        if (playerNameText != null)
+        if (turnMessageText != null)
         {
-            playerNameText.text = name;
+            turnMessageText.text = message;
         }
-        if (ipBalanceText != null)
-        {
-            ipBalanceText.text = "IP: " + ipAmount;
-        }
+
+        ApplyTurnMessageVisibility(!string.IsNullOrEmpty(message));
+        Debug.Log($"[GameUIManager] {message}");
     }
 
-    public void ShowOtherPlayersIPPanel(PlayerController[] allPlayers)
+    public void SetCenterTurnMessage(string message)
     {
-        if (otherPlayersIPPanel == null)
+        if (turnMessageText != null)
         {
-            Transform panelTrans = transform.Find("OtherPlayersIPPanel") ?? GameObject.Find("OtherPlayersIPPanel")?.transform;
-            if (panelTrans != null)
-            {
-                otherPlayersIPPanel = panelTrans.gameObject;
-            }
+            turnMessageText.text = message;
         }
 
+        ApplyTurnMessageVisibility(!string.IsNullOrEmpty(message));
+    }
+
+    public void HideCenterTurnMessage()
+    {
+        ApplyTurnMessageVisibility(false);
+    }
+
+    public void ShowOtherPlayersIPPanel()
+    {
         if (otherPlayersIPPanel != null)
         {
-            otherPlayersIPPanel.SetActive(true);
+            otherPlayersIPPanel.SetActive(isMainCameraMode);
         }
+        RefreshAllPlayerHUDs();
+    }
 
-        if (otherPlayersIPText != null)
-        {
-            string info = "PLAYERS IP\n";
-            foreach (var p in allPlayers)
-            {
-                if (p != null)
-                {
-                    info += $"{p.playerName}: <color=yellow>{p.currentIP} IP</color>\n";
-                }
-            }
-            otherPlayersIPText.text = info;
-        }
+    public void ShowOtherPlayersIPPanel(PlayerController currentPlayer)
+    {
+        ShowOtherPlayersIPPanel();
+    }
+
+    public void ShowOtherPlayersIPPanel(PlayerController[] players)
+    {
+        ShowOtherPlayersIPPanel();
     }
 
     public void HideOtherPlayersIPPanel()
     {
-        if (otherPlayersIPPanel == null)
-        {
-            Transform panelTrans = transform.Find("OtherPlayersIPPanel") ?? GameObject.Find("OtherPlayersIPPanel")?.transform;
-            if (panelTrans != null)
-            {
-                otherPlayersIPPanel = panelTrans.gameObject;
-            }
-        }
-
         if (otherPlayersIPPanel != null)
         {
             otherPlayersIPPanel.SetActive(false);
         }
     }
 
-    public void SetCenterTurnMessage(string message)
+    public void SetRollButtonInteractable(bool interactable)
     {
-        if (turnMessagePanel == null)
+        if (rollDiceButton != null)
         {
-            Transform panelTrans = transform.Find("TurnMessagePanel") ?? GameObject.Find("TurnMessagePanel")?.transform;
-            if (panelTrans != null)
+            rollDiceButton.interactable = interactable;
+        }
+    }
+
+    public void UpdateMyHUD(string playerName, int currentIP)
+    {
+        UpdatePlayerHUD(playerName, currentIP);
+    }
+
+    public void UpdatePlayerHUD(string playerName, int newIP)
+    {
+        PlayerController[] players = FindObjectsByType<PlayerController>();
+        for (int i = 0; i < players.Length && i < rowPlayerIPTexts.Count; i++)
+        {
+            if (players[i] != null && rowPlayerIPTexts[i] != null)
             {
-                turnMessagePanel = panelTrans.gameObject;
+                string displayName = string.IsNullOrEmpty(players[i].playerName) ? players[i].name : players[i].playerName;
+                int ipValue = (players[i].playerName == playerName) ? newIP : players[i].currentIP;
+                rowPlayerIPTexts[i].text = $"{displayName}: {ipValue} IP";
             }
         }
-
-        if (turnMessagePanel != null)
-        {
-            turnMessagePanel.SetActive(true);
-        }
-
-        if (turnMessageText != null)
-        {
-            turnMessageText.text = message;
-        }
     }
 
-    public void HideCenterTurnMessage()
+    public void RefreshAllPlayerHUDs()
     {
-        if (turnMessagePanel == null)
+        PlayerController[] players = FindObjectsByType<PlayerController>();
+        for (int i = 0; i < players.Length && i < rowPlayerIPTexts.Count; i++)
         {
-            Transform panelTrans = transform.Find("TurnMessagePanel") ?? GameObject.Find("TurnMessagePanel")?.transform;
-            if (panelTrans != null)
+            if (players[i] != null && rowPlayerIPTexts[i] != null)
             {
-                turnMessagePanel = panelTrans.gameObject;
+                string displayName = string.IsNullOrEmpty(players[i].playerName) ? players[i].name : players[i].playerName;
+                rowPlayerIPTexts[i].text = $"{displayName}: {players[i].currentIP} IP";
             }
         }
-
-        if (turnMessagePanel != null)
-        {
-            turnMessagePanel.SetActive(false);
-        }
-
-        if (turnMessageText != null)
-        {
-            turnMessageText.text = string.Empty;
-        }
     }
 
-    public void ShowNotification(string message)
+    public void ShowEventCard(string title, string description)
     {
-        if (notificationText != null)
-        {
-            notificationText.text = message;
-            CancelInvoke("ClearNotification");
-            Invoke("ClearNotification", 3f);
-        }
-    }
+        HideBuyPanel();
+        HideUpgradePanel();
+        pendingConfirmCallback = null;
+        pendingCancelCallback = null;
 
-    private void ClearNotification()
-    {
-        if (notificationText != null)
-        {
-            notificationText.text = string.Empty;
-        }
-    }
-
-    public void ShowEventCard(string title, string description, bool showBuy = false, bool showUpgrade = false)
-    {
         if (eventCardPanel != null)
         {
             eventCardPanel.SetActive(true);
-            if (cardTitleText != null)
-            {
-                cardTitleText.text = title;
-            }
-            if (cardDescriptionText != null)
-            {
-                cardDescriptionText.text = description;
-            }
+            eventCardPanel.transform.SetAsLastSibling();
+        }
+        if (cardTitleText != null)
+        {
+            cardTitleText.text = title;
+        }
+        if (cardDescriptionText != null)
+        {
+            cardDescriptionText.text = description;
+        }
+        if (confirmButton != null)
+        {
+            confirmButton.gameObject.SetActive(false);
+        }
+        if (cancelButton != null)
+        {
+            cancelButton.gameObject.SetActive(true);
+        }
+    }
 
-            if (buyButton != null)
-            {
-                buyButton.gameObject.SetActive(showBuy);
-            }
-            if (upgradeButton != null)
-            {
-                upgradeButton.gameObject.SetActive(showUpgrade);
-            }
-            if (cancelButton != null)
-            {
-                cancelButton.gameObject.SetActive(true);
-            }
+    public void ShowEventCard(string title, string description, bool showConfirm, bool showCancel, Action onConfirm = null, Action onCancel = null)
+    {
+        ShowEventCard(title, description);
+        pendingConfirmCallback = onConfirm;
+        pendingCancelCallback = onCancel;
 
-            if (rollDiceButton != null)
-            {
-                rollDiceButton.gameObject.SetActive(false);
-            }
+        if (confirmButton != null)
+        {
+            confirmButton.gameObject.SetActive(showConfirm);
+        }
+        if (cancelButton != null)
+        {
+            cancelButton.gameObject.SetActive(showCancel || showConfirm);
         }
     }
 
@@ -288,11 +281,49 @@ public class GameUIManager : MonoBehaviour
         }
     }
 
-    public void SetRollButtonInteractable(bool interactable)
+    public void SetBuyPanelVisible(bool visible)
     {
-        if (rollDiceButton != null)
+        if (visible)
         {
-            rollDiceButton.interactable = interactable;
+            HideEventCard();
+            HideUpgradePanel();
+        }
+
+        if (buyPanel != null)
+        {
+            buyPanel.SetActive(visible);
+            if (visible) buyPanel.transform.SetAsLastSibling();
+        }
+    }
+
+    public void HideBuyPanel()
+    {
+        if (buyPanel != null)
+        {
+            buyPanel.SetActive(false);
+        }
+    }
+
+    public void SetUpgradePanelVisible(bool visible)
+    {
+        if (visible)
+        {
+            HideEventCard();
+            HideBuyPanel();
+        }
+
+        if (upgradePanel != null)
+        {
+            upgradePanel.SetActive(visible);
+            if (visible) upgradePanel.transform.SetAsLastSibling();
+        }
+    }
+
+    public void HideUpgradePanel()
+    {
+        if (upgradePanel != null)
+        {
+            upgradePanel.SetActive(false);
         }
     }
 }
