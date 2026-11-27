@@ -85,6 +85,7 @@ public class PlayerController : MonoBehaviour
 
     public void MoveSteps(int stepCount)
     {
+        if (Time.timeScale == 0f) return;
         if (boardTiles == null || boardTiles.Length == 0 || boardTiles[0] == null) InitializeBoardPath();
         if (isMoving || stepCount == 0) return;
         StartCoroutine(MoveMultipleStepsCoroutine(stepCount));
@@ -92,6 +93,7 @@ public class PlayerController : MonoBehaviour
 
     public bool MoveToTile(int targetIndex)
     {
+        if (Time.timeScale == 0f) return false;
         if (boardTiles == null || boardTiles.Length == 0 || boardTiles[0] == null) InitializeBoardPath();
         if (boardTiles == null || boardTiles.Length == 0) return false;
         int steps = (targetIndex - currentTileIndex + boardTiles.Length) % boardTiles.Length;
@@ -102,6 +104,7 @@ public class PlayerController : MonoBehaviour
 
     public void TeleportToTile(int targetIndex)
     {
+        if (Time.timeScale == 0f) return;
         if (boardTiles == null || boardTiles.Length == 0 || boardTiles[0] == null) InitializeBoardPath();
         if (boardTiles == null || targetIndex < 0 || targetIndex >= boardTiles.Length) return;
 
@@ -118,11 +121,19 @@ public class PlayerController : MonoBehaviour
 
         for (int step = 0; step < steps; step++)
         {
+            if (Time.timeScale == 0f)
+            {
+                isMoving = false;
+                yield break;
+            }
             yield return StartCoroutine(MoveSingleStepCoroutine(direction));
             yield return new WaitForSeconds(0.1f);
         }
         isMoving = false;
-        TriggerCurrentTileEvent();
+        if (Time.timeScale > 0f)
+        {
+            TriggerCurrentTileEvent();
+        }
     }
 
     private IEnumerator MoveSingleStepCoroutine(int direction)
@@ -277,7 +288,7 @@ public class PlayerController : MonoBehaviour
                         {
                             UnlockDistrictLevelOne(tileData.colorGroup);
                         }
-                        Debug.Log($"[AI Purchase] {playerName} bought {tileData.tileName} for {tileData.purchaseCost} IP.");
+                        CheckVictory();
                     }
                     Invoke(nameof(FinishTurnDirectly), 1.5f);
                 }
@@ -285,7 +296,6 @@ public class PlayerController : MonoBehaviour
                 {
                     int rent = tileData.GetCurrentRent();
                     PayRentToOwner(tileData.ownerName, rent);
-                    Debug.Log($"[AI Rent] {playerName} paid rent {rent} to {tileData.ownerName}.");
                     Invoke(nameof(FinishTurnDirectly), 1.5f);
                 }
                 else
@@ -297,6 +307,7 @@ public class PlayerController : MonoBehaviour
                         currentIP -= nextCost;
                         tileData.UpgradeBuilding(playerColor);
                         BottomRightEventLogUI.LogUpgradeProperty(playerName, tileData.tileName, tileData.buildingLevel, nextCost);
+                        CheckVictory();
                     }
                     Invoke(nameof(FinishTurnDirectly), 1.5f);
                 }
@@ -752,6 +763,8 @@ public class PlayerController : MonoBehaviour
 
     private void FinishTurnDirectly()
     {
+        if (Time.timeScale == 0f) return;
+
         if (isBot && TradeManager.Instance != null)
         {
             TradeManager.Instance.TryBotInitiateTrade(this);
@@ -774,7 +787,7 @@ public class PlayerController : MonoBehaviour
 
             if (PlayerActionsAndTabUI.Instance != null)
             {
-                PlayerActionsAndTabUI.Instance.SurrenderPlayer(this);
+                PlayerActionsAndTabUI.Instance.CheckGameWinLoseConditions();
             }
 
             Time.timeScale = 0f;

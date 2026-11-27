@@ -1,8 +1,12 @@
 using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using TMPro;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
 
 public enum EventFeedCategory
 {
@@ -16,26 +20,119 @@ public enum EventFeedCategory
     General
 }
 
+public class HoverScrollArea : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IScrollHandler
+{
+    public ScrollRect targetScrollRect;
+    public float wheelMultiplier = 45f;
+
+    private bool isHovered = false;
+
+    public void OnPointerEnter(PointerEventData eventData)
+    {
+        isHovered = true;
+    }
+
+    public void OnPointerExit(PointerEventData eventData)
+    {
+        isHovered = false;
+    }
+
+    public void OnScroll(PointerEventData eventData)
+    {
+        if (targetScrollRect == null) return;
+        ApplyScroll(eventData.scrollDelta.y, eventData.scrollDelta.x);
+    }
+
+    private void Update()
+    {
+        if (!isHovered || targetScrollRect == null) return;
+
+        float scrollY = 0f;
+        float scrollX = 0f;
+#if ENABLE_INPUT_SYSTEM
+        if (Mouse.current != null)
+        {
+            Vector2 delta = Mouse.current.scroll.ReadValue() / 120f;
+            scrollY = delta.y;
+            scrollX = delta.x;
+        }
+#elif ENABLE_LEGACY_INPUT_MANAGER
+        scrollY = Input.mouseScrollDelta.y;
+        scrollX = Input.GetAxis("Horizontal");
+#endif
+
+        bool shiftHeld = false;
+#if ENABLE_INPUT_SYSTEM
+        if (Keyboard.current != null)
+        {
+            shiftHeld = Keyboard.current.leftShiftKey.isPressed || Keyboard.current.rightShiftKey.isPressed;
+        }
+#elif ENABLE_LEGACY_INPUT_MANAGER
+        shiftHeld = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+#endif
+
+        if (shiftHeld && Mathf.Abs(scrollY) > 0.0001f && Mathf.Abs(scrollX) <= 0.0001f)
+        {
+            scrollX = -scrollY;
+            scrollY = 0f;
+        }
+
+        if (Mathf.Abs(scrollY) > 0.0001f || Mathf.Abs(scrollX) > 0.0001f)
+        {
+            ApplyScroll(scrollY, scrollX);
+        }
+    }
+
+    private void ApplyScroll(float deltaY, float deltaX)
+    {
+        if (targetScrollRect == null || targetScrollRect.content == null || targetScrollRect.viewport == null)
+            return;
+
+        float contentH = targetScrollRect.content.rect.height;
+        float viewportH = targetScrollRect.viewport.rect.height;
+        float scrollableH = contentH - viewportH;
+        if (scrollableH > 1f && Mathf.Abs(deltaY) > 0.0001f)
+        {
+            float normY = (deltaY * wheelMultiplier) / scrollableH;
+            targetScrollRect.verticalNormalizedPosition = Mathf.Clamp01(targetScrollRect.verticalNormalizedPosition + normY);
+        }
+
+        float contentW = targetScrollRect.content.rect.width;
+        float viewportW = targetScrollRect.viewport.rect.width;
+        float scrollableW = contentW - viewportW;
+        if (scrollableW > 1f && Mathf.Abs(deltaX) > 0.0001f)
+        {
+            float normX = (deltaX * wheelMultiplier) / scrollableW;
+            targetScrollRect.horizontalNormalizedPosition = Mathf.Clamp01(targetScrollRect.horizontalNormalizedPosition + normX);
+        }
+    }
+}
+
 public class BottomRightEventLogUI : MonoBehaviour
 {
     public static BottomRightEventLogUI Instance { get; private set; }
 
-    [Header("可选：绑定已有 UI 控件（留空则自动在右下角生成）")]
+    [Header("可选：绑定已有 UI 控件（留空则自动生成带横/竖 Scrollbar 的右下角框）")]
     public RectTransform panelRoot;
     public TMP_Text logText;
     public ScrollRect scrollRect;
+    public Scrollbar verticalScrollbar;
+    public Scrollbar horizontalScrollbar;
 
     [Header("显示设置")]
     [Min(5)]
-    public int maxEntries = 25;
+    public int maxEntries = 80;
     public bool showTimestamp = false;
-    public float fontSize = 20f;
-    public Color panelBackgroundColor = new Color(0x26 / 255f, 0x26 / 255f, 0x26 / 255f, 0.9f);
-    public Vector2 panelSize = new Vector2(440f, 240f);
+    public float fontSize = 18f;
+    public float scrollSensitivity = 45f;
+    public Color panelBackgroundColor = new Color(0x26 / 255f, 0x26 / 255f, 0x26 / 255f, 0.92f);
+    public Vector2 panelSize = new Vector2(490f, 260f);
     public Vector2 bottomRightMargin = new Vector2(20f, 70f);
 
     private readonly List<string> entries = new List<string>();
     private bool subscribedTradeManager = false;
+    private string lastCardSignature = "";
+    private bool wasCardOpen = false;
 
     private void Awake()
     {
@@ -52,6 +149,7 @@ public class BottomRightEventLogUI : MonoBehaviour
         }
         else
         {
+            EnsureScrollableSetup();
             ApplyPanelVisualSettings();
         }
     }
@@ -64,7 +162,7 @@ public class BottomRightEventLogUI : MonoBehaviour
     private void Start()
     {
         TrySubscribeTradeEvents();
-        PushEntry("<color=#9AA5B1>[System] Activity feed ready.</color>");
+        PushEntry("<color=#9AA5B1>[System] Activity feed ready. Drag H/V bars or scroll.</color>");
     }
 
     private void Update()
@@ -73,11 +171,139 @@ public class BottomRightEventLogUI : MonoBehaviour
         {
             TrySubscribeTradeEvents();
         }
+
+        WatchCardEventUI();
+    }
+
+    private void WatchCardEventUI()
+    {
+        CardEventUI cardUi = CardEventUI.Instance;
+        if (cardUi == null || cardUi.panelRoot == null) return;
+
+        bool isOpen = cardUi.panelRoot.activeInHierarchy;
+        if (!isOpen)
+        {
+            wasCardOpen = false;
+            return;
+        }
+
+        string deck = cardUi.deckLabelText != null ? cardUi.deckLabelText.text.Trim() : "";
+        string title = cardUi.titleText != null ? cardUi.titleText.text.Trim() : "";
+        string desc = cardUi.descriptionText != null ? cardUi.descriptionText.text.Trim() : "";
+
+        desc = desc.Replace("\r\n", " | ").Replace("\n", " | ").Replace("\r", " ").Trim();
+
+        string detail = "";
+        if (!string.IsNullOrWhiteSpace(deck)) detail += $"[{deck}] ";
+        if (!string.IsNullOrWhiteSpace(title)) detail += title;
+        if (!string.IsNullOrWhiteSpace(desc))
+        {
+            detail += string.IsNullOrWhiteSpace(detail) ? desc : $" — {desc}";
+        }
+
+        if (string.IsNullOrWhiteSpace(detail)) return;
+
+        string sig = detail;
+        if (!wasCardOpen || sig != lastCardSignature)
+        {
+            wasCardOpen = true;
+            lastCardSignature = sig;
+            Log(detail, EventFeedCategory.EventCard);
+        }
     }
 
     private void OnDisable()
     {
         UnsubscribeTradeEvents();
+    }
+
+    private void AttachHoverScroller(GameObject targetGo)
+    {
+        if (targetGo == null || scrollRect == null) return;
+
+        Graphic graphic = targetGo.GetComponent<Graphic>();
+        if (graphic == null)
+        {
+            graphic = targetGo.AddComponent<Image>();
+            graphic.color = new Color(1f, 1f, 1f, 0.005f);
+        }
+        graphic.raycastTarget = true;
+
+        HoverScrollArea forwarder = targetGo.GetComponent<HoverScrollArea>();
+        if (forwarder == null)
+        {
+            forwarder = targetGo.AddComponent<HoverScrollArea>();
+        }
+        forwarder.targetScrollRect = scrollRect;
+        forwarder.wheelMultiplier = scrollSensitivity;
+    }
+
+    private void EnsureScrollableSetup()
+    {
+        if (scrollRect != null)
+        {
+            if (verticalScrollbar == null && scrollRect.verticalScrollbar != null)
+            {
+                verticalScrollbar = scrollRect.verticalScrollbar;
+            }
+            if (verticalScrollbar == null)
+            {
+                verticalScrollbar = CreateVerticalScrollbar(scrollRect.transform);
+            }
+
+            if (horizontalScrollbar == null && scrollRect.horizontalScrollbar != null)
+            {
+                horizontalScrollbar = scrollRect.horizontalScrollbar;
+            }
+            if (horizontalScrollbar == null)
+            {
+                horizontalScrollbar = CreateHorizontalScrollbar(scrollRect.transform);
+            }
+
+            scrollRect.horizontal = true;
+            scrollRect.vertical = true;
+            scrollRect.movementType = ScrollRect.MovementType.Clamped;
+            scrollRect.scrollSensitivity = scrollSensitivity;
+
+            scrollRect.verticalScrollbar = verticalScrollbar;
+            scrollRect.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.Permanent;
+            scrollRect.verticalScrollbarSpacing = 4f;
+
+            scrollRect.horizontalScrollbar = horizontalScrollbar;
+            scrollRect.horizontalScrollbarVisibility = ScrollRect.ScrollbarVisibility.Permanent;
+            scrollRect.horizontalScrollbarSpacing = 4f;
+
+            AttachHoverScroller(scrollRect.gameObject);
+
+            if (scrollRect.viewport != null)
+            {
+                Mask mask = scrollRect.viewport.GetComponent<Mask>();
+                RectMask2D rectMask = scrollRect.viewport.GetComponent<RectMask2D>();
+                if (mask == null && rectMask == null)
+                {
+                    mask = scrollRect.viewport.gameObject.AddComponent<Mask>();
+                    mask.showMaskGraphic = false;
+                }
+                AttachHoverScroller(scrollRect.viewport.gameObject);
+            }
+        }
+
+        if (logText != null)
+        {
+            logText.raycastTarget = false;
+            logText.textWrappingMode = TextWrappingModes.NoWrap;
+            logText.overflowMode = TextOverflowModes.Overflow;
+
+            RectTransform contentRt = logText.rectTransform.parent as RectTransform;
+            if (contentRt != null)
+            {
+                if (scrollRect != null && scrollRect.content == null)
+                {
+                    scrollRect.content = contentRt;
+                }
+                AttachHoverScroller(contentRt.gameObject);
+            }
+        }
     }
 
     private void ApplyPanelVisualSettings()
@@ -88,7 +314,9 @@ public class BottomRightEventLogUI : MonoBehaviour
             if (bg != null)
             {
                 bg.color = panelBackgroundColor;
+                bg.raycastTarget = true;
             }
+            AttachHoverScroller(panelRoot.gameObject);
         }
 
         if (logText != null)
@@ -132,6 +360,21 @@ public class BottomRightEventLogUI : MonoBehaviour
         Instance.AddEntry(message, category);
     }
 
+    public static void LogCardDrawn(string deckTitleAndMessage)
+    {
+        if (string.IsNullOrWhiteSpace(deckTitleAndMessage)) return;
+
+        if (Instance == null)
+        {
+            var go = new GameObject("BottomRightEventLog");
+            Instance = go.AddComponent<BottomRightEventLogUI>();
+        }
+
+        Instance.lastCardSignature = deckTitleAndMessage;
+        Instance.wasCardOpen = true;
+        Instance.AddEntry(deckTitleAndMessage, EventFeedCategory.EventCard);
+    }
+
     public static void LogEvent(string playerName, string eventTitleOrDetail)
     {
         Log($"{playerName} triggered event: {eventTitleOrDetail}", EventFeedCategory.EventCard);
@@ -168,7 +411,7 @@ public class BottomRightEventLogUI : MonoBehaviour
             entries.RemoveAt(0);
         }
 
-        RefreshText();
+        RefreshText(autoScrollToBottom: true);
     }
 
     private string FormatByCategory(string msg, EventFeedCategory category)
@@ -201,12 +444,14 @@ public class BottomRightEventLogUI : MonoBehaviour
         {
             entries.RemoveAt(0);
         }
-        RefreshText();
+        RefreshText(autoScrollToBottom: true);
     }
 
-    private void RefreshText()
+    private void RefreshText(bool autoScrollToBottom)
     {
         if (logText == null) return;
+
+        bool wasNearBottom = scrollRect == null || scrollRect.verticalNormalizedPosition <= 0.08f;
 
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < entries.Count; i++)
@@ -216,12 +461,136 @@ public class BottomRightEventLogUI : MonoBehaviour
 
         logText.text = sb.ToString();
         logText.fontSize = fontSize;
-        Canvas.ForceUpdateCanvases();
+        logText.textWrappingMode = TextWrappingModes.NoWrap;
+        logText.overflowMode = TextOverflowModes.Overflow;
 
-        if (scrollRect != null)
+        try
         {
-            scrollRect.verticalNormalizedPosition = 0f;
+            Canvas.ForceUpdateCanvases();
+
+            Vector2 pref = logText.GetPreferredValues(logText.text, Mathf.Infinity, Mathf.Infinity);
+            float contentW = Mathf.Max(200f, pref.x + 20f);
+            float contentH = Mathf.Max(80f, pref.y + 14f);
+
+            RectTransform textRt = logText.rectTransform;
+            textRt.anchorMin = new Vector2(0f, 1f);
+            textRt.anchorMax = new Vector2(0f, 1f);
+            textRt.pivot = new Vector2(0f, 1f);
+            textRt.anchoredPosition = Vector2.zero;
+            textRt.sizeDelta = new Vector2(contentW, contentH);
+
+            logText.ForceMeshUpdate(true, true);
+
+            if (scrollRect != null && scrollRect.content != null)
+            {
+                RectTransform contentRt = scrollRect.content;
+                contentRt.anchorMin = new Vector2(0f, 1f);
+                contentRt.anchorMax = new Vector2(0f, 1f);
+                contentRt.pivot = new Vector2(0f, 1f);
+                contentRt.sizeDelta = new Vector2(contentW, contentH);
+
+                Canvas.ForceUpdateCanvases();
+
+                if (scrollRect.viewport != null)
+                {
+                    float vpW = Mathf.Max(1f, scrollRect.viewport.rect.width);
+                    float vpH = Mathf.Max(1f, scrollRect.viewport.rect.height);
+
+                    if (verticalScrollbar != null)
+                        verticalScrollbar.size = Mathf.Clamp01(vpH / contentH);
+
+                    if (horizontalScrollbar != null)
+                        horizontalScrollbar.size = Mathf.Clamp01(vpW / contentW);
+                }
+
+                if (autoScrollToBottom && wasNearBottom)
+                {
+                    scrollRect.verticalNormalizedPosition = 0f;
+                    scrollRect.horizontalNormalizedPosition = 0f;
+                }
+            }
         }
+        catch
+        {
+        }
+    }
+
+    private Scrollbar CreateVerticalScrollbar(Transform parent)
+    {
+        GameObject sbGo = new GameObject("VerticalScrollbar");
+        sbGo.transform.SetParent(parent, false);
+
+        RectTransform sbRt = sbGo.AddComponent<RectTransform>();
+        sbRt.anchorMin = new Vector2(1f, 0f);
+        sbRt.anchorMax = new Vector2(1f, 1f);
+        sbRt.pivot = new Vector2(1f, 1f);
+        sbRt.sizeDelta = new Vector2(15f, -18f);
+        sbRt.anchoredPosition = new Vector2(0f, 0f);
+
+        Image sbBg = sbGo.AddComponent<Image>();
+        sbBg.color = new Color(0.10f, 0.11f, 0.14f, 0.85f);
+
+        GameObject slideArea = new GameObject("Sliding Area");
+        slideArea.transform.SetParent(sbGo.transform, false);
+        RectTransform saRt = slideArea.AddComponent<RectTransform>();
+        saRt.anchorMin = Vector2.zero;
+        saRt.anchorMax = Vector2.one;
+        saRt.offsetMin = new Vector2(2f, 2f);
+        saRt.offsetMax = new Vector2(-2f, -2f);
+
+        GameObject handleGo = new GameObject("Handle");
+        handleGo.transform.SetParent(slideArea.transform, false);
+        RectTransform handleRt = handleGo.AddComponent<RectTransform>();
+        handleRt.sizeDelta = Vector2.zero;
+
+        Image handleImg = handleGo.AddComponent<Image>();
+        handleImg.color = new Color(0.75f, 0.82f, 0.92f, 0.95f);
+
+        Scrollbar sb = sbGo.AddComponent<Scrollbar>();
+        sb.handleRect = handleRt;
+        sb.targetGraphic = handleImg;
+        sb.direction = Scrollbar.Direction.BottomToTop;
+
+        return sb;
+    }
+
+    private Scrollbar CreateHorizontalScrollbar(Transform parent)
+    {
+        GameObject sbGo = new GameObject("HorizontalScrollbar");
+        sbGo.transform.SetParent(parent, false);
+
+        RectTransform sbRt = sbGo.AddComponent<RectTransform>();
+        sbRt.anchorMin = new Vector2(0f, 0f);
+        sbRt.anchorMax = new Vector2(1f, 0f);
+        sbRt.pivot = new Vector2(0f, 0f);
+        sbRt.sizeDelta = new Vector2(-18f, 14f);
+        sbRt.anchoredPosition = new Vector2(0f, 0f);
+
+        Image sbBg = sbGo.AddComponent<Image>();
+        sbBg.color = new Color(0.10f, 0.11f, 0.14f, 0.85f);
+
+        GameObject slideArea = new GameObject("Sliding Area");
+        slideArea.transform.SetParent(sbGo.transform, false);
+        RectTransform saRt = slideArea.AddComponent<RectTransform>();
+        saRt.anchorMin = Vector2.zero;
+        saRt.anchorMax = Vector2.one;
+        saRt.offsetMin = new Vector2(2f, 2f);
+        saRt.offsetMax = new Vector2(-2f, -2f);
+
+        GameObject handleGo = new GameObject("Handle");
+        handleGo.transform.SetParent(slideArea.transform, false);
+        RectTransform handleRt = handleGo.AddComponent<RectTransform>();
+        handleRt.sizeDelta = Vector2.zero;
+
+        Image handleImg = handleGo.AddComponent<Image>();
+        handleImg.color = new Color(0.75f, 0.82f, 0.92f, 0.95f);
+
+        Scrollbar sb = sbGo.AddComponent<Scrollbar>();
+        sb.handleRect = handleRt;
+        sb.targetGraphic = handleImg;
+        sb.direction = Scrollbar.Direction.LeftToRight;
+
+        return sb;
     }
 
     private void BuildDefaultBottomRightUI()
@@ -248,31 +617,37 @@ public class BottomRightEventLogUI : MonoBehaviour
 
         Image bg = boxGo.AddComponent<Image>();
         bg.color = panelBackgroundColor;
-        bg.raycastTarget = false;
+        bg.raycastTarget = true;
 
-        GameObject scrollGo = new GameObject("ScrollView");
+        GameObject scrollGo = new GameObject("InformationScroller");
         scrollGo.transform.SetParent(boxGo.transform, false);
         RectTransform scrollRt = scrollGo.AddComponent<RectTransform>();
         scrollRt.anchorMin = Vector2.zero;
         scrollRt.anchorMax = Vector2.one;
-        scrollRt.offsetMin = new Vector2(12f, 12f);
-        scrollRt.offsetMax = new Vector2(-12f, -12f);
+        scrollRt.offsetMin = new Vector2(10f, 10f);
+        scrollRt.offsetMax = new Vector2(-10f, -10f);
+
+        Image scrollImg = scrollGo.AddComponent<Image>();
+        scrollImg.color = new Color(1f, 1f, 1f, 0.005f);
+        scrollImg.raycastTarget = true;
 
         scrollRect = scrollGo.AddComponent<ScrollRect>();
-        scrollRect.horizontal = false;
+        scrollRect.horizontal = true;
         scrollRect.vertical = true;
         scrollRect.movementType = ScrollRect.MovementType.Clamped;
+        scrollRect.scrollSensitivity = scrollSensitivity;
 
         GameObject viewportGo = new GameObject("Viewport");
         viewportGo.transform.SetParent(scrollGo.transform, false);
         RectTransform vpRt = viewportGo.AddComponent<RectTransform>();
         vpRt.anchorMin = Vector2.zero;
         vpRt.anchorMax = Vector2.one;
-        vpRt.sizeDelta = Vector2.zero;
+        vpRt.offsetMin = new Vector2(0f, 18f);
+        vpRt.offsetMax = new Vector2(-18f, 0f);
 
         Image vpImg = viewportGo.AddComponent<Image>();
         vpImg.color = new Color(1f, 1f, 1f, 0.01f);
-        vpImg.raycastTarget = false;
+        vpImg.raycastTarget = true;
 
         Mask mask = viewportGo.AddComponent<Mask>();
         mask.showMaskGraphic = false;
@@ -282,14 +657,10 @@ public class BottomRightEventLogUI : MonoBehaviour
         contentGo.transform.SetParent(viewportGo.transform, false);
         RectTransform contentRt = contentGo.AddComponent<RectTransform>();
         contentRt.anchorMin = new Vector2(0f, 1f);
-        contentRt.anchorMax = new Vector2(1f, 1f);
-        contentRt.pivot = new Vector2(0.5f, 1f);
+        contentRt.anchorMax = new Vector2(0f, 1f);
+        contentRt.pivot = new Vector2(0f, 1f);
         contentRt.anchoredPosition = Vector2.zero;
-        contentRt.sizeDelta = new Vector2(0f, 0f);
-
-        ContentSizeFitter fitter = contentGo.AddComponent<ContentSizeFitter>();
-        fitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
-        fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+        contentRt.sizeDelta = new Vector2(360f, 120f);
 
         scrollRect.content = contentRt;
 
@@ -297,14 +668,22 @@ public class BottomRightEventLogUI : MonoBehaviour
         textGo.transform.SetParent(contentGo.transform, false);
         RectTransform textRt = textGo.AddComponent<RectTransform>();
         textRt.anchorMin = new Vector2(0f, 1f);
-        textRt.anchorMax = new Vector2(1f, 1f);
-        textRt.pivot = new Vector2(0.5f, 1f);
-        textRt.sizeDelta = new Vector2(0f, 0f);
+        textRt.anchorMax = new Vector2(0f, 1f);
+        textRt.pivot = new Vector2(0f, 1f);
+        textRt.anchoredPosition = Vector2.zero;
+        textRt.sizeDelta = new Vector2(360f, 120f);
 
         TextMeshProUGUI tmp = textGo.AddComponent<TextMeshProUGUI>();
         tmp.fontSize = fontSize;
         tmp.raycastTarget = false;
-        tmp.textWrappingMode = TextWrappingModes.Normal;
+        tmp.textWrappingMode = TextWrappingModes.NoWrap;
+        tmp.overflowMode = TextOverflowModes.Overflow;
         logText = tmp;
+
+        verticalScrollbar = CreateVerticalScrollbar(scrollGo.transform);
+        horizontalScrollbar = CreateHorizontalScrollbar(scrollGo.transform);
+
+        EnsureScrollableSetup();
+        AttachHoverScroller(boxGo);
     }
 }
