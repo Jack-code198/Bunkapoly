@@ -35,6 +35,8 @@ public class GameUIManager : MonoBehaviour
     private Action pendingCancelCallback;
     private bool isMainCameraMode = true;
 
+    private static readonly string[] FixedSlotNames = { "Me", "Player 1", "Player 2", "Player 3" };
+
     private void Awake()
     {
         if (Instance != null && Instance != this)
@@ -200,29 +202,68 @@ public class GameUIManager : MonoBehaviour
         UpdatePlayerHUD(playerName, currentIP);
     }
 
+    private PlayerController FindPlayerByName(PlayerController[] players, string targetName)
+    {
+        if (players == null || string.IsNullOrEmpty(targetName)) return null;
+
+        foreach (PlayerController p in players)
+        {
+            if (p != null && string.Equals(p.playerName, targetName, StringComparison.OrdinalIgnoreCase))
+            {
+                return p;
+            }
+        }
+
+        if (string.Equals(targetName, "Me", StringComparison.OrdinalIgnoreCase))
+        {
+            foreach (PlayerController p in players)
+            {
+                if (p != null && !p.isBot)
+                {
+                    return p;
+                }
+            }
+        }
+
+        return null;
+    }
+
     public void UpdatePlayerHUD(string playerName, int newIP)
     {
         PlayerController[] players = FindObjectsByType<PlayerController>();
-        for (int i = 0; i < players.Length && i < rowPlayerIPTexts.Count; i++)
+        if (players != null)
         {
-            if (players[i] != null && rowPlayerIPTexts[i] != null)
+            foreach (PlayerController p in players)
             {
-                string displayName = string.IsNullOrEmpty(players[i].playerName) ? players[i].name : players[i].playerName;
-                int ipValue = (players[i].playerName == playerName) ? newIP : players[i].currentIP;
-                rowPlayerIPTexts[i].text = $"{displayName}: {ipValue} IP";
+                if (p != null && string.Equals(p.playerName, playerName, StringComparison.OrdinalIgnoreCase))
+                {
+                    p.currentIP = newIP;
+                }
             }
         }
+
+        RefreshAllPlayerHUDs();
     }
 
     public void RefreshAllPlayerHUDs()
     {
         PlayerController[] players = FindObjectsByType<PlayerController>();
-        for (int i = 0; i < players.Length && i < rowPlayerIPTexts.Count; i++)
+        for (int i = 0; i < rowPlayerIPTexts.Count; i++)
         {
-            if (players[i] != null && rowPlayerIPTexts[i] != null)
+            TextMeshProUGUI txt = rowPlayerIPTexts[i];
+            if (txt == null) continue;
+
+            string slotName = i < FixedSlotNames.Length ? FixedSlotNames[i] : "";
+            PlayerController matched = FindPlayerByName(players, slotName);
+
+            if (matched != null)
             {
-                string displayName = string.IsNullOrEmpty(players[i].playerName) ? players[i].name : players[i].playerName;
-                rowPlayerIPTexts[i].text = $"{displayName}: {players[i].currentIP} IP";
+                string displayName = string.IsNullOrEmpty(matched.playerName) ? slotName : matched.playerName;
+                txt.text = $"{displayName}: {matched.currentIP} IP";
+            }
+            else if (!string.IsNullOrEmpty(slotName))
+            {
+                txt.text = $"{slotName}: 0 IP";
             }
         }
     }

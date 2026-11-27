@@ -112,15 +112,15 @@ public class TileBuyUI : MonoBehaviour
 
         bool isUnownedTile = string.IsNullOrEmpty(tile.ownerName);
         string checkerOwner = !string.IsNullOrEmpty(tile.ownerName) ? tile.ownerName : activePlayer.playerName;
-        bool districtDone = tile.IsDistrictCompletedByOwner(checkerOwner);
+        bool zoneDone = tile.IsDistrictCompletedByOwner(checkerOwner);
 
-        if (!isUnownedTile && !(districtDone && tile.buildingLevel <= 0))
+        if (!isUnownedTile && !(zoneDone && tile.buildingLevel <= 0))
         {
             return;
         }
 
         targetTile = tile;
-        buildingPurchaseMode = !isUnownedTile && districtDone && tile.buildingLevel <= 0;
+        buildingPurchaseMode = !isUnownedTile && zoneDone && tile.buildingLevel <= 0;
 
         if (GameUIManager.Instance != null)
         {
@@ -171,7 +171,7 @@ public class TileBuyUI : MonoBehaviour
             : (targetTile.purchaseCost > 0 ? targetTile.purchaseCost : 200);
 
         bool hasEnoughIP = activePlayer != null && activePlayer.currentIP >= cost;
-        string district = targetTile.GetDistrictKey();
+        string zoneKey = targetTile.GetDistrictKey();
 
         if (titleText != null)
         {
@@ -186,11 +186,11 @@ public class TileBuyUI : MonoBehaviour
             infoText.gameObject.SetActive(true);
             if (buildingPurchaseMode)
             {
-                infoText.text = $"Owner: {targetTile.ownerName}\nDistrict: {district} (Completed)\nBuilding Cost: {cost} IP\nClick Buy to build Lv.1";
+                infoText.text = $"Owner: {targetTile.ownerName}\nZone: {zoneKey} (Completed)\nBuilding Cost: {cost} IP\nClick Buy to build Lv.1";
             }
             else
             {
-                infoText.text = $"District: {district}\nTile Cost: {cost} IP\nBase Rent: {targetTile.baseRent} IP\nComplete District to buy building";
+                infoText.text = $"Zone: {zoneKey}\nTile Cost: {cost} IP\nBase Rent: {targetTile.baseRent} IP\nNo building until built";
             }
         }
 
@@ -232,7 +232,7 @@ public class TileBuyUI : MonoBehaviour
             targetTile.buildingLevel = 1;
             targetTile.SpawnOwnBuildingForCurrentLevel();
             targetTile.RefreshTileUI();
-            Debug.Log($"[TileBuyUI] Spawned Lv.1 building on {targetTile.tileName} ({targetTile.GetDistrictKey()}) for {activePlayer.playerName}");
+            Debug.Log($"[TileBuyUI] Built Lv.1 building on {targetTile.tileName} ({targetTile.GetDistrictKey()}) for {activePlayer.playerName}");
         }
         else
         {
@@ -242,8 +242,8 @@ public class TileBuyUI : MonoBehaviour
             if (activePlayer.currentIP < tileCost) return;
 
             activePlayer.currentIP -= tileCost;
-            targetTile.SetPropertyOwner(activePlayer.playerName, activePlayer.playerColor);
-            Debug.Log($"[TileBuyUI] Bought tile {targetTile.tileName} for {activePlayer.playerName}");
+            targetTile.SetPropertyOwner(activePlayer.playerName, activePlayer.playerColor, 0);
+            Debug.Log($"[TileBuyUI] Bought tile {targetTile.tileName} (Lv.0, no building) for {activePlayer.playerName}");
         }
 
         if (GameUIManager.Instance != null)
