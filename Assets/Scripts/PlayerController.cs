@@ -528,13 +528,15 @@ public class PlayerController : MonoBehaviour
 
             case CornerSpecialType.HeritageInspection:
                 currentIP -= tileData.inspectionPenaltyIP;
+                skipNextTurn = true;
                 BottomRightEventLogUI.LogPayment(playerName, "Heritage Inspection", tileData.inspectionPenaltyIP, cornerTitle);
+                BottomRightEventLogUI.Log($"{playerName} will skip the next turn due to {cornerTitle}", EventFeedCategory.General);
                 if (!botMode && GameUIManager.Instance != null)
                 {
                     GameUIManager.Instance.UpdatePlayerHUD(playerName, currentIP);
                     GameUIManager.Instance.ShowEventCard(
                         cornerTitle,
-                        $"Evaluation / Fine Zone\n-{tileData.inspectionPenaltyIP} IP",
+                        $"Evaluation / Fine Zone\n-{tileData.inspectionPenaltyIP} IP\nSkip next turn!",
                         false,
                         true,
                         onCancel: () =>
