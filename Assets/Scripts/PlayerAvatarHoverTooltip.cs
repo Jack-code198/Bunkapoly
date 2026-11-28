@@ -9,7 +9,7 @@ public class PlayerAvatarHoverTooltip : MonoBehaviour, IPointerEnterHandler, IPo
 {
     [Header("Target Player")]
     public PlayerController targetPlayer;
-    [Tooltip("可填 Me / Player 1 / Player 2 / Player 3；留空则自动读取同行的玩家名字")]
+    [Tooltip("Can be Me / Player 1 / Player 2 / Player 3; leave empty to auto-read the player name from the same row")]
     public string expectedPlayerName = "";
 
     [Header("Hover Tooltip UI")]
@@ -110,7 +110,8 @@ public class PlayerAvatarHoverTooltip : MonoBehaviour, IPointerEnterHandler, IPo
             return expectedPlayerName.Trim();
         }
 
-        // 优先从同一行（父级）的 TMP 文本读取实际显示的玩家名，防止 UI 行错位导致误认
+        // Prefer reading the actual displayed player name from TMP text in the same row (parent),
+        // to prevent UI row misalignment from causing a wrong player to be picked
         Transform rowRoot = transform.parent != null ? transform.parent : transform;
         TextMeshProUGUI[] rowTexts = rowRoot.GetComponentsInChildren<TextMeshProUGUI>(true);
         foreach (TextMeshProUGUI t in rowTexts)

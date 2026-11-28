@@ -64,7 +64,7 @@ public class DevTestController : MonoBehaviour
             LogAllBuildingPositions();
         }
 
-        // 按 G 键：只 Buy 当前单个 Zone 的地皮（buildingLevel = 0，没有 Building）
+        // Press G: Buy only the current single Zone's property tiles (buildingLevel = 0, no Building)
         if (kb.gKey.wasPressedThisFrame)
         {
             GrantSingleZoneToActivePlayer(currentZoneIndex);
@@ -74,7 +74,7 @@ public class DevTestController : MonoBehaviour
             }
         }
 
-        // 按 K 键：只 Buy 全图地皮（buildingLevel = 0，没有 Building）
+        // Press K: Buy all property tiles on the map (buildingLevel = 0, no Building)
         if (kb.kKey.wasPressedThisFrame)
         {
             GrantAllPropertiesToActivePlayer();
@@ -83,19 +83,14 @@ public class DevTestController : MonoBehaviour
 
     private PlayerController GetActivePlayer()
     {
-        SmoothBoardCamera cam = Object.FindAnyObjectByType<SmoothBoardCamera>();
-        if (cam != null && cam.targetPlayer != null)
-        {
-            PlayerController p = cam.targetPlayer.GetComponent<PlayerController>();
-            if (p != null) return p;
-        }
-
+        // Prefer whatever player the DiceManager is currently tracking
         DiceManager diceManager = Object.FindAnyObjectByType<DiceManager>();
         if (diceManager != null && diceManager.playerController != null)
         {
             return diceManager.playerController;
         }
 
+        // Otherwise fall back to the first non-bot player, then to any player
         PlayerController[] players = Object.FindObjectsByType<PlayerController>();
         foreach (var p in players)
         {
@@ -106,7 +101,7 @@ public class DevTestController : MonoBehaviour
     }
 
     /// <summary>
-    /// 按 G 键：只 Buy 指定 Zone (1..11) 的地皮归属，不生成 Building（buildingLevel = 0）
+    /// Press G: Buy ownership of a specific Zone (1..11) only, without spawning a Building (buildingLevel = 0).
     /// </summary>
     public void GrantSingleZoneToActivePlayer(int zoneNumber)
     {
@@ -123,7 +118,7 @@ public class DevTestController : MonoBehaviour
         foreach (TileData tile in allTiles)
         {
             if (tile == null || tile.tileType != TileType.CulturalBuilding) continue;
-            if (tile.districtID == clampedZone || tile.GetDistrictKey() == targetZoneKey)
+            if (tile.zoneID == clampedZone || tile.GetDistrictKey() == targetZoneKey)
             {
                 tile.SetPropertyOwner(player.playerName, player.playerColor, 0);
                 count++;
@@ -133,7 +128,7 @@ public class DevTestController : MonoBehaviour
         if (GameUIManager.Instance != null)
         {
             GameUIManager.Instance.UpdatePlayerHUD(player.playerName, player.currentIP);
-            // 已移除屏幕中央的 [DevTest] Bought Zone_x 通知提示
+            // Removed the center-screen [DevTest] Bought Zone_x notification popup
         }
 
         Debug.Log($"[DevTest] Bought {targetZoneKey} tiles ({count}) for {player.playerName}. No building until built/upgraded.");
@@ -236,13 +231,17 @@ public class DevTestController : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// H key: toggle between the main camera and the dice camera via CameraSwitcher.
+    /// </summary>
     private void SwitchCameraTarget()
     {
-        SmoothBoardCamera cam = Object.FindAnyObjectByType<SmoothBoardCamera>();
-        if (cam != null)
-        {
-            cam.CycleNextTarget();
-        }
+        CameraSwitcher switcher = Object.FindAnyObjectByType<CameraSwitcher>();
+        if (switcher == null) return;
+
+        // Determine the current view from which camera is active, then flip it
+        bool currentlyDiceView = switcher.diceCamera != null && switcher.diceCamera.gameObject.activeSelf;
+        switcher.SetView(!currentlyDiceView);
     }
 
     private void LogAllBuildingPositions()

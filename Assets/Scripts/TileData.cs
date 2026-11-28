@@ -35,7 +35,7 @@ public class TileData : MonoBehaviour
     public CornerSpecialType cornerType = CornerSpecialType.None;
 
     [Header("Zone / Color Group (1-11)")]
-    public int districtID = 1;
+    public int zoneID = 1;
     public string colorGroup = "Zone_1";
 
     [Header("Economy & Special Values")]
@@ -126,19 +126,22 @@ public class TileData : MonoBehaviour
         SyncZoneKey();
     }
 
-    public string GetDistrictKey()
+    public string GetZoneKey()
     {
-        if (districtID >= 1 && districtID <= 11) return $"Zone_{districtID}";
+        if (zoneID >= 1 && zoneID <= 11) return $"Zone_{zoneID}";
         if (!string.IsNullOrWhiteSpace(colorGroup)) return colorGroup.Trim();
         return "";
     }
 
+    public string GetDistrictKey() => GetZoneKey();
+
     private void SyncZoneKey()
     {
-        string key = GetDistrictKey();
+        string key = GetZoneKey();
         if (!string.IsNullOrEmpty(key) &&
             (string.IsNullOrWhiteSpace(colorGroup) ||
              colorGroup.StartsWith("District_") ||
+             colorGroup.StartsWith("Zone_") ||
              colorGroup.StartsWith("Area_")))
         {
             colorGroup = key;
@@ -156,14 +159,14 @@ public class TileData : MonoBehaviour
         }
     }
 
-    public bool IsDistrictCompletedByOwner(string targetOwner = null)
+    public bool IsZoneCompletedByOwner(string targetOwner = null)
     {
         if (tileType != TileType.CulturalBuilding) return false;
 
         string ownerToCheck = !string.IsNullOrEmpty(targetOwner) ? targetOwner : ownerName;
         if (string.IsNullOrEmpty(ownerToCheck)) return false;
 
-        string zoneKey = GetDistrictKey();
+        string zoneKey = GetZoneKey();
         if (string.IsNullOrEmpty(zoneKey)) return false;
 
         TileData[] allTiles = Object.FindObjectsByType<TileData>();
@@ -172,7 +175,7 @@ public class TileData : MonoBehaviour
         foreach (TileData t in allTiles)
         {
             if (t == null || t.tileType != TileType.CulturalBuilding) continue;
-            if (t.GetDistrictKey() == zoneKey)
+            if (t.GetZoneKey() == zoneKey)
             {
                 foundAny = true;
                 if (t.ownerName != ownerToCheck) return false;
@@ -182,8 +185,11 @@ public class TileData : MonoBehaviour
         return foundAny;
     }
 
+    public bool IsDistrictCompletedByOwner(string targetOwner = null) => IsZoneCompletedByOwner(targetOwner);
+
     /// <summary>
-    /// 购买地块归属：默认不直接生成建筑（buildingLevel 保持 0），除非显式传入 buildingLv >= 1
+    /// Purchase tile ownership: by default does NOT directly spawn a building (buildingLevel stays 0),
+    /// unless an explicit buildingLv >= 1 is passed in.
     /// </summary>
     public void SetPropertyOwner(string newOwnerName, Color ownerColor, int initialBuildingLevel = 0)
     {
@@ -240,7 +246,7 @@ public class TileData : MonoBehaviour
         return true;
     }
 
-    public bool PurchaseBuildingAfterDistrictCompleted()
+    public bool PurchaseBuildingAfterZoneCompleted()
     {
         if (string.IsNullOrEmpty(ownerName)) return false;
 
@@ -249,14 +255,14 @@ public class TileData : MonoBehaviour
         {
             if (p != null && p.playerName == ownerName)
             {
-                return PurchaseBuildingAfterDistrictCompleted(p);
+                return PurchaseBuildingAfterZoneCompleted(p);
             }
         }
 
         return false;
     }
 
-    public bool PurchaseBuildingAfterDistrictCompleted(PlayerController buyer)
+    public bool PurchaseBuildingAfterZoneCompleted(PlayerController buyer)
     {
         if (buyer == null || tileType != TileType.CulturalBuilding) return false;
         if (ownerName != buyer.playerName) return false;
@@ -274,6 +280,9 @@ public class TileData : MonoBehaviour
         RefreshTileUI();
         return true;
     }
+
+    public bool PurchaseBuildingAfterDistrictCompleted() => PurchaseBuildingAfterZoneCompleted();
+    public bool PurchaseBuildingAfterDistrictCompleted(PlayerController buyer) => PurchaseBuildingAfterZoneCompleted(buyer);
 
     public void UpgradeBuilding(Color ownerColor)
     {
@@ -419,7 +428,7 @@ public class TileData : MonoBehaviour
     {
         if (labelText == null) return;
 
-        string zoneLabel = GetDistrictKey();
+        string zoneLabel = GetZoneKey();
         if (tileType == TileType.CulturalBuilding)
         {
             string lvText = (!string.IsNullOrEmpty(ownerName) && buildingLevel > 0) ? $" Lv.{buildingLevel}" : "";
@@ -443,7 +452,7 @@ public class TileData : MonoBehaviour
         else if (buildingLevel == 2) multiplier = 3.0f;
         else if (buildingLevel >= 3) multiplier = 6.0f;
 
-        if (IsDistrictCompletedByOwner())
+        if (IsZoneCompletedByOwner())
         {
             multiplier *= 1.5f;
         }

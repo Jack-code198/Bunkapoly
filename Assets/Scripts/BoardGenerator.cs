@@ -35,8 +35,8 @@ public class BoardGenerator : MonoBehaviour
     public Material matEvent;
     public Material matPlatform;           // CenterPlatform material (unchanged)
 
-    [Header("District Materials (District 1 - District 11)")]
-    [Tooltip("Index 0 = Mat_District1, Index 1 = Mat_District2, ..., Index 10 = Mat_District11")]
+    [Header("Zone Materials (Zone 1 - Zone 11)")]
+    [Tooltip("Index 0 = Mat_Zone1, Index 1 = Mat_Zone2, ..., Index 10 = Mat_Zone11")]
     public Material[] districtMaterials = new Material[11];
 
     [Header("Outline Settings")]
@@ -196,7 +196,7 @@ public class BoardGenerator : MonoBehaviour
                     else if (side == 2) localSpawnPos = new Vector3(cornerCenterOffset - cornerSize / 2f - offsetAlongEdge, 0, tileCenterOffset);
                     else if (side == 3) { tileScale = new Vector3(tileDepth, sideWidth, 1); localSpawnPos = new Vector3(-tileCenterOffset, 0, cornerCenterOffset - cornerSize / 2f - offsetAlongEdge); }
 
-                    tName = (k % 5 == 0) ? "CHANCE" : "District " + k;
+                    tName = (k % 5 == 0) ? "CHANCE" : "Zone " + k;
                     tType = (k % 5 == 0) ? TileType.ChanceOrCommunity : TileType.CulturalBuilding;
                 }
 
@@ -208,8 +208,8 @@ public class BoardGenerator : MonoBehaviour
                 newTile.transform.SetParent(transform);
                 generatedTiles[k] = newTile.transform;
 
-                int dID = GetDistrictID(k);
-                Material districtMat = GetDistrictMaterial(dID);
+                int zID = GetZoneID(k);
+                Material districtMat = GetDistrictMaterial(zID);
 
                 Renderer tileRenderer = newTile.GetComponent<Renderer>();
                 if (tileRenderer != null)
@@ -252,8 +252,8 @@ public class BoardGenerator : MonoBehaviour
                 tileData.tileType = tType;
                 tileData.cornerType = cType;
                 tileData.tileName = tName;
-                tileData.districtID = dID;
-                tileData.colorGroup = dID > 0 ? "District_" + dID : "Corner_" + k;
+                tileData.zoneID = zID;
+                tileData.colorGroup = zID > 0 ? "Zone_" + zID : "Corner_" + k;
                 tileData.tileRenderer = tileRenderer;
                 tileData.outlineRenderer = outRend;
                 tileData.RefreshTileUI();
@@ -263,10 +263,10 @@ public class BoardGenerator : MonoBehaviour
         }
 
         SpawnCenterPlatformProps(centerPlatform.transform);
-        Debug.Log("Board generated with corner materials (0, 10, 20, 30), district materials, outlines, and props.");
+        Debug.Log("Board generated with corner materials (0, 10, 20, 30), zone materials, outlines, and props.");
     }
 
-    private int GetDistrictID(int index)
+    private int GetZoneID(int index)
     {
         if (index >= 1 && index <= 4) return 1;
         if (index >= 6 && index <= 9) return 2;
@@ -282,11 +282,11 @@ public class BoardGenerator : MonoBehaviour
         return 0;
     }
 
-    private Material GetDistrictMaterial(int districtId)
+    private Material GetDistrictMaterial(int zoneId)
     {
-        if (districtId >= 1 && districtId <= 11 && districtMaterials != null)
+        if (zoneId >= 1 && zoneId <= 11 && districtMaterials != null)
         {
-            int idx = districtId - 1;
+            int idx = zoneId - 1;
             if (idx < districtMaterials.Length && districtMaterials[idx] != null)
             {
                 return districtMaterials[idx];

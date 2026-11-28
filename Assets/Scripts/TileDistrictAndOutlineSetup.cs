@@ -69,7 +69,7 @@ public class TileDistrictAndOutlineSetup : MonoBehaviour
                 tileData.tileType = TileType.CornerSpecial;
                 tileData.cornerType = CornerSpecialType.Start;
                 tileData.tileName = "START";
-                tileData.districtID = 0;
+                tileData.zoneID = 0;
                 tileData.colorGroup = "Corner_0";
             }
             else if (k == 10)
@@ -77,7 +77,7 @@ public class TileDistrictAndOutlineSetup : MonoBehaviour
                 tileData.tileType = TileType.CornerSpecial;
                 tileData.cornerType = CornerSpecialType.HeritageInspection;
                 tileData.tileName = "Heritage Inspection";
-                tileData.districtID = 0;
+                tileData.zoneID = 0;
                 tileData.colorGroup = "Corner_10";
             }
             else if (k == 20)
@@ -85,7 +85,7 @@ public class TileDistrictAndOutlineSetup : MonoBehaviour
                 tileData.tileType = TileType.CornerSpecial;
                 tileData.cornerType = CornerSpecialType.HeritageCourier;
                 tileData.tileName = "Heritage Courier";
-                tileData.districtID = 0;
+                tileData.zoneID = 0;
                 tileData.colorGroup = "Corner_20";
             }
             else if (k == 30)
@@ -93,7 +93,7 @@ public class TileDistrictAndOutlineSetup : MonoBehaviour
                 tileData.tileType = TileType.CornerSpecial;
                 tileData.cornerType = CornerSpecialType.ExpeditionRetreat;
                 tileData.tileName = "Expedition Retreat";
-                tileData.districtID = 0;
+                tileData.zoneID = 0;
                 tileData.colorGroup = "Corner_30";
             }
             else if (k % 5 == 0)
@@ -101,17 +101,17 @@ public class TileDistrictAndOutlineSetup : MonoBehaviour
                 tileData.tileType = TileType.ChanceOrCommunity;
                 tileData.cornerType = CornerSpecialType.None;
                 tileData.tileName = "CHANCE";
-                tileData.districtID = 0;
+                tileData.zoneID = 0;
                 tileData.colorGroup = "Chance_" + k;
             }
             else
             {
                 tileData.tileType = TileType.CulturalBuilding;
                 tileData.cornerType = CornerSpecialType.None;
-                tileData.tileName = "District " + k;
-                int dID = GetDistrictID(k);
-                tileData.districtID = dID;
-                tileData.colorGroup = dID > 0 ? "District_" + dID : "DefaultGroup";
+                tileData.tileName = "Zone " + k;
+                int zID = GetZoneID(k);
+                tileData.zoneID = zID;
+                tileData.colorGroup = zID > 0 ? "Zone_" + zID : "DefaultGroup";
             }
 
             // Remove old single-quad TileOutline if present to avoid overlap/Z-fighting
@@ -203,7 +203,7 @@ public class TileDistrictAndOutlineSetup : MonoBehaviour
         }
     }
 
-    private int GetDistrictID(int index)
+    private int GetZoneID(int index)
     {
         if (index >= 1 && index <= 4) return 1;
         if (index >= 6 && index <= 9) return 2;
@@ -229,7 +229,7 @@ public class TileDistrictAndOutlineSetupEditor : Editor
         DrawDefaultInspector();
         TileDistrictAndOutlineSetup setup = (TileDistrictAndOutlineSetup)target;
         GUILayout.Space(8);
-        if (GUILayout.Button("Apply District & Outline To Existing Tiles", GUILayout.Height(36)))
+        if (GUILayout.Button("Apply Zone & Outline To Existing Tiles", GUILayout.Height(36)))
         {
             setup.ApplySetupToExistingTiles();
         }

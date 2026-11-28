@@ -20,6 +20,9 @@ public enum EventFeedCategory
     General
 }
 
+/// <summary>
+/// Forwards mouse wheel and horizontal scroll input to a target ScrollRect when hovered.
+/// </summary>
 public class HoverScrollArea : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IScrollHandler
 {
     public ScrollRect targetScrollRect;
@@ -71,6 +74,7 @@ public class HoverScrollArea : MonoBehaviour, IPointerEnterHandler, IPointerExit
         shiftHeld = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
 #endif
 
+        // Map vertical wheel to horizontal scroll while holding Shift
         if (shiftHeld && Mathf.Abs(scrollY) > 0.0001f && Mathf.Abs(scrollX) <= 0.0001f)
         {
             scrollX = -scrollY;
@@ -108,18 +112,21 @@ public class HoverScrollArea : MonoBehaviour, IPointerEnterHandler, IPointerExit
     }
 }
 
+/// <summary>
+/// Displays categorized match events, payments, property actions, and trade updates in a scrollable panel.
+/// </summary>
 public class BottomRightEventLogUI : MonoBehaviour
 {
     public static BottomRightEventLogUI Instance { get; private set; }
 
-    [Header("可选：绑定已有 UI 控件（留空则自动生成带横/竖 Scrollbar 的右下角框）")]
+    [Header("Optional: Bind Existing UI Controls (leave empty to auto-generate a bottom-right panel with H/V Scrollbars)")]
     public RectTransform panelRoot;
     public TMP_Text logText;
     public ScrollRect scrollRect;
     public Scrollbar verticalScrollbar;
     public Scrollbar horizontalScrollbar;
 
-    [Header("显示设置")]
+    [Header("Display Settings")]
     [Min(5)]
     public int maxEntries = 80;
     public bool showTimestamp = false;
@@ -127,7 +134,7 @@ public class BottomRightEventLogUI : MonoBehaviour
     public float scrollSensitivity = 45f;
     public Color panelBackgroundColor = new Color(0x26 / 255f, 0x26 / 255f, 0x26 / 255f, 0.92f);
     public Vector2 panelSize = new Vector2(490f, 260f);
-    public Vector2 bottomRightMargin = new Vector2(20f, 70f);
+    public Vector2 bottomRightMargin = new Vector2(20f, 100f);
 
     private readonly List<string> entries = new List<string>();
     private bool subscribedTradeManager = false;
@@ -175,6 +182,9 @@ public class BottomRightEventLogUI : MonoBehaviour
         WatchCardEventUI();
     }
 
+    /// <summary>
+    /// Detects newly opened event cards in CardEventUI and logs their details once.
+    /// </summary>
     private void WatchCardEventUI()
     {
         CardEventUI cardUi = CardEventUI.Instance;
@@ -238,6 +248,9 @@ public class BottomRightEventLogUI : MonoBehaviour
         forwarder.wheelMultiplier = scrollSensitivity;
     }
 
+    /// <summary>
+    /// Ensures scrollbars, masks, and hover scrollers are configured on bound UI elements.
+    /// </summary>
     private void EnsureScrollableSetup()
     {
         if (scrollRect != null)
@@ -310,6 +323,8 @@ public class BottomRightEventLogUI : MonoBehaviour
     {
         if (panelRoot != null)
         {
+            panelRoot.anchoredPosition = new Vector2(-bottomRightMargin.x, bottomRightMargin.y);
+
             Image bg = panelRoot.GetComponent<Image>();
             if (bg != null)
             {
@@ -341,10 +356,28 @@ public class BottomRightEventLogUI : MonoBehaviour
         subscribedTradeManager = false;
     }
 
+    /// <summary>
+    /// Handles trade status updates emitted by TradeManager.OnTradeStatus (Action&lt;string, bool&gt;).
+    /// </summary>
     private void HandleTradeStatus(string message, bool accepted)
     {
         if (string.IsNullOrWhiteSpace(message)) return;
-        Log(message, accepted ? EventFeedCategory.TradeAccepted : EventFeedCategory.TradeRejected);
+
+        EventFeedCategory cat = EventFeedCategory.TradeInfo;
+        if (!accepted)
+        {
+            cat = EventFeedCategory.TradeRejected;
+        }
+        else
+        {
+            string lower = message.ToLowerInvariant();
+            if (lower.Contains("accept") || lower.Contains("complete") || lower.Contains("transferred"))
+            {
+                cat = EventFeedCategory.TradeAccepted;
+            }
+        }
+
+        Log(message, cat);
     }
 
     public static void Log(string message, EventFeedCategory category = EventFeedCategory.General)
@@ -447,6 +480,9 @@ public class BottomRightEventLogUI : MonoBehaviour
         RefreshText(autoScrollToBottom: true);
     }
 
+    /// <summary>
+    /// Rebuilds the TMP log text, resizes the scroll content, and updates scrollbar sizes.
+    /// </summary>
     private void RefreshText(bool autoScrollToBottom)
     {
         if (logText == null) return;
@@ -593,9 +629,12 @@ public class BottomRightEventLogUI : MonoBehaviour
         return sb;
     }
 
+    /// <summary>
+    /// Creates a default bottom-right log panel with horizontal and vertical scrollbars when none are bound.
+    /// </summary>
     private void BuildDefaultBottomRightUI()
     {
-        Canvas canvas = Object.FindFirstObjectByType<Canvas>();
+        Canvas canvas = Object.FindAnyObjectByType<Canvas>();
         if (canvas == null)
         {
             GameObject canvasGo = new GameObject("EventFeedCanvas");

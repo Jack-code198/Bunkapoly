@@ -10247,8 +10247,8 @@ MonoBehaviour:
   tileName: District 9
   tileType: 1
   cornerType: 0
-  districtID: 2
-  colorGroup: Zone_2
+  zoneID: 1
+  colorGroup: Zone_1
   purchaseCost: 200
   baseRent: 20
   inspectionPenaltyIP: 150
@@ -10839,8 +10839,8 @@ MonoBehaviour:
   tileName: District 28
   tileType: 1
   cornerType: 0
-  districtID: 9
-  colorGroup: Zone_9
+  zoneID: 1
+  colorGroup: Zone_1
   purchaseCost: 200
   baseRent: 20
   inspectionPenaltyIP: 150
@@ -11129,13 +11129,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 151074485}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.42470825, y: 0.33985123, z: -0.17591995, w: 0.8204732}
-  m_LocalPosition: {x: -11.042, y: 6, z: -11.379999}
+  m_LocalRotation: {x: 0.340956, y: 0.35566998, z: -0.14122862, w: 0.85866314}
+  m_LocalPosition: {x: -11.042001, y: 5, z: -11.38}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 45, y: 45, z: 0}
+  m_LocalEulerAnglesHint: {x: 45, y: 55, z: 0}
 --- !u!114 &151074488
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -11149,12 +11149,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Unity.Cinemachine::Unity.Cinemachine.CinemachineFollow
   TrackerSettings:
-    BindingMode: 1
-    PositionDamping: {x: 1.5, y: 1.5, z: 1.5}
+    BindingMode: 3
+    PositionDamping: {x: 0.8, y: 0.8, z: 0.8}
     AngularDampingMode: 0
     RotationDamping: {x: 2, y: 2, z: 2}
     QuaternionDamping: 1
-  FollowOffset: {x: 3, y: 6, z: -3}
+  FollowOffset: {x: 3, y: 5, z: -3}
 --- !u!114 &151074489
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -11164,10 +11164,26 @@ MonoBehaviour:
   m_GameObject: {fileID: 151074485}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 1e8b78ac948f05a46a6d8339a503172b, type: 3}
+  m_Script: {fileID: 11500000, guid: f38bda98361e1de48a4ca2bd86ea3c17, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Unity.Cinemachine::Unity.Cinemachine.CinemachineHardLookAt
-  LookAtOffset: {x: 0, y: 0, z: 0}
+  m_EditorClassIdentifier: Unity.Cinemachine::Unity.Cinemachine.CinemachineRotationComposer
+  Composition:
+    ScreenPosition: {x: 0, y: 0}
+    DeadZone:
+      Enabled: 0
+      Size: {x: 0.2, y: 0.2}
+    HardLimits:
+      Enabled: 0
+      Size: {x: 0.8, y: 0.8}
+      Offset: {x: 0, y: 0}
+  CenterOnActivate: 1
+  TargetOffset: {x: 0, y: 1, z: 0}
+  Damping: {x: 1.5, y: 1.5}
+  Lookahead:
+    Enabled: 0
+    Time: 0
+    Smoothing: 0
+    IgnoreY: 0
 --- !u!1 &151847311
 GameObject:
   m_ObjectHideFlags: 0
@@ -13557,8 +13573,8 @@ MonoBehaviour:
   tileName: District 6
   tileType: 1
   cornerType: 0
-  districtID: 2
-  colorGroup: Zone_2
+  zoneID: 1
+  colorGroup: Zone_1
   purchaseCost: 200
   baseRent: 20
   inspectionPenaltyIP: 150
@@ -14985,8 +15001,8 @@ MonoBehaviour:
   tileName: District 23
   tileType: 1
   cornerType: 0
-  districtID: 7
-  colorGroup: Zone_7
+  zoneID: 1
+  colorGroup: Zone_1
   purchaseCost: 200
   baseRent: 20
   inspectionPenaltyIP: 150
@@ -15200,7 +15216,7 @@ MonoBehaviour:
   tileName: District 3
   tileType: 1
   cornerType: 0
-  districtID: 1
+  zoneID: 1
   colorGroup: Zone_1
   purchaseCost: 200
   baseRent: 20
@@ -16554,8 +16570,8 @@ MonoBehaviour:
   tileName: District 27
   tileType: 1
   cornerType: 0
-  districtID: 8
-  colorGroup: Zone_8
+  zoneID: 1
+  colorGroup: Zone_1
   purchaseCost: 200
   baseRent: 20
   inspectionPenaltyIP: 150
@@ -21811,8 +21827,8 @@ MonoBehaviour:
   tileName: District 18
   tileType: 1
   cornerType: 0
-  districtID: 5
-  colorGroup: Zone_5
+  zoneID: 1
+  colorGroup: Zone_1
   purchaseCost: 200
   baseRent: 20
   inspectionPenaltyIP: 150
@@ -22420,7 +22436,6 @@ GameObject:
   - component: {fileID: 397340653}
   - component: {fileID: 397340654}
   - component: {fileID: 397340655}
-  - component: {fileID: 397340657}
   - component: {fileID: 397340656}
   m_Layer: 0
   m_Name: GameUIManager
@@ -22525,7 +22540,7 @@ MonoBehaviour:
   myPropertiesPanel: {fileID: 401881969}
   myPropertiesText: {fileID: 1228829560}
   tradeButton: {fileID: 2044795254}
-  selectTradePlayerPanel: {fileID: 0}
+  selectTradePlayerPanel: {fileID: 1240965175}
   tradePanel: {fileID: 513590048}
   targetPlayerDropdown: {fileID: 470805765}
   myBuildingDropdown: {fileID: 1348224720}
@@ -22539,21 +22554,6 @@ MonoBehaviour:
   pendingTradesEmptyText: {fileID: 0}
   closePendingTradesButton: {fileID: 0}
   backToTradeButton: {fileID: 0}
---- !u!114 &397340657
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 397340651}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 9bf55fcda36b5fe47912973cf34cb9c5, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TradeManager
-  botFairnessRatio: 0.95
-  botReserveIP: 200
-  botInitiateChance: 0.4
 --- !u!21 &399197967
 Material:
   serializedVersion: 8
@@ -23752,7 +23752,7 @@ RectTransform:
   m_Father: {fileID: 494073668}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
+  m_AnchorMax: {x: 0, y: 1}
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 20, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
@@ -23881,8 +23881,8 @@ MonoBehaviour:
   tileName: District 24
   tileType: 1
   cornerType: 0
-  districtID: 7
-  colorGroup: Zone_7
+  zoneID: 1
+  colorGroup: Zone_1
   purchaseCost: 200
   baseRent: 20
   inspectionPenaltyIP: 150
@@ -24607,7 +24607,7 @@ MonoBehaviour:
   tileName: START
   tileType: 0
   cornerType: 1
-  districtID: 0
+  zoneID: 1
   colorGroup: Corner_0
   purchaseCost: 200
   baseRent: 20
@@ -26428,7 +26428,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &513590049
 RectTransform:
   m_ObjectHideFlags: 0
@@ -29045,7 +29045,7 @@ MonoBehaviour:
   tileName: District 1
   tileType: 1
   cornerType: 0
-  districtID: 1
+  zoneID: 1
   colorGroup: Zone_1
   purchaseCost: 200
   baseRent: 20
@@ -29208,7 +29208,7 @@ MonoBehaviour:
   tileName: District 4
   tileType: 1
   cornerType: 0
-  districtID: 1
+  zoneID: 1
   colorGroup: Zone_1
   purchaseCost: 200
   baseRent: 20
@@ -29498,7 +29498,7 @@ GameObject:
   - component: {fileID: 532001122}
   - component: {fileID: 532001121}
   m_Layer: 0
-  m_Name: Btn_PendingTrades
+  m_Name: Btn_Trades
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -29522,7 +29522,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0, y: 150}
-  m_SizeDelta: {x: 200, y: 30}
+  m_SizeDelta: {x: 200, y: 50}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &532001121
 MonoBehaviour:
@@ -29711,8 +29711,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 25, y: -245}
-  m_SizeDelta: {x: 10, y: 10}
+  m_AnchoredPosition: {x: 0, y: -245}
+  m_SizeDelta: {x: 150, y: 50}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &535876439
 MonoBehaviour:
@@ -29995,8 +29995,8 @@ MonoBehaviour:
   tileName: District 14
   tileType: 1
   cornerType: 0
-  districtID: 4
-  colorGroup: Zone_4
+  zoneID: 1
+  colorGroup: Zone_1
   purchaseCost: 200
   baseRent: 20
   inspectionPenaltyIP: 150
@@ -34606,13 +34606,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 600538157}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.4247082, y: 0.33985123, z: -0.17591995, w: 0.8204732}
-  m_LocalPosition: {x: -10.772, y: 6, z: -10.910999}
+  m_LocalRotation: {x: 0.34095603, y: 0.35566998, z: -0.14122863, w: 0.85866314}
+  m_LocalPosition: {x: -10.772, y: 5, z: -10.910999}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 45, y: 45, z: 0}
+  m_LocalEulerAnglesHint: {x: 45, y: 55, z: 0}
 --- !u!114 &600538160
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -34626,12 +34626,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Unity.Cinemachine::Unity.Cinemachine.CinemachineFollow
   TrackerSettings:
-    BindingMode: 1
-    PositionDamping: {x: 1.5, y: 1.5, z: 1.5}
+    BindingMode: 3
+    PositionDamping: {x: 0.8, y: 0.8, z: 0.8}
     AngularDampingMode: 0
     RotationDamping: {x: 2, y: 2, z: 2}
     QuaternionDamping: 1
-  FollowOffset: {x: 3, y: 6, z: -3}
+  FollowOffset: {x: 3, y: 5, z: -3}
 --- !u!114 &600538161
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -34641,10 +34641,26 @@ MonoBehaviour:
   m_GameObject: {fileID: 600538157}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 1e8b78ac948f05a46a6d8339a503172b, type: 3}
+  m_Script: {fileID: 11500000, guid: f38bda98361e1de48a4ca2bd86ea3c17, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Unity.Cinemachine::Unity.Cinemachine.CinemachineHardLookAt
-  LookAtOffset: {x: 0, y: 0, z: 0}
+  m_EditorClassIdentifier: Unity.Cinemachine::Unity.Cinemachine.CinemachineRotationComposer
+  Composition:
+    ScreenPosition: {x: 0, y: 0}
+    DeadZone:
+      Enabled: 0
+      Size: {x: 0.2, y: 0.2}
+    HardLimits:
+      Enabled: 0
+      Size: {x: 0.8, y: 0.8}
+      Offset: {x: 0, y: 0}
+  CenterOnActivate: 1
+  TargetOffset: {x: 0, y: 1, z: 0}
+  Damping: {x: 1.5, y: 1.5}
+  Lookahead:
+    Enabled: 0
+    Time: 0
+    Smoothing: 0
+    IgnoreY: 0
 --- !u!1001 &601341572
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -38473,7 +38489,7 @@ MonoBehaviour:
   tileName: Heritage Courier
   tileType: 0
   cornerType: 3
-  districtID: 0
+  zoneID: 1
   colorGroup: Corner_20
   purchaseCost: 200
   baseRent: 20
@@ -38839,7 +38855,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 0.5}
   m_AnchorMax: {x: 1, y: 0.5}
-  m_AnchoredPosition: {x: -200, y: -500}
+  m_AnchoredPosition: {x: -110, y: -300}
   m_SizeDelta: {x: 160, y: 30}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &644946077
@@ -39028,8 +39044,8 @@ MonoBehaviour:
   tileName: District 16
   tileType: 1
   cornerType: 0
-  districtID: 5
-  colorGroup: Zone_5
+  zoneID: 1
+  colorGroup: Zone_1
   purchaseCost: 200
   baseRent: 20
   inspectionPenaltyIP: 150
@@ -39228,7 +39244,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: -18, y: 0}
+  m_SizeDelta: {x: -17, y: 0}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &667790505
 MonoBehaviour:
@@ -39337,8 +39353,8 @@ MonoBehaviour:
   tileName: District 36
   tileType: 1
   cornerType: 0
-  districtID: 11
-  colorGroup: Zone_11
+  zoneID: 1
+  colorGroup: Zone_1
   purchaseCost: 200
   baseRent: 20
   inspectionPenaltyIP: 150
@@ -39942,7 +39958,7 @@ MonoBehaviour:
   m_HandleRect: {fileID: 1499298107}
   m_Direction: 2
   m_Value: 0
-  m_Size: 0.2
+  m_Size: 1
   m_NumberOfSteps: 0
   m_OnValueChanged:
     m_PersistentCalls:
@@ -40003,7 +40019,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &687168655
 RectTransform:
   m_ObjectHideFlags: 0
@@ -40814,6 +40830,7 @@ RectTransform:
   - {fileID: 1499241417}
   - {fileID: 1240965176}
   - {fileID: 644946076}
+  - {fileID: 1145644499}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
@@ -41986,110 +42003,91 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3582de9059fb1214794416f960aaac49, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TradePanelUI
-  openTradeButton: {fileID: 2044795254}
   selectPlayerPanel: {fileID: 1240965175}
-  createTradePanel: {fileID: 513590048}
   playerListContent: {fileID: 912918035}
-  playerButtonPrefab: {fileID: 2497481436107508876, guid: 8c5ecfa9fed8b6d4db2d93cac08792bc, type: 3}
-  closeSelectButton: {fileID: 192391223}
-  closeCreateButton: {fileID: 1423591981}
+  playerButtonPrefab: {fileID: 1145644498}
+  closeSelectPlayerButton: {fileID: 192391223}
+  tradePanel: {fileID: 513590048}
+  tradeHeaderText: {fileID: 0}
   sendTradeButton: {fileID: 535876441}
-  feedbackText: {fileID: 1611883465}
-  tradeInfoScrollRect: {fileID: 0}
-  tradeInfoContent: {fileID: 0}
-  tradeInfoText: {fileID: 0}
-  tradeInfoFontSize: 18
-  incomingOffersSection: {fileID: 0}
-  incomingOffersContent: {fileID: 0}
-  incomingOfferItemPrefab: {fileID: 0}
-  pendingItemFontSize: 19
+  closeTradeButton: {fileID: 1423591981}
+  statusText: {fileID: 0}
   leftNameText: {fileID: 146390185}
   leftAvatarImage: {fileID: 221051084}
   leftIpSlider: {fileID: 1075054544}
   leftIpValueText: {fileID: 2035266145}
   leftIpMaxText: {fileID: 1069777310}
-  leftDistrictLabelText: {fileID: 0}
-  leftDistrictIconImage: {fileID: 0}
-  leftPropertyListContainer: {fileID: 0}
+  leftZoneLabelText: {fileID: 0}
+  leftZoneIconImage: {fileID: 0}
+  leftPropertyListContent: {fileID: 0}
   rightNameText: {fileID: 692741787}
   rightAvatarImage: {fileID: 1430497782}
   rightIpSlider: {fileID: 482944017}
   rightIpValueText: {fileID: 618270419}
   rightIpMaxText: {fileID: 1700306096}
-  rightDistrictLabelText: {fileID: 0}
-  rightDistrictIconImage: {fileID: 0}
-  rightPropertyListContainer: {fileID: 0}
+  rightZoneLabelText: {fileID: 0}
+  rightZoneIconImage: {fileID: 0}
+  rightPropertyListContent: {fileID: 0}
   propertyButtonPrefab: {fileID: 0}
-  districtAvatars:
-  - districtID: 1
-    districtKey: District_1
-    avatarSprite: {fileID: 0}
-    avatarMaterial: {fileID: 2100000, guid: 04d96e309631a4442be2713e129c9979, type: 2}
-    badgeColor: {r: 0.14901961, g: 0.14901961, b: 0.14901961, a: 0}
-  - districtID: 2
-    districtKey: District_2
-    avatarSprite: {fileID: 0}
-    avatarMaterial: {fileID: 2100000, guid: a1788eac29b505d4e8d928f9f2c85d7d, type: 2}
-    badgeColor: {r: 0.14901961, g: 0.14901961, b: 0.14901961, a: 0}
-  - districtID: 3
-    districtKey: District_3
-    avatarSprite: {fileID: 0}
-    avatarMaterial: {fileID: 2100000, guid: fb6028ae03efe8f44b1c155f8db75899, type: 2}
-    badgeColor: {r: 0.14901961, g: 0.14901961, b: 0.14901961, a: 0}
-  - districtID: 4
-    districtKey: District_4
-    avatarSprite: {fileID: 0}
-    avatarMaterial: {fileID: 2100000, guid: 83652c89a36321b4da7a585f455037df, type: 2}
-    badgeColor: {r: 0.14901961, g: 0.14901961, b: 0.14901961, a: 0}
-  - districtID: 5
-    districtKey: District_5
-    avatarSprite: {fileID: 0}
-    avatarMaterial: {fileID: 2100000, guid: 586d09515bf3c344aa9ea008138f9aa8, type: 2}
-    badgeColor: {r: 0.14901961, g: 0.14901961, b: 0.14901961, a: 0}
-  - districtID: 6
-    districtKey: District_6
-    avatarSprite: {fileID: 0}
-    avatarMaterial: {fileID: 2100000, guid: 74c71a89cf5517646aef7dcd92ed3661, type: 2}
-    badgeColor: {r: 0.14901961, g: 0.14901961, b: 0.14901961, a: 0}
-  - districtID: 7
-    districtKey: District_7
-    avatarSprite: {fileID: 0}
-    avatarMaterial: {fileID: 2100000, guid: ba6cf152c79d34f4ba97bb4caef9667e, type: 2}
-    badgeColor: {r: 0.14901961, g: 0.14901961, b: 0.14901961, a: 0}
-  - districtID: 8
-    districtKey: District_8
-    avatarSprite: {fileID: 0}
-    avatarMaterial: {fileID: 2100000, guid: 8961d559fa51eca4fbd9d1c5f8557ced, type: 2}
-    badgeColor: {r: 0.14901961, g: 0.14901961, b: 0.14901961, a: 0}
-  - districtID: 9
-    districtKey: District_9
-    avatarSprite: {fileID: 0}
-    avatarMaterial: {fileID: 2100000, guid: f4be4d92e5a6d28498982d98005ce3b8, type: 2}
-    badgeColor: {r: 0.14901961, g: 0.14901961, b: 0.14901961, a: 0}
-  - districtID: 10
-    districtKey: District_10
-    avatarSprite: {fileID: 0}
-    avatarMaterial: {fileID: 2100000, guid: 5390a70014ecdf34292169cf87065f8d, type: 2}
-    badgeColor: {r: 0.14901961, g: 0.14901961, b: 0.14901961, a: 0}
-  - districtID: 11
-    districtKey: District_11
-    avatarSprite: {fileID: 0}
-    avatarMaterial: {fileID: 2100000, guid: 758b81978dd04214b98de3508bc6b79e, type: 2}
-    badgeColor: {r: 0.14901961, g: 0.14901961, b: 0.14901961, a: 0}
+  zoneAvatars:
+  - zoneID: 1
+    zoneKey: Zone_1
+    avatarSprite: {fileID: 4839792127827203135, guid: 582dcbf7be4aed54f8236ef7737edd3f, type: 3}
+    avatarMaterial: {fileID: 0}
+    badgeColor: {r: 0, g: 0, b: 0, a: 0}
+  - zoneID: 2
+    zoneKey: Zone_2
+    avatarSprite: {fileID: 407450198291226811, guid: 1521ccf1ca66884499dccabcf450cdcf, type: 3}
+    avatarMaterial: {fileID: 0}
+    badgeColor: {r: 0, g: 0, b: 0, a: 0}
+  - zoneID: 3
+    zoneKey: Zone_3
+    avatarSprite: {fileID: -3640977415899305775, guid: b058d358f77f9c841ae88b576b6a88a6, type: 3}
+    avatarMaterial: {fileID: 0}
+    badgeColor: {r: 0, g: 0, b: 0, a: 0}
+  - zoneID: 4
+    zoneKey: Zone_4
+    avatarSprite: {fileID: 8797475849954093417, guid: eb8b4049544e6bc43a7b64aa4b0aa87d, type: 3}
+    avatarMaterial: {fileID: 0}
+    badgeColor: {r: 0, g: 0, b: 0, a: 0}
+  - zoneID: 5
+    zoneKey: Zone_5
+    avatarSprite: {fileID: 8420374361210448054, guid: 8f6ad52ab06523e42ae86f71e0549680, type: 3}
+    avatarMaterial: {fileID: 0}
+    badgeColor: {r: 0, g: 0, b: 0, a: 0}
+  - zoneID: 6
+    zoneKey: Zone_6
+    avatarSprite: {fileID: 2630011605748458467, guid: 58812a0e52eba874da1703bdae42966c, type: 3}
+    avatarMaterial: {fileID: 0}
+    badgeColor: {r: 0, g: 0, b: 0, a: 0}
+  - zoneID: 7
+    zoneKey: Zone_7
+    avatarSprite: {fileID: 5122819972007305122, guid: f0e866c7a438f254894fee8532a029a4, type: 3}
+    avatarMaterial: {fileID: 0}
+    badgeColor: {r: 0, g: 0, b: 0, a: 0}
+  - zoneID: 8
+    zoneKey: Zone_8
+    avatarSprite: {fileID: 407450198291226811, guid: 48e828e1ccf6bbe408862136d82fba3a, type: 3}
+    avatarMaterial: {fileID: 0}
+    badgeColor: {r: 0, g: 0, b: 0, a: 0}
+  - zoneID: 9
+    zoneKey: Zone_9
+    avatarSprite: {fileID: 2130084189781434205, guid: a2768a5f1cfc24649ba68583b97c012d, type: 3}
+    avatarMaterial: {fileID: 0}
+    badgeColor: {r: 0, g: 0, b: 0, a: 0}
+  - zoneID: 10
+    zoneKey: Zone_10
+    avatarSprite: {fileID: 2630011605748458467, guid: 43678696ed1161449957b3b5499c9491, type: 3}
+    avatarMaterial: {fileID: 0}
+    badgeColor: {r: 0, g: 0, b: 0, a: 0}
+  - zoneID: 11
+    zoneKey: Zone_11
+    avatarSprite: {fileID: -1162582631293433846, guid: 7e53b95a214efd6499c54f34c02465ee, type: 3}
+    avatarMaterial: {fileID: 0}
+    badgeColor: {r: 0, g: 0, b: 0, a: 0}
   defaultPropertyAvatar: {fileID: 0}
-  defaultPropertyMaterial: {fileID: 0}
-  incomingRequestPopup: {fileID: 0}
-  incomingTitleText: {fileID: 0}
-  incomingDetailText: {fileID: 0}
-  acceptTradeButton: {fileID: 0}
-  declineTradeButton: {fileID: 0}
-  negotiateTradeButton: {fileID: 0}
-  autoArrangeSliderPanel: 1
-  sliderPanelSize: {x: 1200, y: 600}
-  sideSpacingX: 5
-  sliderPanelColor: {r: 0.14901961, g: 0.14901961, b: 0.14901961, a: 0.39215687}
-  sliderTextFontSize: 22
-  localPlayer: {fileID: 0}
+  defaultPlayerAvatar: {fileID: 0}
+  pendingOffers: []
 --- !u!4 &741413065
 Transform:
   m_ObjectHideFlags: 0
@@ -42161,7 +42159,7 @@ MonoBehaviour:
   tileName: CHANCE
   tileType: 2
   cornerType: 0
-  districtID: 0
+  zoneID: 1
   colorGroup: Chance_15
   purchaseCost: 200
   baseRent: 20
@@ -49067,7 +49065,7 @@ MonoBehaviour:
   m_HandleRect: {fileID: 1233777252}
   m_Direction: 2
   m_Value: 0
-  m_Size: 0.2
+  m_Size: 1
   m_NumberOfSteps: 0
   m_OnValueChanged:
     m_PersistentCalls:
@@ -50266,8 +50264,8 @@ MonoBehaviour:
   tileName: District 38
   tileType: 1
   cornerType: 0
-  districtID: 11
-  colorGroup: Zone_11
+  zoneID: 1
+  colorGroup: Zone_1
   purchaseCost: 200
   baseRent: 20
   inspectionPenaltyIP: 150
@@ -51467,8 +51465,8 @@ MonoBehaviour:
   tileName: District 13
   tileType: 1
   cornerType: 0
-  districtID: 4
-  colorGroup: Zone_4
+  zoneID: 1
+  colorGroup: Zone_1
   purchaseCost: 200
   baseRent: 20
   inspectionPenaltyIP: 150
@@ -53144,8 +53142,8 @@ MonoBehaviour:
   tileName: District 7
   tileType: 1
   cornerType: 0
-  districtID: 2
-  colorGroup: Zone_2
+  zoneID: 1
+  colorGroup: Zone_1
   purchaseCost: 200
   baseRent: 20
   inspectionPenaltyIP: 150
@@ -53363,8 +53361,8 @@ MonoBehaviour:
   tileName: District 19
   tileType: 1
   cornerType: 0
-  districtID: 5
-  colorGroup: Zone_5
+  zoneID: 1
+  colorGroup: Zone_1
   purchaseCost: 200
   baseRent: 20
   inspectionPenaltyIP: 150
@@ -53504,7 +53502,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 100, y: 100}
+  m_SizeDelta: {x: 300, y: 200}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &912918036
 MonoBehaviour:
@@ -54705,8 +54703,8 @@ MonoBehaviour:
   tileName: District 31
   tileType: 1
   cornerType: 0
-  districtID: 10
-  colorGroup: Zone_10
+  zoneID: 1
+  colorGroup: Zone_1
   purchaseCost: 200
   baseRent: 20
   inspectionPenaltyIP: 150
@@ -60956,7 +60954,7 @@ MonoBehaviour:
   tileName: District 2
   tileType: 1
   cornerType: 0
-  districtID: 1
+  zoneID: 1
   colorGroup: Zone_1
   purchaseCost: 200
   baseRent: 20
@@ -61611,8 +61609,8 @@ MonoBehaviour:
   tileName: District 37
   tileType: 1
   cornerType: 0
-  districtID: 11
-  colorGroup: Zone_11
+  zoneID: 1
+  colorGroup: Zone_1
   purchaseCost: 200
   baseRent: 20
   inspectionPenaltyIP: 150
@@ -62920,7 +62918,7 @@ RectTransform:
   m_Father: {fileID: 1211533414}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
+  m_AnchorMax: {x: 0, y: 1}
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 10, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
@@ -65847,7 +65845,7 @@ MonoBehaviour:
   tileName: Heritage Inspection
   tileType: 0
   cornerType: 2
-  districtID: 0
+  zoneID: 1
   colorGroup: Corner_10
   purchaseCost: 200
   baseRent: 20
@@ -67401,8 +67399,8 @@ MonoBehaviour:
   tileName: District 32
   tileType: 1
   cornerType: 0
-  districtID: 10
-  colorGroup: Zone_10
+  zoneID: 1
+  colorGroup: Zone_1
   purchaseCost: 200
   baseRent: 20
   inspectionPenaltyIP: 150
@@ -67815,7 +67813,7 @@ RectTransform:
   m_Father: {fileID: 1081654544}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
+  m_AnchorMax: {x: 0, y: 1}
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 10, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
@@ -67970,6 +67968,127 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1143417805}
   m_Mesh: {fileID: 10210, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &1145644498
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1145644499}
+  - component: {fileID: 1145644502}
+  - component: {fileID: 1145644501}
+  - component: {fileID: 1145644500}
+  m_Layer: 0
+  m_Name: Btn_Player
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 0
+--- !u!224 &1145644499
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1145644498}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 1542181862}
+  m_Father: {fileID: 698777689}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 160, y: 30}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &1145644500
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1145644498}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Button
+  m_Navigation:
+    m_Mode: 3
+    m_WrapAround: 0
+    m_SelectOnUp: {fileID: 0}
+    m_SelectOnDown: {fileID: 0}
+    m_SelectOnLeft: {fileID: 0}
+    m_SelectOnRight: {fileID: 0}
+  m_Transition: 1
+  m_Colors:
+    m_NormalColor: {r: 1, g: 1, b: 1, a: 1}
+    m_HighlightedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
+    m_PressedColor: {r: 0.78431374, g: 0.78431374, b: 0.78431374, a: 1}
+    m_SelectedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
+    m_DisabledColor: {r: 0.78431374, g: 0.78431374, b: 0.78431374, a: 0.5019608}
+    m_ColorMultiplier: 1
+    m_FadeDuration: 0.1
+  m_SpriteState:
+    m_HighlightedSprite: {fileID: 0}
+    m_PressedSprite: {fileID: 0}
+    m_SelectedSprite: {fileID: 0}
+    m_DisabledSprite: {fileID: 0}
+  m_AnimationTriggers:
+    m_NormalTrigger: Normal
+    m_HighlightedTrigger: Highlighted
+    m_PressedTrigger: Pressed
+    m_SelectedTrigger: Selected
+    m_DisabledTrigger: Disabled
+  m_Interactable: 1
+  m_TargetGraphic: {fileID: 1145644501}
+  m_OnClick:
+    m_PersistentCalls:
+      m_Calls: []
+--- !u!114 &1145644501
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1145644498}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
+  m_Material: {fileID: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 1
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Sprite: {fileID: 10905, guid: 0000000000000000f000000000000000, type: 0}
+  m_Type: 1
+  m_PreserveAspect: 0
+  m_FillCenter: 1
+  m_FillMethod: 4
+  m_FillAmount: 1
+  m_FillClockwise: 1
+  m_FillOrigin: 0
+  m_UseSpriteMesh: 0
+  m_PixelsPerUnitMultiplier: 1
+--- !u!222 &1145644502
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1145644498}
+  m_CullTransparentMesh: 1
 --- !u!21 &1146037059
 Material:
   serializedVersion: 8
@@ -72312,8 +72431,8 @@ MonoBehaviour:
   fontSize: 20
   scrollSensitivity: 28
   panelBackgroundColor: {r: 0.14901961, g: 0.14901961, b: 0.14901961, a: 0.5764706}
-  panelSize: {x: 360, y: 180}
-  bottomRightMargin: {x: 20, y: 80}
+  panelSize: {x: 360, y: 200}
+  bottomRightMargin: {x: 20, y: 10}
 --- !u!21 &1201801853
 Material:
   serializedVersion: 8
@@ -73759,7 +73878,7 @@ RectTransform:
   m_Father: {fileID: 900903673}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 1, y: 0.2}
+  m_AnchorMax: {x: 1, y: 1}
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 20, y: 20}
   m_Pivot: {x: 0.5, y: 0.5}
@@ -75037,7 +75156,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 4281479730
   m_fontColor: {r: 0.19607843, g: 0.19607843, b: 0.19607843, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -75050,7 +75169,7 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2
@@ -75345,8 +75464,8 @@ MonoBehaviour:
   tileName: District 29
   tileType: 1
   cornerType: 0
-  districtID: 9
-  colorGroup: Zone_9
+  zoneID: 1
+  colorGroup: Zone_1
   purchaseCost: 200
   baseRent: 20
   inspectionPenaltyIP: 150
@@ -80735,8 +80854,8 @@ MonoBehaviour:
   tileName: District 11
   tileType: 1
   cornerType: 0
-  districtID: 3
-  colorGroup: Zone_3
+  zoneID: 1
+  colorGroup: Zone_1
   purchaseCost: 200
   baseRent: 20
   inspectionPenaltyIP: 150
@@ -81822,8 +81941,8 @@ MonoBehaviour:
   tileName: District 21
   tileType: 1
   cornerType: 0
-  districtID: 6
-  colorGroup: Zone_6
+  zoneID: 1
+  colorGroup: Zone_1
   purchaseCost: 200
   baseRent: 20
   inspectionPenaltyIP: 150
@@ -81985,8 +82104,8 @@ MonoBehaviour:
   tileName: District 8
   tileType: 1
   cornerType: 0
-  districtID: 2
-  colorGroup: Zone_2
+  zoneID: 1
+  colorGroup: Zone_1
   purchaseCost: 200
   baseRent: 20
   inspectionPenaltyIP: 150
@@ -83793,7 +83912,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: -18, y: 0}
+  m_SizeDelta: {x: -17, y: 0}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &1413586551
 MonoBehaviour:
@@ -85652,7 +85771,7 @@ RectTransform:
   m_Father: {fileID: 1741533357}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
+  m_AnchorMax: {x: 0, y: 1}
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 20, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
@@ -85842,7 +85961,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &1459382521
 RectTransform:
   m_ObjectHideFlags: 0
@@ -89948,7 +90067,7 @@ RectTransform:
   m_Father: {fileID: 78657050}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 1, y: 0.2}
+  m_AnchorMax: {x: 1, y: 1}
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 20, y: 20}
   m_Pivot: {x: 0.5, y: 0.5}
@@ -90438,7 +90557,7 @@ MonoBehaviour:
   tileName: CHANCE
   tileType: 2
   cornerType: 0
-  districtID: 0
+  zoneID: 1
   colorGroup: Chance_35
   purchaseCost: 200
   baseRent: 20
@@ -90936,7 +91055,7 @@ RectTransform:
   m_Father: {fileID: 14875013}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 1, y: 0.2}
+  m_AnchorMax: {x: 1, y: 1}
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 20, y: 20}
   m_Pivot: {x: 0.5, y: 0.5}
@@ -91116,7 +91235,6 @@ GameObject:
   - component: {fileID: 1535356934}
   - component: {fileID: 1535356933}
   - component: {fileID: 1535356937}
-  - component: {fileID: 1535356938}
   m_Layer: 0
   m_Name: MainCamera
   m_TagString: MainCamera
@@ -91235,8 +91353,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1535356932}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.4247082, y: 0.33985126, z: -0.17591996, w: 0.8204732}
-  m_LocalPosition: {x: -10.775001, y: 6, z: -11.323999}
+  m_LocalRotation: {x: 0.34095606, y: 0.35566998, z: -0.14122866, w: 0.8586631}
+  m_LocalPosition: {x: -10.775001, y: 5, z: -11.324}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -91274,28 +91392,6 @@ MonoBehaviour:
       m_PostInfinity: 2
       m_RotationOrder: 4
   CustomBlends: {fileID: 0}
---- !u!114 &1535356938
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1535356932}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c8dfe480c288e6b4b8f11960c5712d29, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::SmoothBoardCamera
-  targetPlayer: {fileID: 0}
-  playerTargets:
-  - {fileID: 974902777}
-  - {fileID: 1996469273}
-  - {fileID: 1518181850}
-  - {fileID: 91137153}
-  offset: {x: 0, y: 12, z: -8}
-  smoothTime: 0.25
-  lookAtOffset: {x: 0, y: 0, z: 0}
-  lookAtTarget: 1
 --- !u!1 &1536675308
 GameObject:
   m_ObjectHideFlags: 0
@@ -91567,6 +91663,143 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &1542181861
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1542181862}
+  - component: {fileID: 1542181864}
+  - component: {fileID: 1542181863}
+  m_Layer: 0
+  m_Name: Text (TMP)
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &1542181862
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1542181861}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1145644499}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 0}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &1542181863
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1542181861}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
+  m_Material: {fileID: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 1
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_text: 
+  m_isRightToLeft: 0
+  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontSharedMaterials: []
+  m_fontMaterial: {fileID: 0}
+  m_fontMaterials: []
+  m_fontColor32:
+    serializedVersion: 2
+    rgba: 4281479730
+  m_fontColor: {r: 0.19607843, g: 0.19607843, b: 0.19607843, a: 1}
+  m_enableVertexGradient: 0
+  m_colorMode: 3
+  m_fontColorGradient:
+    topLeft: {r: 1, g: 1, b: 1, a: 1}
+    topRight: {r: 1, g: 1, b: 1, a: 1}
+    bottomLeft: {r: 1, g: 1, b: 1, a: 1}
+    bottomRight: {r: 1, g: 1, b: 1, a: 1}
+  m_fontColorGradientPreset: {fileID: 0}
+  m_spriteAsset: {fileID: 0}
+  m_tintAllSprites: 0
+  m_StyleSheet: {fileID: 0}
+  m_TextStyleHashCode: -1183493901
+  m_overrideHtmlColors: 0
+  m_faceColor:
+    serializedVersion: 2
+    rgba: 4294967295
+  m_fontSize: 24
+  m_fontSizeBase: 24
+  m_fontWeight: 400
+  m_enableAutoSizing: 0
+  m_fontSizeMin: 18
+  m_fontSizeMax: 72
+  m_fontStyle: 0
+  m_HorizontalAlignment: 2
+  m_VerticalAlignment: 512
+  m_textAlignment: 65535
+  m_characterSpacing: 0
+  m_characterHorizontalScale: 1
+  m_wordSpacing: 0
+  m_lineSpacing: 0
+  m_lineSpacingMax: 0
+  m_paragraphSpacing: 0
+  m_charWidthMaxAdj: 0
+  m_TextWrappingMode: 1
+  m_wordWrappingRatios: 0.4
+  m_overflowMode: 0
+  m_linkedTextComponent: {fileID: 0}
+  parentLinkedComponent: {fileID: 0}
+  m_enableKerning: 0
+  m_ActiveFontFeatures: 6e72656bu
+  m_enableExtraPadding: 0
+  checkPaddingRequired: 0
+  m_isRichText: 1
+  m_EmojiFallbackSupport: 1
+  m_parseCtrlCharacters: 1
+  m_isOrthographic: 1
+  m_isCullingEnabled: 0
+  m_horizontalMapping: 0
+  m_verticalMapping: 0
+  m_uvLineOffset: 0
+  m_geometrySortingOrder: 0
+  m_IsTextObjectScaleStatic: 0
+  m_VertexBufferAutoSizeReduction: 0
+  m_useMaxVisibleDescender: 1
+  m_pageToDisplay: 1
+  m_margin: {x: 0, y: 0, z: 0, w: 0}
+  m_isUsingLegacyAnimationComponent: 0
+  m_isVolumetricText: 0
+  m_hasFontAssetChanged: 0
+  m_baseMaterial: {fileID: 0}
+  m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
+--- !u!222 &1542181864
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1542181861}
+  m_CullTransparentMesh: 1
 --- !u!1001 &1545448097
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -91790,8 +92023,8 @@ MonoBehaviour:
   tileName: District 26
   tileType: 1
   cornerType: 0
-  districtID: 8
-  colorGroup: Zone_8
+  zoneID: 1
+  colorGroup: Zone_1
   purchaseCost: 200
   baseRent: 20
   inspectionPenaltyIP: 150
@@ -94931,8 +95164,8 @@ MonoBehaviour:
   tileName: District 39
   tileType: 1
   cornerType: 0
-  districtID: 11
-  colorGroup: Zone_11
+  zoneID: 1
+  colorGroup: Zone_1
   purchaseCost: 200
   baseRent: 20
   inspectionPenaltyIP: 150
@@ -95216,7 +95449,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 4281479730
   m_fontColor: {r: 0.19607843, g: 0.19607843, b: 0.19607843, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -95229,7 +95462,7 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2
@@ -99579,9 +99812,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9bf55fcda36b5fe47912973cf34cb9c5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TradeManager
-  botFairnessRatio: 0.95
-  botReserveIP: 200
-  botInitiateChance: 0.4
 --- !u!4 &1668852833
 Transform:
   m_ObjectHideFlags: 0
@@ -101148,7 +101378,7 @@ MonoBehaviour:
   tileName: Expedition Retreat
   tileType: 0
   cornerType: 4
-  districtID: 0
+  zoneID: 1
   colorGroup: Corner_30
   purchaseCost: 200
   baseRent: 20
@@ -101597,7 +101827,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 260, y: 55}
+  m_AnchoredPosition: {x: 0, y: 55}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!21 &1730870775
@@ -104206,7 +104436,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Pending Trade
+  m_text: Trades
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
@@ -104555,8 +104785,8 @@ MonoBehaviour:
   tileName: District 34
   tileType: 1
   cornerType: 0
-  districtID: 10
-  colorGroup: Zone_10
+  zoneID: 1
+  colorGroup: Zone_1
   purchaseCost: 200
   baseRent: 20
   inspectionPenaltyIP: 150
@@ -105156,7 +105386,7 @@ MonoBehaviour:
   tileName: CHANCE
   tileType: 2
   cornerType: 0
-  districtID: 0
+  zoneID: 1
   colorGroup: Chance_25
   purchaseCost: 200
   baseRent: 20
@@ -105871,8 +106101,8 @@ MonoBehaviour:
   tileName: District 17
   tileType: 1
   cornerType: 0
-  districtID: 5
-  colorGroup: Zone_5
+  zoneID: 1
+  colorGroup: Zone_1
   purchaseCost: 200
   baseRent: 20
   inspectionPenaltyIP: 150
@@ -110017,7 +110247,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &1830610761
 RectTransform:
   m_ObjectHideFlags: 0
@@ -111679,7 +111909,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: -18, y: 0}
+  m_SizeDelta: {x: -17, y: 0}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &1877826104
 MonoBehaviour:
@@ -111879,13 +112109,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1880365072}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.42470822, y: 0.33985117, z: -0.17591992, w: 0.82047325}
-  m_LocalPosition: {x: -11.087, y: 6, z: -10.969}
+  m_LocalRotation: {x: 0.340956, y: 0.35566998, z: -0.14122862, w: 0.85866314}
+  m_LocalPosition: {x: -11.087001, y: 5, z: -10.969}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 45, y: 45, z: 0}
+  m_LocalEulerAnglesHint: {x: 45, y: 55, z: 0}
 --- !u!114 &1880365075
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -111899,12 +112129,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Unity.Cinemachine::Unity.Cinemachine.CinemachineFollow
   TrackerSettings:
-    BindingMode: 1
-    PositionDamping: {x: 1.5, y: 1.5, z: 1.5}
+    BindingMode: 3
+    PositionDamping: {x: 0.8, y: 0.8, z: 0.8}
     AngularDampingMode: 0
     RotationDamping: {x: 2, y: 2, z: 2}
     QuaternionDamping: 1
-  FollowOffset: {x: 3, y: 6, z: -3}
+  FollowOffset: {x: 3, y: 5, z: -3}
 --- !u!114 &1880365076
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -111914,10 +112144,26 @@ MonoBehaviour:
   m_GameObject: {fileID: 1880365072}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 1e8b78ac948f05a46a6d8339a503172b, type: 3}
+  m_Script: {fileID: 11500000, guid: f38bda98361e1de48a4ca2bd86ea3c17, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Unity.Cinemachine::Unity.Cinemachine.CinemachineHardLookAt
-  LookAtOffset: {x: 0, y: 0, z: 0}
+  m_EditorClassIdentifier: Unity.Cinemachine::Unity.Cinemachine.CinemachineRotationComposer
+  Composition:
+    ScreenPosition: {x: 0, y: 0}
+    DeadZone:
+      Enabled: 0
+      Size: {x: 0.2, y: 0.2}
+    HardLimits:
+      Enabled: 0
+      Size: {x: 0.8, y: 0.8}
+      Offset: {x: 0, y: 0}
+  CenterOnActivate: 1
+  TargetOffset: {x: 0, y: 1, z: 0}
+  Damping: {x: 1.5, y: 1.5}
+  Lookahead:
+    Enabled: 0
+    Time: 0
+    Smoothing: 0
+    IgnoreY: 0
 --- !u!1 &1882812807
 GameObject:
   m_ObjectHideFlags: 0
@@ -115924,13 +116170,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1927738349}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.4247082, y: 0.33985126, z: -0.17591996, w: 0.8204732}
-  m_LocalPosition: {x: -10.775001, y: 6, z: -11.323999}
+  m_LocalRotation: {x: 0.34095603, y: 0.35567, z: -0.14122868, w: 0.85866314}
+  m_LocalPosition: {x: -10.775001, y: 5, z: -11.324}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 45, y: 45, z: 0}
+  m_LocalEulerAnglesHint: {x: 45, y: 55, z: 0}
 --- !u!114 &1927738352
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -115944,12 +116190,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Unity.Cinemachine::Unity.Cinemachine.CinemachineFollow
   TrackerSettings:
-    BindingMode: 1
-    PositionDamping: {x: 1.5, y: 1.5, z: 1.5}
+    BindingMode: 3
+    PositionDamping: {x: 0.8, y: 0.8, z: 0.8}
     AngularDampingMode: 0
     RotationDamping: {x: 2, y: 2, z: 2}
     QuaternionDamping: 1
-  FollowOffset: {x: 3, y: 6, z: -3}
+  FollowOffset: {x: 3, y: 5, z: -3}
 --- !u!114 &1927738353
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -115959,10 +116205,26 @@ MonoBehaviour:
   m_GameObject: {fileID: 1927738349}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 1e8b78ac948f05a46a6d8339a503172b, type: 3}
+  m_Script: {fileID: 11500000, guid: f38bda98361e1de48a4ca2bd86ea3c17, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Unity.Cinemachine::Unity.Cinemachine.CinemachineHardLookAt
-  LookAtOffset: {x: 0, y: 0, z: 0}
+  m_EditorClassIdentifier: Unity.Cinemachine::Unity.Cinemachine.CinemachineRotationComposer
+  Composition:
+    ScreenPosition: {x: 0, y: 0}
+    DeadZone:
+      Enabled: 0
+      Size: {x: 0.2, y: 0.2}
+    HardLimits:
+      Enabled: 0
+      Size: {x: 0.8, y: 0.8}
+      Offset: {x: 0, y: 0}
+  CenterOnActivate: 1
+  TargetOffset: {x: 0, y: 1, z: 0}
+  Damping: {x: 1.5, y: 1.5}
+  Lookahead:
+    Enabled: 0
+    Time: 0
+    Smoothing: 0
+    IgnoreY: 0
 --- !u!1 &1934757124
 GameObject:
   m_ObjectHideFlags: 0
@@ -117021,8 +117283,8 @@ MonoBehaviour:
   tileName: District 22
   tileType: 1
   cornerType: 0
-  districtID: 6
-  colorGroup: Zone_6
+  zoneID: 1
+  colorGroup: Zone_1
   purchaseCost: 200
   baseRent: 20
   inspectionPenaltyIP: 150
@@ -120266,8 +120528,8 @@ MonoBehaviour:
   tileName: District 33
   tileType: 1
   cornerType: 0
-  districtID: 10
-  colorGroup: Zone_10
+  zoneID: 1
+  colorGroup: Zone_1
   purchaseCost: 200
   baseRent: 20
   inspectionPenaltyIP: 150
@@ -120410,7 +120672,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -260, y: 55}
+  m_AnchoredPosition: {x: 0, y: 55}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1001 &1993608981
@@ -122370,7 +122632,7 @@ MonoBehaviour:
   m_HandleRect: {fileID: 1525730603}
   m_Direction: 2
   m_Value: 0
-  m_Size: 0.2
+  m_Size: 1
   m_NumberOfSteps: 0
   m_OnValueChanged:
     m_PersistentCalls:
@@ -126727,7 +126989,7 @@ MonoBehaviour:
   tileName: CHANCE
   tileType: 2
   cornerType: 0
-  districtID: 0
+  zoneID: 1
   colorGroup: Chance_5
   purchaseCost: 200
   baseRent: 20
@@ -127243,8 +127505,8 @@ MonoBehaviour:
   tileName: District 12
   tileType: 1
   cornerType: 0
-  districtID: 3
-  colorGroup: Zone_3
+  zoneID: 1
+  colorGroup: Zone_1
   purchaseCost: 200
   baseRent: 20
   inspectionPenaltyIP: 150
@@ -127955,7 +128217,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 4281479730
   m_fontColor: {r: 0.19607843, g: 0.19607843, b: 0.19607843, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -127968,7 +128230,7 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2

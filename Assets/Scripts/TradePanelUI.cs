@@ -1,1098 +1,146 @@
 using System;
 using System.Collections.Generic;
-using System.Text;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 
+/// <summary>
+/// Controls the Trade & Negotiation UI panel, precise P0-P3 player avatar binding,
+/// larger IP/heritage controls, scrollable heritage list, and incoming trade popup notifications.
+/// </summary>
 public class TradePanelUI : MonoBehaviour
 {
-    [Serializable]
-    public class DistrictAvatarEntry
-    {
-        public int districtID = 1;
-        public string districtKey;
-        public Sprite avatarSprite;
-        public Material avatarMaterial;
-        [Tooltip("设为透明(Alpha=0)即可仅显示 Sprite 或 Material，不叠加徽章底色")]
-        public Color badgeColor = new Color(0.28f, 0.48f, 0.78f, 0f);
-    }
+    public static TradePanelUI Instance { get; private set; }
 
     [Serializable]
     public class IncomingTradeOffer
     {
         public PlayerController sender;
+        public PlayerController receiver;
         public int senderGivesIP;
         public int senderAsksIP;
         public List<TileData> senderGivesTiles = new List<TileData>();
         public List<TileData> senderAsksTiles = new List<TileData>();
-        public string note;
-        public bool isUnread = true;
-
-        public string SummaryText
-        {
-            get
-            {
-                string who = GetPlayerLabel(sender);
-                string gProp = FormatTilesWithDistrict(senderGivesTiles);
-                string aProp = FormatTilesWithDistrict(senderAsksTiles);
-                string tag = isUnread ? "[Pending] " : "[Reviewed] ";
-                return $"{tag}{who}: Gives {senderGivesIP} IP{gProp} / Wants {senderAsksIP} IP{aProp}";
-            }
-        }
+        public string summaryText;
     }
 
-    [Header("主界面 Trade 按钮与两个弹窗")]
-    public Button openTradeButton;
-    public GameObject selectPlayerPanel;
-    public GameObject createTradePanel;
+    [Serializable]
+    public class ZoneAvatarEntry
+    {
+        public int zoneID;
+        public string zoneKey;
+        public Sprite avatarSprite;
+        public Material avatarMaterial;
+        public Color badgeColor = new Color(0f, 0f, 0f, 0f);
+    }
 
-    [Header("Step 1: 选人弹窗")]
+    [Header("Step 1: Player Selection Popup")]
+    public GameObject selectPlayerPanel;
     public Transform playerListContent;
     public GameObject playerButtonPrefab;
-    public Button closeSelectButton;
+    public Button closeSelectPlayerButton;
 
-    [Header("Step 2: 交易弹窗（滑动条 + Property + 紧凑 Pending）")]
-    public Button closeCreateButton;
+    [Header("Step 2: Trade & Negotiation Panel")]
+    public GameObject tradePanel;
+    public TextMeshProUGUI tradeHeaderText;
     public Button sendTradeButton;
-    public TMP_Text feedbackText;
+    public Button closeTradeButton;
+    public TMP_Text statusText;
 
-    [Header("可选：外部交易历史文本")]
-    public ScrollRect tradeInfoScrollRect;
-    public RectTransform tradeInfoContent;
-    public TMP_Text tradeInfoText;
-    public float tradeInfoFontSize = 18f;
-
-    [Header("紧凑 Pending Trade 列表")]
-    public GameObject incomingOffersSection;
-    public Transform incomingOffersContent;
-    public GameObject incomingOfferItemPrefab;
-    public float pendingItemFontSize = 18f;
-
-    [Header("左侧（Me / 发起方）")]
+    [Header("Left Side (Me)")]
     public TMP_Text leftNameText;
     public Image leftAvatarImage;
     public Slider leftIpSlider;
     public TMP_Text leftIpValueText;
     public TMP_Text leftIpMaxText;
-    public TMP_Text leftDistrictLabelText;
-    public Image leftDistrictIconImage;
-    public Transform leftPropertyListContainer;
+    public TMP_Text leftZoneLabelText;
+    public Image leftZoneIconImage;
+    public Transform leftPropertyListContent;
 
-    [Header("右侧（选中的 Bot / 玩家）")]
+    [Header("Right Side (Target Player)")]
     public TMP_Text rightNameText;
     public Image rightAvatarImage;
     public Slider rightIpSlider;
     public TMP_Text rightIpValueText;
     public TMP_Text rightIpMaxText;
-    public TMP_Text rightDistrictLabelText;
-    public Image rightDistrictIconImage;
-    public Transform rightPropertyListContainer;
+    public TMP_Text rightZoneLabelText;
+    public Image rightZoneIconImage;
+    public Transform rightPropertyListContent;
 
-    [Header("Property 按钮与 District 1-11 配置")]
+    [Header("Property Buttons & Zone 1-11 Configuration")]
     public GameObject propertyButtonPrefab;
-    [Tooltip("可配置 District 1 到 11 的 Material / Sprite / BadgeColor")]
-    public List<DistrictAvatarEntry> districtAvatars = new List<DistrictAvatarEntry>();
+    public List<ZoneAvatarEntry> zoneAvatars = new List<ZoneAvatarEntry>();
     public Sprite defaultPropertyAvatar;
-    public Material defaultPropertyMaterial;
+    public Sprite defaultPlayerAvatar;
 
-    [Header("收到交易请求弹窗（中间弹出：Accept / Negotiate / Later / Decline）")]
-    public GameObject incomingRequestPopup;
-    public TMP_Text incomingTitleText;
-    public TMP_Text incomingDetailText;
-    public Button acceptTradeButton;
-    public Button declineTradeButton;
-    public Button negotiateTradeButton;
+    [Header("Pending Trades")]
+    public List<IncomingTradeOffer> pendingOffers = new List<IncomingTradeOffer>();
 
-    [Header("交易面板排版设置")]
-    public bool autoArrangeSliderPanel = true;
-    public Vector2 sliderPanelSize = new Vector2(1520f, 800f);
-    public float sideSpacingX = 480f;
-    public Color sliderPanelColor = new Color(0x26 / 255f, 0x26 / 255f, 0x26 / 255f, 0.96f);
-    public float sliderTextFontSize = 23f;
-
-    [Header("可选：指定本地玩家（留空自动找名为 Me 的玩家）")]
-    public PlayerController localPlayer;
-
+    private PlayerController localPlayer;
     private PlayerController targetPlayer;
-    private readonly List<GameObject> spawnedItems = new List<GameObject>();
-    private readonly List<GameObject> spawnedOfferItems = new List<GameObject>();
-    private readonly List<IncomingTradeOffer> pendingOffers = new List<IncomingTradeOffer>();
-    private readonly StringBuilder tradeLogBuilder = new StringBuilder();
-    private IncomingTradeOffer activePopupOffer;
-    private bool isSubscribedToTradeEvents = false;
-    private Sprite runtimeSolidWhiteSprite;
 
-    private readonly List<TileData> leftAvailableTiles = new List<TileData>();
-    private readonly List<TileData> rightAvailableTiles = new List<TileData>();
-    private readonly HashSet<TileData> selectedLeftTiles = new HashSet<TileData>();
-    private readonly HashSet<TileData> selectedRightTiles = new HashSet<TileData>();
-    private readonly List<GameObject> spawnedLeftPropButtons = new List<GameObject>();
-    private readonly List<GameObject> spawnedRightPropButtons = new List<GameObject>();
+    private readonly List<TileData> selectedMyProperties = new List<TileData>();
+    private readonly List<TileData> selectedTargetProperties = new List<TileData>();
 
-    private Sprite GetSolidWhiteSprite()
-    {
-        if (runtimeSolidWhiteSprite == null)
-        {
-            runtimeSolidWhiteSprite = Sprite.Create(
-                Texture2D.whiteTexture,
-                new Rect(0f, 0f, Texture2D.whiteTexture.width, Texture2D.whiteTexture.height),
-                new Vector2(0.5f, 0.5f)
-            );
-        }
-        return runtimeSolidWhiteSprite;
-    }
+    private readonly Dictionary<TileData, Button> myPropertyButtons = new Dictionary<TileData, Button>();
+    private readonly Dictionary<TileData, Button> targetPropertyButtons = new Dictionary<TileData, Button>();
+
+    private bool isUpdatingSliders;
+    private bool isNegotiatingExistingOffer;
+    private IncomingTradeOffer activeNegotiationOffer;
+    private Sprite runtimeWhiteSprite;
+    private Sprite runtimeCircleSprite;
+
+    private GameObject incomingPopupRoot;
+    private TMP_Text incomingPopupTitleText;
+    private TMP_Text incomingPopupBodyText;
+    private Image incomingPopupAvatarImage;
 
     private void Awake()
     {
-        if (selectPlayerPanel != null) selectPlayerPanel.SetActive(false);
-        if (createTradePanel != null) createTradePanel.SetActive(false);
-        if (incomingRequestPopup != null) incomingRequestPopup.SetActive(false);
-
-        if (autoArrangeSliderPanel)
+        if (Instance != null && Instance != this)
         {
-            ApplySliderPanelLayout();
+            Destroy(gameObject);
+            return;
         }
+        Instance = this;
 
-        if (openTradeButton != null) openTradeButton.onClick.AddListener(OpenSelectPlayer);
-        if (closeSelectButton != null) closeSelectButton.onClick.AddListener(CloseAll);
-        if (closeCreateButton != null) closeCreateButton.onClick.AddListener(CloseAll);
-        if (sendTradeButton != null) sendTradeButton.onClick.AddListener(HandleSendTrade);
+        EnsurePlayerListReferences();
+        BindMainTradeButton();
 
-        if (acceptTradeButton != null) acceptTradeButton.onClick.AddListener(AcceptActiveOffer);
-        if (declineTradeButton != null) declineTradeButton.onClick.AddListener(DeclineActiveOffer);
-        if (negotiateTradeButton != null) negotiateTradeButton.onClick.AddListener(NegotiateActiveOffer);
+        if (closeSelectPlayerButton != null)
+            closeSelectPlayerButton.onClick.AddListener(HideSelectPlayerPanel);
 
-        if (leftIpSlider != null) leftIpSlider.onValueChanged.AddListener(_ => RefreshSliderLabels());
-        if (rightIpSlider != null) rightIpSlider.onValueChanged.AddListener(_ => RefreshSliderLabels());
-
-        RefreshIncomingOffersUI();
-    }
-
-    private void Start()
-    {
-        RefreshTradeHistoryText();
-    }
-
-    private void OnEnable()
-    {
-        TrySubscribeTradeEvents();
-    }
-
-    private void Update()
-    {
-        if (!isSubscribedToTradeEvents)
-        {
-            TrySubscribeTradeEvents();
-        }
-    }
-
-    private void OnDisable()
-    {
-        UnsubscribeTradeEvents();
-    }
-
-    private void TrySubscribeTradeEvents()
-    {
-        if (isSubscribedToTradeEvents || TradeManager.Instance == null) return;
-        TradeManager.Instance.OnTradeCompleted += HandleExternalTradeCompleted;
-        TradeManager.Instance.OnTradeStatus += HandleExternalTradeStatus;
-        isSubscribedToTradeEvents = true;
-    }
-
-    private void UnsubscribeTradeEvents()
-    {
-        if (!isSubscribedToTradeEvents) return;
-        if (TradeManager.Instance != null)
-        {
-            TradeManager.Instance.OnTradeCompleted -= HandleExternalTradeCompleted;
-            TradeManager.Instance.OnTradeStatus -= HandleExternalTradeStatus;
-        }
-        isSubscribedToTradeEvents = false;
-    }
-
-    private void HandleExternalTradeCompleted()
-    {
-        RefreshOpenTradeState();
-    }
-
-    private void HandleExternalTradeStatus(string message, bool accepted)
-    {
-        if (string.IsNullOrWhiteSpace(message)) return;
-        string prefix = accepted ? "[Accepted]" : "[Rejected]";
-        AppendTradeInformation($"{prefix} {message}");
-    }
-
-    public void AppendTradeInformation(string detailLine)
-    {
-        if (string.IsNullOrWhiteSpace(detailLine)) return;
-        string timestamp = Time.realtimeSinceStartup.ToString("0.0") + "s";
-        tradeLogBuilder.AppendLine($"• ({timestamp}) {detailLine}");
-        RefreshTradeHistoryText();
-    }
-
-    private void RefreshTradeHistoryText()
-    {
-        if (tradeInfoText == null) return;
-        tradeInfoText.text = tradeLogBuilder.ToString();
-        tradeInfoText.fontSize = tradeInfoFontSize;
-    }
-
-    public void RefreshOpenTradeState()
-    {
-        if (selectPlayerPanel != null && selectPlayerPanel.activeSelf)
-        {
-            BuildPlayerList();
-        }
-
-        if (createTradePanel != null && createTradePanel.activeSelf && targetPlayer != null)
-        {
-            PlayerController me = GetMe();
-            selectedLeftTiles.RemoveWhere(t => t == null || me == null || t.ownerName != me.playerName);
-            selectedRightTiles.RemoveWhere(t => t == null || targetPlayer == null || t.ownerName != targetPlayer.playerName);
-
-            SetupSlider(leftIpSlider, leftIpMaxText, me != null ? me.currentIP : 0, leftIpSlider != null ? Mathf.RoundToInt(leftIpSlider.value) : 0);
-            SetupSlider(rightIpSlider, rightIpMaxText, targetPlayer.currentIP, rightIpSlider != null ? Mathf.RoundToInt(rightIpSlider.value) : 0);
-            RefreshSliderLabels();
-
-            BuildPropertyButtons(me, leftAvailableTiles, selectedLeftTiles, leftPropertyListContainer, spawnedLeftPropButtons);
-            BuildPropertyButtons(targetPlayer, rightAvailableTiles, selectedRightTiles, rightPropertyListContainer, spawnedRightPropButtons);
-            UpdateTradeSelectionFeedback();
-        }
-
-        RefreshIncomingOffersUI();
-    }
-
-    private static string GetPlayerLabel(PlayerController p)
-    {
-        if (p == null) return "Unknown";
-        return string.IsNullOrWhiteSpace(p.playerName) ? p.gameObject.name : p.playerName;
-    }
-
-    private static string FormatTilesWithDistrict(IEnumerable<TileData> tiles)
-    {
-        if (tiles == null) return "";
-        List<string> labels = new List<string>();
-        foreach (var t in tiles)
-        {
-            if (t == null) continue;
-            string dist = t.GetDistrictKey();
-            if (!string.IsNullOrWhiteSpace(dist))
-                labels.Add($"{t.tileName} [{dist}]");
-            else
-                labels.Add(t.tileName);
-        }
-        return labels.Count > 0 ? $" + [{string.Join(", ", labels)}]" : "";
-    }
-
-    [ContextMenu("立即自动排版交易面板")]
-    public void ApplySliderPanelLayout()
-    {
-        if (createTradePanel != null)
-        {
-            RectTransform panelRt = createTradePanel.GetComponent<RectTransform>();
-            RemoveLayoutComponents(createTradePanel);
-            ResetRect(panelRt, Vector2.zero, sliderPanelSize);
-
-            Image bg = createTradePanel.GetComponent<Image>();
-            if (bg != null)
-            {
-                bg.color = sliderPanelColor;
-            }
-        }
-
-        HideUnusedDistrictHeader(leftDistrictIconImage, leftDistrictLabelText);
-        HideUnusedDistrictHeader(rightDistrictIconImage, rightDistrictLabelText);
-
-        leftPropertyListContainer = EnsurePropertyContainer(
-            leftPropertyListContainer,
-            leftIpValueText,
-            "LeftPropertyList",
-            new Vector2(-sideSpacingX, -150f),
-            new Vector2(420f, 185f)
-        );
-
-        rightPropertyListContainer = EnsurePropertyContainer(
-            rightPropertyListContainer,
-            rightIpValueText,
-            "RightPropertyList",
-            new Vector2(sideSpacingX, -150f),
-            new Vector2(420f, 185f)
-        );
-
-        ArrangeSideGroup(
-            leftNameText,
-            leftAvatarImage,
-            leftIpSlider,
-            leftIpValueText,
-            leftIpMaxText,
-            new Vector2(-sideSpacingX, 110f)
-        );
-
-        ArrangeSideGroup(
-            rightNameText,
-            rightAvatarImage,
-            rightIpSlider,
-            rightIpValueText,
-            rightIpMaxText,
-            new Vector2(sideSpacingX, 110f)
-        );
-
-        EnsurePendingOffersBoxInTradePanel();
-
-        float bottomY = -sliderPanelSize.y * 0.5f + 44f;
+        if (closeTradeButton != null)
+            closeTradeButton.onClick.AddListener(HideTradePanel);
 
         if (sendTradeButton != null)
-        {
-            RectTransform sendRt = sendTradeButton.GetComponent<RectTransform>();
-            RemoveLayoutComponents(sendTradeButton.gameObject);
-            ResetRect(sendRt, new Vector2(-150f, bottomY), new Vector2(210f, 48f));
-            SetupButtonLabel(sendTradeButton, "Send Trade", Mathf.Max(20f, sliderTextFontSize - 2f));
-        }
+            sendTradeButton.onClick.AddListener(OnClickSendTrade);
 
-        if (closeCreateButton != null)
-        {
-            RectTransform closeRt = closeCreateButton.GetComponent<RectTransform>();
-            RemoveLayoutComponents(closeCreateButton.gameObject);
-            ResetRect(closeRt, new Vector2(150f, bottomY), new Vector2(210f, 48f));
-            SetupButtonLabel(closeCreateButton, "Close Trade", Mathf.Max(20f, sliderTextFontSize - 2f));
-        }
+        if (leftIpSlider != null)
+            leftIpSlider.onValueChanged.AddListener(OnLeftIpSliderChanged);
 
-        if (feedbackText != null)
-        {
-            RemoveLayoutComponents(feedbackText.gameObject);
-            ResetRect(feedbackText.rectTransform, new Vector2(0f, bottomY + 42f), new Vector2(1100f, 30f));
-            FormatTmp(feedbackText, Mathf.Max(18f, sliderTextFontSize - 4f), TextAlignmentOptions.Center);
-        }
+        if (rightIpSlider != null)
+            rightIpSlider.onValueChanged.AddListener(OnRightIpSliderChanged);
+
+        if (selectPlayerPanel != null)
+            selectPlayerPanel.SetActive(false);
+
+        if (tradePanel != null)
+            tradePanel.SetActive(false);
     }
 
-    private void HideUnusedDistrictHeader(Image icon, TMP_Text label)
+    private void BindMainTradeButton()
     {
-        if (icon != null)
+        Button[] allButtons = UnityEngine.Object.FindObjectsByType<Button>(FindObjectsInactive.Include);
+        foreach (Button btn in allButtons)
         {
-            icon.gameObject.SetActive(false);
-        }
-        if (label != null)
-        {
-            label.gameObject.SetActive(false);
-        }
-    }
-
-    private void EnsurePendingOffersBoxInTradePanel()
-    {
-        Transform parent = createTradePanel != null ? createTradePanel.transform : transform;
-
-        if (incomingOffersSection == null)
-        {
-            incomingOffersSection = new GameObject("PendingOffersBox");
-            incomingOffersSection.transform.SetParent(parent, false);
-            RectTransform secRt = incomingOffersSection.AddComponent<RectTransform>();
-            ResetRect(secRt, new Vector2(0f, -155f), new Vector2(460f, 125f));
-
-            Image secBg = incomingOffersSection.AddComponent<Image>();
-            secBg.color = new Color(0.14f, 0.13f, 0.22f, 0.95f);
-
-            GameObject titleGo = new GameObject("PendingTitle");
-            titleGo.transform.SetParent(incomingOffersSection.transform, false);
-            RectTransform titleRt = titleGo.AddComponent<RectTransform>();
-            titleRt.anchorMin = new Vector2(0f, 1f);
-            titleRt.anchorMax = new Vector2(1f, 1f);
-            titleRt.pivot = new Vector2(0.5f, 1f);
-            titleRt.anchoredPosition = new Vector2(0f, -4f);
-            titleRt.sizeDelta = new Vector2(-12f, 26f);
-
-            var titleTmp = titleGo.AddComponent<TextMeshProUGUI>();
-            titleTmp.text = "Pending Trades";
-            titleTmp.fontSize = 18f;
-            titleTmp.fontStyle = FontStyles.Bold;
-            titleTmp.color = new Color(0.82f, 0.92f, 1f, 1f);
-            titleTmp.alignment = TextAlignmentOptions.Center;
-
-            GameObject listGo = new GameObject("PendingListContent");
-            listGo.transform.SetParent(incomingOffersSection.transform, false);
-            RectTransform listRt = listGo.AddComponent<RectTransform>();
-            listRt.anchorMin = new Vector2(0f, 0f);
-            listRt.anchorMax = new Vector2(1f, 1f);
-            listRt.offsetMin = new Vector2(8f, 6f);
-            listRt.offsetMax = new Vector2(-8f, -32f);
-
-            VerticalLayoutGroup vlg = listGo.AddComponent<VerticalLayoutGroup>();
-            vlg.spacing = 4f;
-            vlg.childControlWidth = true;
-            vlg.childControlHeight = false;
-            vlg.childForceExpandWidth = true;
-            vlg.childForceExpandHeight = false;
-
-            incomingOffersContent = listGo.transform;
-        }
-        else if (incomingOffersContent == null)
-        {
-            incomingOffersContent = incomingOffersSection.transform;
-        }
-    }
-
-    private void EnsurePendingBoxInSelectPlayerPanel()
-    {
-        if (selectPlayerPanel == null) return;
-
-        Transform topBox = selectPlayerPanel.transform.Find("SelectPendingTradesBox");
-        if (topBox == null)
-        {
-            GameObject boxGo = new GameObject("SelectPendingTradesBox");
-            boxGo.transform.SetParent(selectPlayerPanel.transform, false);
-            boxGo.transform.SetAsFirstSibling();
-
-            RectTransform rt = boxGo.AddComponent<RectTransform>();
-            rt.anchorMin = new Vector2(0.5f, 1f);
-            rt.anchorMax = new Vector2(0.5f, 1f);
-            rt.pivot = new Vector2(0.5f, 1f);
-            rt.anchoredPosition = new Vector2(0f, -14f);
-            rt.sizeDelta = new Vector2(580f, 130f);
-
-            Image bg = boxGo.AddComponent<Image>();
-            bg.color = new Color(0.14f, 0.16f, 0.24f, 0.96f);
-
-            GameObject headerGo = new GameObject("PendingHeader");
-            headerGo.transform.SetParent(boxGo.transform, false);
-            RectTransform hRt = headerGo.AddComponent<RectTransform>();
-            hRt.anchorMin = new Vector2(0f, 1f);
-            hRt.anchorMax = new Vector2(1f, 1f);
-            hRt.pivot = new Vector2(0.5f, 1f);
-            hRt.anchoredPosition = new Vector2(0f, -4f);
-            hRt.sizeDelta = new Vector2(-12f, 26f);
-
-            var hTmp = headerGo.AddComponent<TextMeshProUGUI>();
-            hTmp.text = "Pending Trades";
-            hTmp.fontSize = 18f;
-            hTmp.fontStyle = FontStyles.Bold;
-            hTmp.color = new Color(0.82f, 0.92f, 1f, 1f);
-            hTmp.alignment = TextAlignmentOptions.Center;
-
-            GameObject contentGo = new GameObject("SelectPendingContent");
-            contentGo.transform.SetParent(boxGo.transform, false);
-            RectTransform cRt = contentGo.AddComponent<RectTransform>();
-            cRt.anchorMin = new Vector2(0f, 0f);
-            cRt.anchorMax = new Vector2(1f, 1f);
-            cRt.offsetMin = new Vector2(8f, 6f);
-            cRt.offsetMax = new Vector2(-8f, -32f);
-
-            VerticalLayoutGroup vlg = contentGo.AddComponent<VerticalLayoutGroup>();
-            vlg.spacing = 4f;
-            vlg.childControlWidth = true;
-            vlg.childControlHeight = false;
-            vlg.childForceExpandWidth = true;
-            vlg.childForceExpandHeight = false;
-
-            topBox = boxGo.transform;
-        }
-
-        topBox.gameObject.SetActive(pendingOffers.Count > 0);
-        Transform targetContent = topBox.Find("SelectPendingContent");
-        if (targetContent != null)
-        {
-            PopulatePendingListInto(targetContent);
-        }
-    }
-
-    private Transform EnsurePropertyContainer(
-        Transform existing,
-        TMP_Text anchorRef,
-        string objName,
-        Vector2 fallbackPos,
-        Vector2 size)
-    {
-        if (existing != null)
-        {
-            RectTransform rt = existing.GetComponent<RectTransform>();
-            if (rt != null)
+            if (btn == null) continue;
+            if (string.Equals(btn.gameObject.name, "Btn_Trade", StringComparison.OrdinalIgnoreCase))
             {
-                ResetRect(rt, fallbackPos, size);
+                btn.onClick.RemoveAllListeners();
+                btn.onClick.AddListener(OpenSelectPlayerPanel);
             }
-            EnsureGrid(existing.gameObject);
-            return existing;
-        }
-
-        Transform parent = createTradePanel != null ? createTradePanel.transform : transform;
-        if (anchorRef != null && anchorRef.transform.parent != null && anchorRef.transform.parent != parent)
-        {
-            parent = anchorRef.transform.parent;
-            fallbackPos = new Vector2(0f, -150f);
-        }
-
-        GameObject go = new GameObject(objName);
-        go.transform.SetParent(parent, false);
-        RectTransform newRt = go.AddComponent<RectTransform>();
-        ResetRect(newRt, fallbackPos, size);
-
-        Image bg = go.AddComponent<Image>();
-        bg.color = new Color(0.14f, 0.14f, 0.14f, 0.75f);
-
-        EnsureGrid(go);
-        return go.transform;
-    }
-
-    private void EnsureGrid(GameObject containerGo)
-    {
-        if (containerGo == null) return;
-        GridLayoutGroup grid = containerGo.GetComponent<GridLayoutGroup>();
-        if (grid == null)
-        {
-            grid = containerGo.AddComponent<GridLayoutGroup>();
-        }
-        grid.cellSize = new Vector2(198f, 46f);
-        grid.spacing = new Vector2(8f, 8f);
-        grid.padding = new RectOffset(8, 8, 8, 8);
-        grid.startCorner = GridLayoutGroup.Corner.UpperLeft;
-        grid.startAxis = GridLayoutGroup.Axis.Horizontal;
-        grid.childAlignment = TextAnchor.UpperLeft;
-        grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
-        grid.constraintCount = 2;
-    }
-
-    private void SetupButtonLabel(Button btn, string labelText, float fontSize)
-    {
-        if (btn == null) return;
-        TMP_Text btnTmp = btn.GetComponentInChildren<TMP_Text>();
-        if (btnTmp != null)
-        {
-            RemoveLayoutComponents(btnTmp.gameObject);
-            ResetRect(btnTmp.rectTransform, Vector2.zero, btn.GetComponent<RectTransform>().sizeDelta);
-            if (string.IsNullOrWhiteSpace(btnTmp.text))
-            {
-                btnTmp.text = labelText;
-            }
-            FormatTmp(btnTmp, fontSize, TextAlignmentOptions.Center);
-        }
-    }
-
-    private void ArrangeSideGroup(
-        TMP_Text nameTxt,
-        Image avatarImg,
-        Slider slider,
-        TMP_Text valueTxt,
-        TMP_Text maxTxt,
-        Vector2 sideOffset)
-    {
-        if (avatarImg != null)
-        {
-            RemoveLayoutComponents(avatarImg.gameObject);
-            ResetRect(avatarImg.rectTransform, sideOffset + new Vector2(-155f, 105f), new Vector2(52f, 52f));
-            if (avatarImg.sprite == null)
-            {
-                avatarImg.color = new Color(1f, 1f, 1f, 0.15f);
-            }
-        }
-
-        if (nameTxt != null)
-        {
-            RemoveLayoutComponents(nameTxt.gameObject);
-            ResetRect(nameTxt.rectTransform, sideOffset + new Vector2(15f, 105f), new Vector2(240f, 40f));
-            FormatTmp(nameTxt, sliderTextFontSize, TextAlignmentOptions.Left);
-        }
-
-        if (slider != null)
-        {
-            RectTransform sliderRt = slider.GetComponent<RectTransform>();
-            RemoveLayoutComponents(slider.gameObject);
-            ResetRect(sliderRt, sideOffset + new Vector2(0f, 48f), new Vector2(340f, 26f));
-            slider.minValue = 0;
-            slider.wholeNumbers = true;
-        }
-
-        if (maxTxt != null)
-        {
-            RemoveLayoutComponents(maxTxt.gameObject);
-            ResetRect(maxTxt.rectTransform, sideOffset + new Vector2(125f, 10f), new Vector2(120f, 32f));
-            FormatTmp(maxTxt, Mathf.Max(18f, sliderTextFontSize - 4f), TextAlignmentOptions.Right);
-        }
-
-        if (valueTxt != null)
-        {
-            RemoveLayoutComponents(valueTxt.gameObject);
-            ResetRect(valueTxt.rectTransform, sideOffset + new Vector2(0f, -28f), new Vector2(190f, 36f));
-            FormatTmp(valueTxt, sliderTextFontSize, TextAlignmentOptions.Center);
-        }
-    }
-
-    private void FormatTmp(TMP_Text tmp, float size, TextAlignmentOptions align)
-    {
-        tmp.fontSize = size;
-        tmp.alignment = align;
-        tmp.textWrappingMode = TextWrappingModes.NoWrap;
-        tmp.overflowMode = TextOverflowModes.Overflow;
-    }
-
-    private void ResetRect(RectTransform rt, Vector2 anchoredPos, Vector2 size)
-    {
-        if (rt == null) return;
-        rt.anchorMin = new Vector2(0.5f, 0.5f);
-        rt.anchorMax = new Vector2(0.5f, 0.5f);
-        rt.pivot = new Vector2(0.5f, 0.5f);
-        rt.localScale = Vector3.one;
-        rt.localRotation = Quaternion.identity;
-        rt.anchoredPosition = anchoredPos;
-        rt.sizeDelta = size;
-    }
-
-    private void RemoveLayoutComponents(GameObject go)
-    {
-        if (go == null) return;
-
-        foreach (var lg in go.GetComponents<LayoutGroup>())
-        {
-            DestroyImmediate(lg);
-        }
-
-        foreach (var csf in go.GetComponents<ContentSizeFitter>())
-        {
-            DestroyImmediate(csf);
-        }
-    }
-
-    private PlayerController GetMe()
-    {
-        if (localPlayer != null) return localPlayer;
-
-        var all = UnityEngine.Object.FindObjectsByType<PlayerController>(FindObjectsSortMode.None);
-        foreach (var p in all)
-        {
-            if (p != null && string.Equals((p.playerName ?? p.gameObject.name).Trim(), "Me", StringComparison.OrdinalIgnoreCase))
-            {
-                localPlayer = p;
-                return p;
-            }
-        }
-        return all.Length > 0 ? all[0] : null;
-    }
-
-    public void OpenSelectPlayer()
-    {
-        CloseAll();
-        if (selectPlayerPanel == null) return;
-
-        selectPlayerPanel.SetActive(true);
-        BuildPlayerList();
-    }
-
-    public void CloseAll()
-    {
-        if (selectPlayerPanel != null) selectPlayerPanel.SetActive(false);
-        if (createTradePanel != null) createTradePanel.SetActive(false);
-        targetPlayer = null;
-    }
-
-    private void BuildPlayerList()
-    {
-        foreach (var go in spawnedItems)
-        {
-            if (go != null) Destroy(go);
-        }
-        spawnedItems.Clear();
-
-        if (TradeManager.Instance != null && playerListContent != null && playerButtonPrefab != null)
-        {
-            PlayerController me = GetMe();
-            List<PlayerController> others = TradeManager.Instance.GetOtherPlayers(me);
-
-            foreach (var p in others)
-            {
-                if (p == null) continue;
-
-                GameObject row = Instantiate(playerButtonPrefab, playerListContent);
-                spawnedItems.Add(row);
-
-                var label = row.GetComponentInChildren<TMP_Text>();
-                if (label != null)
-                    label.text = GetPlayerLabel(p);
-
-                var btn = row.GetComponent<Button>();
-                PlayerController captured = p;
-                if (btn != null)
-                    btn.onClick.AddListener(() => OpenCreateTrade(captured));
-            }
-        }
-
-        RefreshIncomingOffersUI();
-    }
-
-    public void OpenCreateTrade(
-        PlayerController selected,
-        int initialLeftGiveIP = 0,
-        int initialRightAskIP = 0,
-        IEnumerable<TileData> initialLeftTiles = null,
-        IEnumerable<TileData> initialRightTiles = null)
-    {
-        if (selected == null) return;
-        targetPlayer = selected;
-
-        if (selectPlayerPanel != null) selectPlayerPanel.SetActive(false);
-        if (createTradePanel != null) createTradePanel.SetActive(true);
-        if (feedbackText != null) feedbackText.text = "";
-
-        if (autoArrangeSliderPanel)
-        {
-            ApplySliderPanelLayout();
-        }
-
-        PlayerController me = GetMe();
-        if (leftNameText != null && me != null)
-            leftNameText.text = GetPlayerLabel(me);
-
-        if (rightNameText != null)
-            rightNameText.text = GetPlayerLabel(selected);
-
-        SetupSlider(leftIpSlider, leftIpMaxText, me != null ? me.currentIP : 0, initialLeftGiveIP);
-        SetupSlider(rightIpSlider, rightIpMaxText, selected.currentIP, initialRightAskIP);
-        RefreshSliderLabels();
-
-        selectedLeftTiles.Clear();
-        selectedRightTiles.Clear();
-        if (initialLeftTiles != null)
-            foreach (var t in initialLeftTiles) if (t != null) selectedLeftTiles.Add(t);
-        if (initialRightTiles != null)
-            foreach (var t in initialRightTiles) if (t != null) selectedRightTiles.Add(t);
-
-        BuildPropertyButtons(me, leftAvailableTiles, selectedLeftTiles, leftPropertyListContainer, spawnedLeftPropButtons);
-        BuildPropertyButtons(selected, rightAvailableTiles, selectedRightTiles, rightPropertyListContainer, spawnedRightPropButtons);
-
-        RefreshTradeHistoryText();
-        RefreshIncomingOffersUI();
-    }
-
-    private Image FindAvatarImageInButton(GameObject btnGo, Image cardBg)
-    {
-        if (btnGo == null) return null;
-
-        Transform named = btnGo.transform.Find("DistrictAvatar")
-            ?? btnGo.transform.Find("Avatar")
-            ?? btnGo.transform.Find("Icon")
-            ?? btnGo.transform.Find("DistrictIcon");
-        if (named != null)
-        {
-            var img = named.GetComponent<Image>();
-            if (img != null) return img;
-        }
-
-        foreach (var img in btnGo.GetComponentsInChildren<Image>(true))
-        {
-            if (img == null || img == cardBg) continue;
-            if (img.GetComponent<TMP_Text>() != null) continue;
-            return img;
-        }
-        return null;
-    }
-
-    private void BuildPropertyButtons(
-        PlayerController owner,
-        List<TileData> cacheList,
-        HashSet<TileData> selectedSet,
-        Transform container,
-        List<GameObject> spawnedList)
-    {
-        foreach (var go in spawnedList)
-        {
-            if (go != null) Destroy(go);
-        }
-        spawnedList.Clear();
-        cacheList.Clear();
-
-        if (container == null) return;
-
-        List<TileData> owned = TradeManager.Instance != null
-            ? TradeManager.Instance.GetOwnedProperties(owner)
-            : new List<TileData>();
-
-        cacheList.AddRange(owned);
-
-        if (cacheList.Count == 0)
-        {
-            GameObject emptyGo = new GameObject("NoPropertyHint");
-            emptyGo.transform.SetParent(container, false);
-            var tmp = emptyGo.AddComponent<TextMeshProUGUI>();
-            tmp.text = "No owned properties";
-            tmp.fontSize = 16f;
-            tmp.color = new Color(0.75f, 0.75f, 0.75f, 0.85f);
-            tmp.alignment = TextAlignmentOptions.Left;
-            spawnedList.Add(emptyGo);
-            return;
-        }
-
-        foreach (var tile in cacheList)
-        {
-            if (tile == null) continue;
-
-            GameObject btnGo;
-            Image cardBg;
-            Image avatarImg;
-            TMP_Text labelTmp;
-
-            if (propertyButtonPrefab != null)
-            {
-                btnGo = Instantiate(propertyButtonPrefab, container);
-                cardBg = btnGo.GetComponent<Image>();
-                avatarImg = FindAvatarImageInButton(btnGo, cardBg);
-                labelTmp = btnGo.GetComponentInChildren<TMP_Text>();
-            }
-            else
-            {
-                btnGo = new GameObject("PropBtn_" + tile.tileName);
-                btnGo.transform.SetParent(container, false);
-
-                cardBg = btnGo.AddComponent<Image>();
-                var btnComp = btnGo.AddComponent<Button>();
-                btnComp.targetGraphic = cardBg;
-
-                GameObject avGo = new GameObject("DistrictAvatar");
-                avGo.transform.SetParent(btnGo.transform, false);
-                RectTransform avRt = avGo.AddComponent<RectTransform>();
-                avRt.anchorMin = new Vector2(0f, 0.5f);
-                avRt.anchorMax = new Vector2(0f, 0.5f);
-                avRt.pivot = new Vector2(0f, 0.5f);
-                avRt.anchoredPosition = new Vector2(6f, 0f);
-                avRt.sizeDelta = new Vector2(32f, 32f);
-
-                avatarImg = avGo.AddComponent<Image>();
-
-                GameObject txtGo = new GameObject("Label");
-                txtGo.transform.SetParent(btnGo.transform, false);
-                RectTransform txtRt = txtGo.AddComponent<RectTransform>();
-                txtRt.anchorMin = new Vector2(0f, 0f);
-                txtRt.anchorMax = new Vector2(1f, 1f);
-                txtRt.offsetMin = new Vector2(44f, 2f);
-                txtRt.offsetMax = new Vector2(-6f, -2f);
-
-                labelTmp = txtGo.AddComponent<TextMeshProUGUI>();
-                labelTmp.fontSize = 15f;
-                labelTmp.alignment = TextAlignmentOptions.Left;
-                labelTmp.color = Color.white;
-                labelTmp.textWrappingMode = TextWrappingModes.NoWrap;
-                labelTmp.overflowMode = TextOverflowModes.Ellipsis;
-            }
-
-            spawnedList.Add(btnGo);
-
-            ResolveDistrictVisual(tile, out Sprite sprite, out Material mat, out Color districtColor);
-            if (avatarImg != null && avatarImg != cardBg)
-            {
-                ApplyVisualToImage(avatarImg, sprite, mat, districtColor);
-            }
-
-            Button button = btnGo.GetComponent<Button>();
-            string distKey = tile.GetDistrictKey();
-            string distLabel = string.IsNullOrWhiteSpace(distKey) ? "" : $" [{distKey}]";
-
-            void RefreshVisual()
-            {
-                bool isSelected = selectedSet.Contains(tile);
-                if (cardBg != null)
-                {
-                    cardBg.color = isSelected
-                        ? new Color(0.20f, 0.55f, 0.36f, 0.98f)
-                        : new Color(0.22f, 0.23f, 0.28f, 0.92f);
-                }
-                if (labelTmp != null)
-                {
-                    string prefix = isSelected ? "✓ " : "";
-                    labelTmp.text = $"{prefix}{tile.tileName}{distLabel}";
-                }
-            }
-
-            RefreshVisual();
-
-            if (button != null)
-            {
-                button.onClick.AddListener(() =>
-                {
-                    if (selectedSet.Contains(tile))
-                        selectedSet.Remove(tile);
-                    else
-                        selectedSet.Add(tile);
-
-                    RefreshVisual();
-                    UpdateTradeSelectionFeedback();
-                });
-            }
-        }
-    }
-
-    private static string NormalizeMatchToken(string raw)
-    {
-        if (string.IsNullOrWhiteSpace(raw)) return "";
-        return raw.Trim().Replace(" ", "").Replace("_", "").Replace("-", "").ToLowerInvariant();
-    }
-
-    private void ResolveDistrictVisual(TileData tile, out Sprite outSprite, out Material outMaterial, out Color outColor)
-    {
-        outSprite = defaultPropertyAvatar;
-        outMaterial = defaultPropertyMaterial;
-        outColor = Color.clear;
-
-        if (tile == null || districtAvatars == null || districtAvatars.Count == 0)
-            return;
-
-        string dKey = tile.GetDistrictKey();
-        string normDKey = NormalizeMatchToken(dKey);
-        string normGroup = NormalizeMatchToken(tile.colorGroup);
-        string normTile = NormalizeMatchToken(tile.tileName);
-
-        // 1. 按 districtID (1-11) 匹配
-        foreach (var item in districtAvatars)
-        {
-            if (item == null) continue;
-            if (tile.districtID > 0 && item.districtID == tile.districtID)
-            {
-                if (item.avatarMaterial != null) outMaterial = item.avatarMaterial;
-                if (item.avatarSprite != null) outSprite = item.avatarSprite;
-                outColor = item.badgeColor;
-                return;
-            }
-        }
-
-        // 2. 按 districtKey / colorGroup / tileName 匹配
-        foreach (var item in districtAvatars)
-        {
-            if (item == null || string.IsNullOrWhiteSpace(item.districtKey)) continue;
-            string normEntryKey = NormalizeMatchToken(item.districtKey);
-            if (string.IsNullOrEmpty(normEntryKey)) continue;
-
-            bool matched =
-                (!string.IsNullOrEmpty(normDKey) && (normDKey.Contains(normEntryKey) || normEntryKey.Contains(normDKey))) ||
-                (!string.IsNullOrEmpty(normGroup) && (normGroup.Contains(normEntryKey) || normEntryKey.Contains(normGroup))) ||
-                (!string.IsNullOrEmpty(normTile) && normTile.Contains(normEntryKey));
-
-            if (matched)
-            {
-                if (item.avatarMaterial != null) outMaterial = item.avatarMaterial;
-                if (item.avatarSprite != null) outSprite = item.avatarSprite;
-                outColor = item.badgeColor;
-                return;
-            }
-        }
-    }
-
-    private Color ExtractMaterialColor(Material mat, Color fallback)
-    {
-        if (mat == null) return fallback;
-
-        if (mat.HasProperty("_BaseColor"))
-        {
-            Color c = mat.GetColor("_BaseColor");
-            return new Color(c.r, c.g, c.b, c.a > 0.01f ? c.a : 1f);
-        }
-
-        if (mat.HasProperty("_Color"))
-        {
-            Color c = mat.GetColor("_Color");
-            return new Color(c.r, c.g, c.b, c.a > 0.01f ? c.a : 1f);
-        }
-
-        return fallback.a > 0.01f ? fallback : Color.white;
-    }
-
-    private void ApplyVisualToImage(Image targetImg, Sprite sprite, Material mat, Color badgeColor)
-    {
-        if (targetImg == null) return;
-
-        if (mat != null)
-        {
-            targetImg.material = mat;
-            Sprite activeSprite = sprite != null ? sprite : (defaultPropertyAvatar != null ? defaultPropertyAvatar : GetSolidWhiteSprite());
-            targetImg.sprite = activeSprite;
-            targetImg.color = badgeColor.a > 0.01f ? badgeColor : ExtractMaterialColor(mat, Color.white);
-        }
-        else
-        {
-            targetImg.material = null;
-            if (sprite != null)
-            {
-                targetImg.sprite = sprite;
-                targetImg.color = badgeColor.a <= 0.001f ? Color.white : badgeColor;
-            }
-            else if (defaultPropertyAvatar != null)
-            {
-                targetImg.sprite = defaultPropertyAvatar;
-                targetImg.color = badgeColor.a <= 0.001f ? Color.white : badgeColor;
-            }
-            else
-            {
-                targetImg.sprite = GetSolidWhiteSprite();
-                targetImg.color = badgeColor;
-            }
-        }
-    }
-
-    private void UpdateTradeSelectionFeedback()
-    {
-        if (feedbackText == null) return;
-        List<string> lNames = new List<string>();
-        foreach (var t in selectedLeftTiles)
-        {
-            if (t == null) continue;
-            string d = t.GetDistrictKey();
-            lNames.Add(string.IsNullOrWhiteSpace(d) ? t.tileName : $"{t.tileName} ({d})");
-        }
-
-        List<string> rNames = new List<string>();
-        foreach (var t in selectedRightTiles)
-        {
-            if (t == null) continue;
-            string d = t.GetDistrictKey();
-            rNames.Add(string.IsNullOrWhiteSpace(d) ? t.tileName : $"{t.tileName} ({d})");
-        }
-
-        string lSel = lNames.Count > 0 ? $"Me Props: [{string.Join(", ", lNames)}]" : "";
-        string rSel = rNames.Count > 0 ? $"Target Props: [{string.Join(", ", rNames)}]" : "";
-        feedbackText.text = $"{lSel}  {rSel}".Trim();
-    }
-
-    private void SetupSlider(Slider slider, TMP_Text maxText, int maxValue, int initialValue = 0)
-    {
-        if (slider == null) return;
-        int safeMax = Mathf.Max(0, maxValue);
-        slider.wholeNumbers = true;
-        slider.minValue = 0;
-        slider.maxValue = safeMax;
-        slider.value = Mathf.Clamp(initialValue, 0, safeMax);
-        slider.interactable = safeMax > 0;
-
-        if (maxText != null)
-            maxText.text = safeMax.ToString();
-    }
-
-    private void RefreshSliderLabels()
-    {
-        if (leftIpValueText != null && leftIpSlider != null)
-            leftIpValueText.text = $"{Mathf.RoundToInt(leftIpSlider.value)} IP";
-
-        if (rightIpValueText != null && rightIpSlider != null)
-            rightIpValueText.text = $"{Mathf.RoundToInt(rightIpSlider.value)} IP";
-    }
-
-    private void HandleSendTrade()
-    {
-        if (TradeManager.Instance == null) return;
-        PlayerController me = GetMe();
-        if (me == null || targetPlayer == null) return;
-
-        int giveIP = leftIpSlider != null ? Mathf.RoundToInt(leftIpSlider.value) : 0;
-        int askIP = rightIpSlider != null ? Mathf.RoundToInt(rightIpSlider.value) : 0;
-
-        List<TileData> giveTiles = new List<TileData>(selectedLeftTiles);
-        List<TileData> askTiles = new List<TileData>(selectedRightTiles);
-
-        string summary = $"{GetPlayerLabel(me)} gives {giveIP} IP{FormatTilesWithDistrict(giveTiles)} <-> {GetPlayerLabel(targetPlayer)} gives {askIP} IP{FormatTilesWithDistrict(askTiles)}";
-        bool ok = TradeManager.Instance.SubmitBundleTrade(me, targetPlayer, giveIP, askIP, giveTiles, askTiles, out string msg);
-
-        if (ok)
-        {
-            AppendTradeInformation($"[Completed] {summary}");
-            pendingOffers.RemoveAll(o => o.sender == targetPlayer);
-            RefreshIncomingOffersUI();
-            CloseAll();
-        }
-        else if (feedbackText != null)
-        {
-            feedbackText.text = msg;
         }
     }
 
@@ -1100,371 +148,1666 @@ public class TradePanelUI : MonoBehaviour
         PlayerController sender,
         int senderGivesIP,
         int senderAsksIP,
-        List<TileData> senderGivesTiles = null,
-        List<TileData> senderAsksTiles = null,
-        string note = "")
+        List<TileData> senderGivesTiles,
+        List<TileData> senderAsksTiles,
+        string summaryText = "")
     {
         if (sender == null) return;
 
-        var offer = new IncomingTradeOffer
+        PlayerController receiver = TradeManager.Instance != null ? TradeManager.Instance.GetLocalPlayer() : null;
+
+        IncomingTradeOffer offer = new IncomingTradeOffer
         {
             sender = sender,
+            receiver = receiver,
             senderGivesIP = Mathf.Max(0, senderGivesIP),
             senderAsksIP = Mathf.Max(0, senderAsksIP),
-            note = note,
-            isUnread = true
+            senderGivesTiles = senderGivesTiles != null ? new List<TileData>(senderGivesTiles) : new List<TileData>(),
+            senderAsksTiles = senderAsksTiles != null ? new List<TileData>(senderAsksTiles) : new List<TileData>(),
+            summaryText = string.IsNullOrWhiteSpace(summaryText)
+                ? $"{sender.playerName} offers {senderGivesIP} IP for {senderAsksIP} IP."
+                : summaryText
         };
-        if (senderGivesTiles != null)
-            foreach (var t in senderGivesTiles) if (t != null) offer.senderGivesTiles.Add(t);
-        if (senderAsksTiles != null)
-            foreach (var t in senderAsksTiles) if (t != null) offer.senderAsksTiles.Add(t);
-
-        AppendTradeInformation($"[New Pending Trade] {offer.SummaryText}");
 
         pendingOffers.Add(offer);
-        RefreshIncomingOffersUI();
-        ShowIncomingPopup(offer);
+
+        if (PlayerActionsAndTabUI.Instance != null)
+        {
+            PlayerActionsAndTabUI.Instance.RefreshPendingTradesButtonLabel();
+        }
+
+        ShowIncomingTradePopup(offer);
     }
 
-    [ContextMenu("测试：模拟 Bot 发起交易")]
-    public void SimulateIncomingTradeFromFirstOther()
+    private void EnsureIncomingTradePopup()
     {
-        if (TradeManager.Instance == null) return;
-        var others = TradeManager.Instance.GetOtherPlayers(GetMe());
-        if (others != null && others.Count > 0)
+        if (incomingPopupRoot != null) return;
+
+        Canvas targetCanvas = null;
+        if (tradePanel != null) targetCanvas = tradePanel.GetComponentInParent<Canvas>();
+        if (targetCanvas == null) targetCanvas = UnityEngine.Object.FindAnyObjectByType<Canvas>();
+        if (targetCanvas == null) return;
+
+        incomingPopupRoot = new GameObject("IncomingTradePopup");
+        incomingPopupRoot.transform.SetParent(targetCanvas.transform, false);
+
+        RectTransform rootRt = incomingPopupRoot.AddComponent<RectTransform>();
+        rootRt.anchorMin = new Vector2(0.5f, 0.84f);
+        rootRt.anchorMax = new Vector2(0.5f, 0.84f);
+        rootRt.pivot = new Vector2(0.5f, 0.5f);
+        rootRt.sizeDelta = new Vector2(460f, 136f);
+
+        Image bg = incomingPopupRoot.AddComponent<Image>();
+        bg.color = new Color(0.11f, 0.13f, 0.22f, 0.96f);
+
+        GameObject avatarGo = new GameObject("SenderAvatar");
+        avatarGo.transform.SetParent(incomingPopupRoot.transform, false);
+        RectTransform avRt = avatarGo.AddComponent<RectTransform>();
+        avRt.anchorMin = new Vector2(0f, 0.5f);
+        avRt.anchorMax = new Vector2(0f, 0.5f);
+        avRt.pivot = new Vector2(0f, 0.5f);
+        avRt.anchoredPosition = new Vector2(16f, 10f);
+        avRt.sizeDelta = new Vector2(54f, 54f);
+        incomingPopupAvatarImage = avatarGo.AddComponent<Image>();
+
+        GameObject titleGo = new GameObject("PopupTitle");
+        titleGo.transform.SetParent(incomingPopupRoot.transform, false);
+        RectTransform tRt = titleGo.AddComponent<RectTransform>();
+        tRt.anchorMin = new Vector2(0f, 1f);
+        tRt.anchorMax = new Vector2(1f, 1f);
+        tRt.pivot = new Vector2(0f, 1f);
+        tRt.offsetMin = new Vector2(82f, -40f);
+        tRt.offsetMax = new Vector2(-16f, -10f);
+        incomingPopupTitleText = titleGo.AddComponent<TextMeshProUGUI>();
+        incomingPopupTitleText.fontSize = 19f;
+        incomingPopupTitleText.fontStyle = FontStyles.Bold;
+        incomingPopupTitleText.color = new Color(0.55f, 0.85f, 1f, 1f);
+
+        GameObject bodyGo = new GameObject("PopupBody");
+        bodyGo.transform.SetParent(incomingPopupRoot.transform, false);
+        RectTransform bRt = bodyGo.AddComponent<RectTransform>();
+        bRt.anchorMin = new Vector2(0f, 0f);
+        bRt.anchorMax = new Vector2(1f, 1f);
+        bRt.pivot = new Vector2(0f, 1f);
+        bRt.offsetMin = new Vector2(82f, 44f);
+        bRt.offsetMax = new Vector2(-16f, -40f);
+        incomingPopupBodyText = bodyGo.AddComponent<TextMeshProUGUI>();
+        incomingPopupBodyText.fontSize = 15f;
+        incomingPopupBodyText.color = Color.white;
+        incomingPopupBodyText.textWrappingMode = TextWrappingModes.Normal;
+
+        GameObject viewBtnGo = new GameObject("ViewTradesButton");
+        viewBtnGo.transform.SetParent(incomingPopupRoot.transform, false);
+        RectTransform vRt = viewBtnGo.AddComponent<RectTransform>();
+        vRt.anchorMin = new Vector2(0.5f, 0f);
+        vRt.anchorMax = new Vector2(0.5f, 0f);
+        vRt.pivot = new Vector2(0.5f, 0f);
+        vRt.anchoredPosition = new Vector2(-72f, 10f);
+        vRt.sizeDelta = new Vector2(124f, 30f);
+
+        Image vImg = viewBtnGo.AddComponent<Image>();
+        vImg.color = new Color(0.24f, 0.62f, 0.38f, 1f);
+        Button vBtn = viewBtnGo.AddComponent<Button>();
+        vBtn.targetGraphic = vImg;
+        vBtn.onClick.AddListener(() =>
         {
-            List<TileData> botTiles = TradeManager.Instance.GetOwnedProperties(others[0]);
-            List<TileData> giveSample = botTiles.Count > 0 ? new List<TileData> { botTiles[0] } : null;
-            ReceiveIncomingTrade(others[0], 100, 50, giveSample, null, "Test offer");
-        }
-    }
-
-    public void DeleteOffer(IncomingTradeOffer offer)
-    {
-        if (offer == null) return;
-        if (activePopupOffer == offer)
-        {
-            HideIncomingPopup();
-        }
-        AppendTradeInformation($"[Deleted Trade] {offer.SummaryText}");
-        pendingOffers.Remove(offer);
-        RefreshIncomingOffersUI();
-    }
-
-    public void PutOfferAsideForLater()
-    {
-        if (activePopupOffer != null)
-        {
-            activePopupOffer.isUnread = true;
-            AppendTradeInformation($"[Saved for Later] {activePopupOffer.SummaryText}");
-        }
-        HideIncomingPopup();
-        RefreshIncomingOffersUI();
-    }
-
-    public void ShowIncomingPopup(IncomingTradeOffer offer)
-    {
-        if (offer == null) return;
-        activePopupOffer = offer;
-        offer.isUnread = false;
-
-        if (incomingRequestPopup == null)
-        {
-            BuildDefaultIncomingPopup();
-        }
-
-        if (incomingRequestPopup != null)
-        {
-            incomingRequestPopup.SetActive(true);
-            incomingRequestPopup.transform.SetAsLastSibling();
-        }
-
-        string senderName = GetPlayerLabel(offer.sender);
-        string meName = GetPlayerLabel(GetMe());
-
-        if (incomingTitleText != null)
-            incomingTitleText.text = $"Trade Offer: {senderName} <-> {meName}";
-
-        if (incomingDetailText != null)
-        {
-            string gProp = FormatTilesWithDistrict(offer.senderGivesTiles);
-            string aProp = FormatTilesWithDistrict(offer.senderAsksTiles);
-            incomingDetailText.text = $"{senderName} gives {offer.senderGivesIP} IP{gProp}  <->  wants {offer.senderAsksIP} IP{aProp} from {meName}";
-        }
-
-        RefreshIncomingOffersUI();
-    }
-
-    public void HideIncomingPopup()
-    {
-        activePopupOffer = null;
-        if (incomingRequestPopup != null)
-        {
-            incomingRequestPopup.SetActive(false);
-        }
-    }
-
-    private void AcceptActiveOffer()
-    {
-        if (activePopupOffer == null) return;
-        IncomingTradeOffer offer = activePopupOffer;
-        HideIncomingPopup();
-
-        PlayerController me = GetMe();
-        if (TradeManager.Instance != null && me != null && offer.sender != null)
-        {
-            bool ok = TradeManager.Instance.SubmitBundleTrade(
-                me,
-                offer.sender,
-                offer.senderAsksIP,
-                offer.senderGivesIP,
-                offer.senderAsksTiles,
-                offer.senderGivesTiles,
-                out string msg
-            );
-            if (ok)
+            HideIncomingTradePopup();
+            if (PlayerActionsAndTabUI.Instance != null)
             {
-                AppendTradeInformation($"[Accepted] {offer.SummaryText}");
-                pendingOffers.Remove(offer);
+                PlayerActionsAndTabUI.Instance.OpenPendingTradesPanel();
+            }
+        });
+
+        GameObject vTxtGo = new GameObject("Label");
+        vTxtGo.transform.SetParent(viewBtnGo.transform, false);
+        RectTransform vtRt = vTxtGo.AddComponent<RectTransform>();
+        vtRt.anchorMin = Vector2.zero;
+        vtRt.anchorMax = Vector2.one;
+        vtRt.sizeDelta = Vector2.zero;
+        TMP_Text vTmp = vTxtGo.AddComponent<TextMeshProUGUI>();
+        vTmp.text = "View Trades";
+        vTmp.fontSize = 14f;
+        vTmp.fontStyle = FontStyles.Bold;
+        vTmp.color = Color.white;
+        vTmp.alignment = TextAlignmentOptions.Center;
+
+        GameObject dismissBtnGo = new GameObject("DismissPopupButton");
+        dismissBtnGo.transform.SetParent(incomingPopupRoot.transform, false);
+        RectTransform dRt = dismissBtnGo.AddComponent<RectTransform>();
+        dRt.anchorMin = new Vector2(0.5f, 0f);
+        dRt.anchorMax = new Vector2(0.5f, 0f);
+        dRt.pivot = new Vector2(0.5f, 0f);
+        dRt.anchoredPosition = new Vector2(72f, 10f);
+        dRt.sizeDelta = new Vector2(110f, 30f);
+
+        Image dImg = dismissBtnGo.AddComponent<Image>();
+        dImg.color = new Color(0.75f, 0.25f, 0.28f, 1f);
+        Button dBtn = dismissBtnGo.AddComponent<Button>();
+        dBtn.targetGraphic = dImg;
+        dBtn.onClick.AddListener(HideIncomingTradePopup);
+
+        GameObject dTxtGo = new GameObject("Label");
+        dTxtGo.transform.SetParent(dismissBtnGo.transform, false);
+        RectTransform dtRt = dTxtGo.AddComponent<RectTransform>();
+        dtRt.anchorMin = Vector2.zero;
+        dtRt.anchorMax = Vector2.one;
+        dtRt.sizeDelta = Vector2.zero;
+        TMP_Text dTmp = dTxtGo.AddComponent<TextMeshProUGUI>();
+        dTmp.text = "Dismiss";
+        dTmp.fontSize = 14f;
+        dTmp.fontStyle = FontStyles.Bold;
+        dTmp.color = Color.white;
+        dTmp.alignment = TextAlignmentOptions.Center;
+
+        incomingPopupRoot.SetActive(false);
+    }
+
+    public void ShowIncomingTradePopup(IncomingTradeOffer offer)
+    {
+        if (offer == null) return;
+        EnsureIncomingTradePopup();
+        if (incomingPopupRoot == null) return;
+
+        string senderName = offer.sender != null && !string.IsNullOrWhiteSpace(offer.sender.playerName)
+            ? offer.sender.playerName
+            : (offer.sender != null ? offer.sender.name : "Player");
+
+        if (incomingPopupTitleText != null)
+            incomingPopupTitleText.text = $"New Trade Offer from {senderName}";
+
+        if (incomingPopupBodyText != null)
+            incomingPopupBodyText.text = offer.summaryText;
+
+        if (incomingPopupAvatarImage != null)
+        {
+            if (!TryResolvePlayerAvatar(offer.sender, incomingPopupAvatarImage))
+            {
+                ApplyPlayerFallbackAvatar(offer.sender, incomingPopupAvatarImage);
+            }
+        }
+
+        incomingPopupRoot.SetActive(true);
+        incomingPopupRoot.transform.SetAsLastSibling();
+    }
+
+    public void HideIncomingTradePopup()
+    {
+        if (incomingPopupRoot != null)
+            incomingPopupRoot.SetActive(false);
+    }
+
+    private void EnsurePlayerListReferences()
+    {
+        if (selectPlayerPanel == null)
+        {
+            Transform[] allTransforms = UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsInactive.Include);
+            foreach (Transform t in allTransforms)
+            {
+                if (t != null && t.name.IndexOf("SelectTradePlayer", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    selectPlayerPanel = t.gameObject;
+                    break;
+                }
+            }
+        }
+
+        if (playerListContent == null && selectPlayerPanel != null)
+        {
+            Transform[] children = selectPlayerPanel.GetComponentsInChildren<Transform>(true);
+            foreach (Transform child in children)
+            {
+                if (child == selectPlayerPanel.transform) continue;
+                if (child.name.IndexOf("PlayerList", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    child.name.IndexOf("Player List", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    child.name.IndexOf("Content", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    playerListContent = child;
+                    break;
+                }
+            }
+
+            if (playerListContent == null)
+            {
+                GameObject listGo = new GameObject("PlayerListContent");
+                listGo.transform.SetParent(selectPlayerPanel.transform, false);
+                playerListContent = listGo.transform;
+            }
+        }
+
+        if (playerListContent != null)
+        {
+            RectTransform listRt = playerListContent.GetComponent<RectTransform>();
+            if (listRt != null)
+            {
+                listRt.anchorMin = new Vector2(0.5f, 0.5f);
+                listRt.anchorMax = new Vector2(0.5f, 0.5f);
+                listRt.pivot = new Vector2(0.5f, 0.5f);
+                listRt.anchoredPosition = new Vector2(0f, -15f);
+                listRt.sizeDelta = new Vector2(300f, 190f);
+            }
+
+            VerticalLayoutGroup vlg = playerListContent.GetComponent<VerticalLayoutGroup>();
+            if (vlg == null) vlg = playerListContent.gameObject.AddComponent<VerticalLayoutGroup>();
+            vlg.spacing = 12f;
+            vlg.padding = new RectOffset(0, 0, 4, 4);
+            vlg.childAlignment = TextAnchor.MiddleCenter;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = false;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+        }
+
+        if (playerButtonPrefab == null)
+        {
+            GameObject templateGo = new GameObject("RuntimePlayerButtonTemplate");
+            templateGo.transform.SetParent(transform, false);
+            templateGo.SetActive(false);
+
+            RectTransform rt = templateGo.AddComponent<RectTransform>();
+            rt.sizeDelta = new Vector2(260f, 42f);
+
+            Image img = templateGo.AddComponent<Image>();
+            img.color = new Color(0.22f, 0.45f, 0.78f, 1f);
+
+            LayoutElement le = templateGo.AddComponent<LayoutElement>();
+            le.preferredWidth = 260f;
+            le.preferredHeight = 42f;
+
+            Button btn = templateGo.AddComponent<Button>();
+            btn.targetGraphic = img;
+
+            GameObject txtGo = new GameObject("Label");
+            txtGo.transform.SetParent(templateGo.transform, false);
+            RectTransform txtRt = txtGo.AddComponent<RectTransform>();
+            txtRt.anchorMin = Vector2.zero;
+            txtRt.anchorMax = Vector2.one;
+            txtRt.sizeDelta = Vector2.zero;
+
+            TextMeshProUGUI tmp = txtGo.AddComponent<TextMeshProUGUI>();
+            tmp.text = "Player";
+            tmp.fontSize = 18f;
+            tmp.fontStyle = FontStyles.Bold;
+            tmp.color = Color.white;
+            tmp.alignment = TextAlignmentOptions.Center;
+
+            playerButtonPrefab = templateGo;
+        }
+    }
+
+    private void AlignSelectPlayerPopupLayout()
+    {
+        if (selectPlayerPanel == null) return;
+
+        RectTransform panelRt = selectPlayerPanel.GetComponent<RectTransform>();
+        if (panelRt != null)
+        {
+            panelRt.anchorMin = new Vector2(0.5f, 0.5f);
+            panelRt.anchorMax = new Vector2(0.5f, 0.5f);
+            panelRt.pivot = new Vector2(0.5f, 0.5f);
+            panelRt.anchoredPosition = new Vector2(0f, 15f);
+            if (panelRt.sizeDelta.x < 340f) panelRt.sizeDelta = new Vector2(360f, 380f);
+        }
+
+        if (closeSelectPlayerButton != null)
+        {
+            RectTransform closeRt = closeSelectPlayerButton.GetComponent<RectTransform>();
+            if (closeRt != null)
+            {
+                closeRt.anchorMin = new Vector2(0.5f, 0.5f);
+                closeRt.anchorMax = new Vector2(0.5f, 0.5f);
+                closeRt.pivot = new Vector2(0.5f, 0.5f);
+                closeRt.sizeDelta = new Vector2(220f, 40f);
+                closeRt.anchoredPosition = new Vector2(0f, -150f);
+            }
+        }
+    }
+
+    private Sprite GetCircleSprite()
+    {
+        if (runtimeCircleSprite != null) return runtimeCircleSprite;
+
+        const int size = 64;
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        tex.filterMode = FilterMode.Bilinear;
+        float radius = size * 0.5f;
+        float center = radius - 0.5f;
+
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float dx = x - center;
+                float dy = y - center;
+                float dist = Mathf.Sqrt(dx * dx + dy * dy);
+                float alpha = Mathf.Clamp01(radius - dist);
+                tex.SetPixel(x, y, new Color(1f, 1f, 1f, alpha));
+            }
+        }
+        tex.Apply();
+
+        runtimeCircleSprite = Sprite.Create(
+            tex,
+            new Rect(0, 0, size, size),
+            new Vector2(0.5f, 0.5f),
+            100f,
+            0,
+            SpriteMeshType.FullRect
+        );
+        return runtimeCircleSprite;
+    }
+
+    private void ApplyPlayerFallbackAvatar(PlayerController player, Image targetAvatar)
+    {
+        if (targetAvatar == null) return;
+
+        Sprite fallback = defaultPlayerAvatar != null ? defaultPlayerAvatar : GetCircleSprite();
+        Color tint = (player != null && player.playerColor.a > 0.05f)
+            ? player.playerColor
+            : new Color(0.32f, 0.55f, 0.88f, 1f);
+
+        targetAvatar.sprite = fallback;
+        targetAvatar.material = null;
+        targetAvatar.color = tint;
+        targetAvatar.type = Image.Type.Simple;
+        targetAvatar.preserveAspect = true;
+        targetAvatar.gameObject.SetActive(true);
+    }
+
+    /// <summary>
+    /// Searches OtherPlayersIPPanel/Row_P0..P3 hierarchy directly for matching player avatars.
+    /// </summary>
+    private bool TryResolvePlayerAvatar(PlayerController player, Image targetAvatar)
+    {
+        if (player == null || targetAvatar == null) return false;
+
+        // Determine player index (P0, P1, P2, P3)
+        int playerIdx = -1;
+        string pName = string.IsNullOrWhiteSpace(player.playerName) ? player.name : player.playerName;
+
+        if (string.Equals(pName, "Me", StringComparison.OrdinalIgnoreCase) || pName.IndexOf("P0", StringComparison.OrdinalIgnoreCase) >= 0)
+        {
+            playerIdx = 0;
+        }
+        else if (pName.IndexOf("1", StringComparison.Ordinal) >= 0 || pName.IndexOf("P1", StringComparison.OrdinalIgnoreCase) >= 0)
+        {
+            playerIdx = 1;
+        }
+        else if (pName.IndexOf("2", StringComparison.Ordinal) >= 0 || pName.IndexOf("P2", StringComparison.OrdinalIgnoreCase) >= 0)
+        {
+            playerIdx = 2;
+        }
+        else if (pName.IndexOf("3", StringComparison.Ordinal) >= 0 || pName.IndexOf("P3", StringComparison.OrdinalIgnoreCase) >= 0)
+        {
+            playerIdx = 3;
+        }
+
+        // Search directly by target row names Row_P0..P3 & Avatar_P0..P3
+        List<string> candidateNames = new List<string>();
+        if (playerIdx >= 0)
+        {
+            candidateNames.Add($"Avatar_P{playerIdx}");
+            candidateNames.Add($"Row_P{playerIdx}");
+        }
+
+        Image[] allImages = UnityEngine.Object.FindObjectsByType<Image>(FindObjectsInactive.Include);
+        foreach (Image img in allImages)
+        {
+            if (img == null || img == targetAvatar || img.sprite == null) continue;
+
+            string gName = img.gameObject.name;
+            Transform parentTr = img.transform.parent;
+            string pNodeName = parentTr != null ? parentTr.name : "";
+
+            bool isDirectMatch = false;
+            foreach (string targetStr in candidateNames)
+            {
+                if (string.Equals(gName, targetStr, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(pNodeName, targetStr, StringComparison.OrdinalIgnoreCase))
+                {
+                    isDirectMatch = true;
+                    break;
+                }
+            }
+
+            if (isDirectMatch && img.sprite != null)
+            {
+                targetAvatar.sprite = img.sprite;
+                targetAvatar.material = img.material;
+                targetAvatar.color = (img.color.a > 0.01f) ? img.color : Color.white;
+                targetAvatar.type = Image.Type.Simple;
+                targetAvatar.preserveAspect = true;
+                targetAvatar.gameObject.SetActive(true);
+                return true;
+            }
+        }
+
+        // Fallback: search PlayerAvatarHoverTooltip entries
+        PlayerAvatarHoverTooltip[] tooltips = UnityEngine.Object.FindObjectsByType<PlayerAvatarHoverTooltip>(FindObjectsInactive.Include);
+        foreach (PlayerAvatarHoverTooltip tip in tooltips)
+        {
+            if (tip == null) continue;
+            bool nameMatches = (!string.IsNullOrEmpty(tip.expectedPlayerName) &&
+                                string.Equals(tip.expectedPlayerName.Trim(), pName.Trim(), StringComparison.OrdinalIgnoreCase)) ||
+                               (tip.targetPlayer == player);
+
+            if (nameMatches)
+            {
+                Image sourceImg = tip.GetComponent<Image>();
+                if (sourceImg == null) sourceImg = tip.GetComponentInChildren<Image>(true);
+                if (sourceImg != null && sourceImg.sprite != null)
+                {
+                    targetAvatar.sprite = sourceImg.sprite;
+                    targetAvatar.material = sourceImg.material;
+                    targetAvatar.color = sourceImg.color.a > 0.01f ? sourceImg.color : Color.white;
+                    targetAvatar.type = Image.Type.Simple;
+                    targetAvatar.preserveAspect = true;
+                    targetAvatar.gameObject.SetActive(true);
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private void CleanStrayTextArtifactsOnLeftEdge()
+    {
+        if (tradePanel == null) return;
+
+        Transform parentTr = tradePanel.transform.parent;
+        if (parentTr == null) return;
+
+        for (int i = 0; i < parentTr.childCount; i++)
+        {
+            Transform child = parentTr.GetChild(i);
+            if (child == null || child.gameObject == tradePanel) continue;
+
+            TMP_Text[] texts = child.GetComponentsInChildren<TMP_Text>(true);
+            foreach (TMP_Text t in texts)
+            {
+                if (t == null) continue;
+                RectTransform tr = t.rectTransform;
+                if (tr == null) continue;
+                Vector3[] corners = new Vector3[4];
+                tr.GetWorldCorners(corners);
+                float centerX = (corners[0].x + corners[2].x) * 0.5f;
+                if (centerX < Screen.width * 0.22f && !string.IsNullOrEmpty(t.text) && t.text.Length <= 24)
+                {
+                    if (string.Equals(t.text.Trim(), "Me", StringComparison.OrdinalIgnoreCase) ||
+                        t.text.IndexOf("Trade", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        t.gameObject.SetActive(false);
+                    }
+                }
+            }
+        }
+    }
+
+    private Transform EnsureScrollableHeritageContainer(Transform currentContent, float sideX, string scrollName)
+    {
+        if (tradePanel == null) return null;
+
+        Transform existingScrollTr = tradePanel.transform.Find(scrollName);
+        GameObject scrollGo = existingScrollTr != null ? existingScrollTr.gameObject : null;
+        RectTransform contentRt = null;
+
+        if (scrollGo == null)
+        {
+            scrollGo = new GameObject(scrollName);
+            scrollGo.transform.SetParent(tradePanel.transform, false);
+
+            Image scrollBg = scrollGo.AddComponent<Image>();
+            scrollBg.color = new Color(0.14f, 0.13f, 0.22f, 0.94f);
+
+            Mask mask = scrollGo.AddComponent<Mask>();
+            mask.showMaskGraphic = true;
+
+            GameObject viewportGo = new GameObject("Viewport");
+            viewportGo.transform.SetParent(scrollGo.transform, false);
+            RectTransform vpRt = viewportGo.AddComponent<RectTransform>();
+            vpRt.anchorMin = Vector2.zero;
+            vpRt.anchorMax = Vector2.one;
+            vpRt.sizeDelta = Vector2.zero;
+
+            GameObject contentGo = new GameObject("Content");
+            contentGo.transform.SetParent(viewportGo.transform, false);
+            contentRt = contentGo.AddComponent<RectTransform>();
+
+            ScrollRect sr = scrollGo.AddComponent<ScrollRect>();
+            sr.viewport = vpRt;
+            sr.content = contentRt;
+            sr.horizontal = false;
+            sr.vertical = true;
+            sr.scrollSensitivity = 32f;
+            sr.movementType = ScrollRect.MovementType.Clamped;
+        }
+        else
+        {
+            Transform vpTr = scrollGo.transform.Find("Viewport");
+            Transform cTr = vpTr != null ? vpTr.Find("Content") : null;
+            contentRt = cTr != null ? cTr.GetComponent<RectTransform>() : null;
+
+            if (contentRt == null && vpTr != null)
+            {
+                GameObject contentGo = new GameObject("Content");
+                contentGo.transform.SetParent(vpTr, false);
+                contentRt = contentGo.AddComponent<RectTransform>();
+                ScrollRect sr = scrollGo.GetComponent<ScrollRect>();
+                if (sr != null) sr.content = contentRt;
+            }
+        }
+
+        scrollGo.SetActive(true);
+
+        RectTransform scrollRt = scrollGo.GetComponent<RectTransform>();
+        if (scrollRt != null)
+        {
+            scrollRt.anchorMin = new Vector2(0.5f, 0.5f);
+            scrollRt.anchorMax = new Vector2(0.5f, 0.5f);
+            scrollRt.pivot = new Vector2(0.5f, 0.5f);
+            scrollRt.sizeDelta = new Vector2(304f, 238f);
+            scrollRt.anchoredPosition = new Vector2(sideX, -66f);
+        }
+
+        if (contentRt != null)
+        {
+            contentRt.anchorMin = new Vector2(0f, 1f);
+            contentRt.anchorMax = new Vector2(1f, 1f);
+            contentRt.pivot = new Vector2(0.5f, 1f);
+            contentRt.anchoredPosition = Vector2.zero;
+            contentRt.sizeDelta = new Vector2(0f, 0f);
+
+            VerticalLayoutGroup pvlg = contentRt.GetComponent<VerticalLayoutGroup>();
+            if (pvlg == null) pvlg = contentRt.gameObject.AddComponent<VerticalLayoutGroup>();
+            pvlg.spacing = 10f;
+            pvlg.padding = new RectOffset(8, 8, 8, 8);
+            pvlg.childAlignment = TextAnchor.UpperCenter;
+            pvlg.childControlWidth = true;
+            pvlg.childControlHeight = false;
+            pvlg.childForceExpandWidth = true;
+            pvlg.childForceExpandHeight = false;
+
+            ContentSizeFitter csf = contentRt.GetComponent<ContentSizeFitter>();
+            if (csf == null) csf = contentRt.gameObject.AddComponent<ContentSizeFitter>();
+            csf.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+            csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+        }
+
+        if (currentContent != null && !currentContent.IsChildOf(scrollGo.transform))
+        {
+            currentContent.gameObject.SetActive(false);
+        }
+
+        return contentRt;
+    }
+
+    private void LayoutTradeSideControls(
+        bool isLeft,
+        TMP_Text nameText,
+        Image avatarImage,
+        Slider slider,
+        TMP_Text valueText,
+        TMP_Text maxText,
+        ref Transform propertyContainer)
+    {
+        float columnCenterX = isLeft ? -168f : 168f;
+
+        if (avatarImage != null)
+        {
+            RectTransform aRt = avatarImage.GetComponent<RectTransform>();
+            if (aRt != null)
+            {
+                aRt.anchorMin = new Vector2(0.5f, 0.5f);
+                aRt.anchorMax = new Vector2(0.5f, 0.5f);
+                aRt.pivot = new Vector2(0.5f, 0.5f);
+                aRt.sizeDelta = new Vector2(40f, 40f);
+                aRt.anchoredPosition = new Vector2(columnCenterX - 70f, 166f);
+            }
+            avatarImage.type = Image.Type.Simple;
+            avatarImage.preserveAspect = true;
+        }
+
+        if (nameText != null)
+        {
+            RectTransform nRt = nameText.GetComponent<RectTransform>();
+            if (nRt != null)
+            {
+                nRt.anchorMin = new Vector2(0.5f, 0.5f);
+                nRt.anchorMax = new Vector2(0.5f, 0.5f);
+                nRt.pivot = new Vector2(0.5f, 0.5f);
+                nRt.sizeDelta = new Vector2(160f, 36f);
+                nRt.anchoredPosition = new Vector2(columnCenterX + 34f, 166f);
+            }
+            nameText.alignment = TextAlignmentOptions.Left;
+            nameText.fontSize = 22f;
+            nameText.fontStyle = FontStyles.Bold;
+            nameText.color = Color.white;
+        }
+
+        float sliderCenterX = columnCenterX - 18f;
+        float sliderWidth = 176f;
+
+        if (slider != null)
+        {
+            LayoutGroup lg = slider.GetComponent<LayoutGroup>();
+            if (lg != null) lg.enabled = false;
+
+            RectTransform sRt = slider.GetComponent<RectTransform>();
+            if (sRt != null)
+            {
+                sRt.localScale = Vector3.one;
+                sRt.anchorMin = new Vector2(0.5f, 0.5f);
+                sRt.anchorMax = new Vector2(0.5f, 0.5f);
+                sRt.pivot = new Vector2(0.5f, 0.5f);
+                sRt.sizeDelta = new Vector2(sliderWidth, 24f);
+                sRt.anchoredPosition = new Vector2(sliderCenterX, 118f);
+            }
+
+            Transform bgTr = slider.transform.Find("Background");
+            if (bgTr != null)
+            {
+                RectTransform bgRt = bgTr.GetComponent<RectTransform>();
+                if (bgRt != null)
+                {
+                    bgRt.localScale = Vector3.one;
+                    bgRt.anchorMin = new Vector2(0f, 0.35f);
+                    bgRt.anchorMax = new Vector2(1f, 0.65f);
+                    bgRt.offsetMin = Vector2.zero;
+                    bgRt.offsetMax = Vector2.zero;
+                }
+                Image bgImg = bgTr.GetComponent<Image>();
+                if (bgImg != null) bgImg.color = new Color(0.25f, 0.28f, 0.38f, 1f);
+            }
+
+            Transform fillAreaTr = slider.transform.Find("Fill Area");
+            if (fillAreaTr != null)
+            {
+                RectTransform faRt = fillAreaTr.GetComponent<RectTransform>();
+                if (faRt != null)
+                {
+                    faRt.localScale = Vector3.one;
+                    faRt.anchorMin = new Vector2(0f, 0.35f);
+                    faRt.anchorMax = new Vector2(1f, 0.65f);
+                    faRt.offsetMin = new Vector2(4f, 0f);
+                    faRt.offsetMax = new Vector2(-10f, 0f);
+                }
+
+                Transform fillTr = fillAreaTr.Find("Fill");
+                if (fillTr != null)
+                {
+                    RectTransform fRt = fillTr.GetComponent<RectTransform>();
+                    if (fRt != null)
+                    {
+                        fRt.localScale = Vector3.one;
+                        fRt.anchorMin = new Vector2(0f, 0.35f);
+                        fRt.anchorMax = new Vector2(0f, 1f);
+                        fRt.offsetMin = Vector2.zero;
+                        fRt.offsetMax = new Vector2(8f, 0f);
+                    }
+                    Image fImg = fillTr.GetComponent<Image>();
+                    if (fImg != null) fImg.color = new Color(0.45f, 0.40f, 0.92f, 1f);
+                }
+            }
+
+            Transform handleAreaTr = slider.transform.Find("Handle Slide Area");
+            if (handleAreaTr != null)
+            {
+                RectTransform haRt = handleAreaTr.GetComponent<RectTransform>();
+                if (haRt != null)
+                {
+                    haRt.localScale = Vector3.one;
+                    haRt.anchorMin = Vector2.zero;
+                    haRt.anchorMax = Vector2.one;
+                    haRt.offsetMin = new Vector2(9f, 0f);
+                    haRt.offsetMax = new Vector2(-9f, 0f);
+                }
+
+                Transform handleTr = handleAreaTr.Find("Handle");
+                if (handleTr != null)
+                {
+                    RectTransform hRt = handleTr.GetComponent<RectTransform>();
+                    if (hRt != null)
+                    {
+                        hRt.localScale = Vector3.one;
+                        hRt.anchorMin = new Vector2(0.5f, 0.5f);
+                        hRt.anchorMax = new Vector2(0.5f, 0.5f);
+                        hRt.pivot = new Vector2(0.5f, 0.5f);
+                        hRt.sizeDelta = new Vector2(18f, 18f);
+                    }
+                    Image hImg = handleTr.GetComponent<Image>();
+                    if (hImg != null)
+                    {
+                        hImg.sprite = GetCircleSprite();
+                        hImg.type = Image.Type.Simple;
+                        hImg.preserveAspect = true;
+                        hImg.color = Color.white;
+                    }
+                }
+            }
+        }
+
+        if (maxText != null)
+        {
+            RectTransform mRt = maxText.GetComponent<RectTransform>();
+            if (mRt != null)
+            {
+                mRt.anchorMin = new Vector2(0.5f, 0.5f);
+                mRt.anchorMax = new Vector2(0.5f, 0.5f);
+                mRt.pivot = new Vector2(0f, 0.5f);
+                mRt.sizeDelta = new Vector2(76f, 28f);
+                mRt.anchoredPosition = new Vector2(sliderCenterX + (sliderWidth * 0.5f) + 10f, 118f);
+            }
+            maxText.alignment = TextAlignmentOptions.Left;
+            maxText.fontSize = 18f;
+            maxText.fontStyle = FontStyles.Bold;
+            maxText.color = new Color(0.90f, 0.92f, 1f, 1f);
+        }
+
+        if (valueText != null)
+        {
+            RectTransform vRt = valueText.GetComponent<RectTransform>();
+            if (vRt != null)
+            {
+                vRt.anchorMin = new Vector2(0.5f, 0.5f);
+                vRt.anchorMax = new Vector2(0.5f, 0.5f);
+                vRt.pivot = new Vector2(0.5f, 0.5f);
+                vRt.sizeDelta = new Vector2(124f, 32f);
+                vRt.anchoredPosition = new Vector2(sliderCenterX, 78f);
+            }
+            valueText.alignment = TextAlignmentOptions.Center;
+            valueText.fontSize = 20f;
+            valueText.fontStyle = FontStyles.Bold;
+            valueText.color = Color.white;
+
+            Image valBg = valueText.GetComponentInParent<Image>();
+            if (valBg != null && valBg.gameObject != slider?.gameObject && valBg.gameObject != tradePanel)
+            {
+                valBg.color = new Color(0.25f, 0.24f, 0.38f, 0.90f);
+            }
+        }
+
+        propertyContainer = EnsureScrollableHeritageContainer(
+            propertyContainer,
+            columnCenterX,
+            isLeft ? "LeftHeritageScrollView" : "RightHeritageScrollView"
+        );
+    }
+
+    private void SetLargeButtonTransform(Button btn, string label, float posX, float posY = -216f, float width = 180f, float height = 48f)
+    {
+        if (btn == null) return;
+
+        btn.gameObject.SetActive(true);
+
+        RectTransform rt = btn.GetComponent<RectTransform>();
+        if (rt != null)
+        {
+            rt.localScale = Vector3.one;
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.sizeDelta = new Vector2(width, height);
+            rt.anchoredPosition = new Vector2(posX, posY);
+        }
+
+        Image img = btn.GetComponent<Image>();
+        if (img != null)
+        {
+            img.color = Color.white;
+        }
+
+        TMP_Text tmp = btn.GetComponentInChildren<TMP_Text>(true);
+        if (tmp != null)
+        {
+            tmp.text = label;
+            tmp.fontSize = 18f;
+            tmp.fontStyle = FontStyles.Bold;
+            tmp.color = new Color(0.12f, 0.12f, 0.16f, 1f);
+            tmp.alignment = TextAlignmentOptions.Center;
+        }
+    }
+
+    private void EnsureTradePanelLayout()
+    {
+        if (tradePanel == null) return;
+
+        CleanStrayTextArtifactsOnLeftEdge();
+
+        RectTransform panelRt = tradePanel.GetComponent<RectTransform>();
+        if (panelRt != null)
+        {
+            panelRt.anchorMin = new Vector2(0.5f, 0.5f);
+            panelRt.anchorMax = new Vector2(0.5f, 0.5f);
+            panelRt.pivot = new Vector2(0.5f, 0.5f);
+            panelRt.anchoredPosition = new Vector2(0f, 20f);
+            if (panelRt.sizeDelta.x < 700f) panelRt.sizeDelta = new Vector2(730f, 535f);
+            if (panelRt.sizeDelta.y < 515f) panelRt.sizeDelta = new Vector2(730f, 535f);
+        }
+
+        Image panelBg = tradePanel.GetComponent<Image>();
+        if (panelBg != null)
+        {
+            panelBg.color = new Color(0.10f, 0.09f, 0.16f, 0.96f);
+        }
+
+        if (tradeHeaderText != null)
+        {
+            RectTransform hRt = tradeHeaderText.GetComponent<RectTransform>();
+            if (hRt != null)
+            {
+                hRt.anchorMin = new Vector2(0.5f, 0.5f);
+                hRt.anchorMax = new Vector2(0.5f, 0.5f);
+                hRt.pivot = new Vector2(0.5f, 0.5f);
+                hRt.sizeDelta = new Vector2(400f, 40f);
+                hRt.anchoredPosition = new Vector2(0f, 232f);
+            }
+            tradeHeaderText.text = "Create a trade";
+            tradeHeaderText.fontSize = 24f;
+            tradeHeaderText.fontStyle = FontStyles.Bold;
+            tradeHeaderText.alignment = TextAlignmentOptions.Center;
+            tradeHeaderText.color = Color.white;
+        }
+
+        LayoutTradeSideControls(
+            true,
+            leftNameText,
+            leftAvatarImage,
+            leftIpSlider,
+            leftIpValueText,
+            leftIpMaxText,
+            ref leftPropertyListContent
+        );
+
+        LayoutTradeSideControls(
+            false,
+            rightNameText,
+            rightAvatarImage,
+            rightIpSlider,
+            rightIpValueText,
+            rightIpMaxText,
+            ref rightPropertyListContent
+        );
+
+        SetLargeButtonTransform(sendTradeButton, "Send trade", -163f, -216f, 180f, 48f);
+        SetLargeButtonTransform(closeTradeButton, "Close Trade", 163f, -216f, 180f, 48f);
+    }
+
+    private Sprite GetFallbackSprite()
+    {
+        if (defaultPropertyAvatar != null) return defaultPropertyAvatar;
+        if (defaultPlayerAvatar != null) return defaultPlayerAvatar;
+
+        if (runtimeWhiteSprite == null)
+        {
+            Texture2D tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            tex.SetPixels(new[] { Color.white, Color.white, Color.white, Color.white });
+            tex.Apply();
+            runtimeWhiteSprite = Sprite.Create(tex, new Rect(0, 0, 2, 2), new Vector2(0.5f, 0.5f));
+        }
+        return runtimeWhiteSprite;
+    }
+
+    private void ApplyVisualToImage(Image targetImage, Sprite sprite, Material mat, Color badgeColor, Sprite fallbackSprite)
+    {
+        if (targetImage == null) return;
+
+        Sprite chosenSprite = sprite != null ? sprite : fallbackSprite;
+        if (chosenSprite != null)
+        {
+            targetImage.sprite = chosenSprite;
+            targetImage.preserveAspect = true;
+        }
+
+        if (mat != null)
+        {
+            targetImage.material = mat;
+            if (badgeColor.a > 0.001f)
+            {
+                targetImage.color = badgeColor;
             }
             else
             {
-                BottomRightEventLogUI.Log($"Cannot accept trade: {msg}", EventFeedCategory.TradeRejected);
+                Color matCol = Color.white;
+                if (mat.HasProperty("_BaseColor")) matCol = mat.GetColor("_BaseColor");
+                else if (mat.HasProperty("_Color")) matCol = mat.GetColor("_Color");
+                targetImage.color = matCol.a > 0.001f ? matCol : Color.white;
             }
         }
         else
         {
-            pendingOffers.Remove(offer);
+            targetImage.material = null;
+            targetImage.color = badgeColor.a > 0.001f ? badgeColor : Color.white;
         }
 
-        RefreshIncomingOffersUI();
+        targetImage.gameObject.SetActive(targetImage.sprite != null || mat != null || badgeColor.a > 0.001f);
     }
 
-    private void DeclineActiveOffer()
+    private ZoneAvatarEntry FindZoneAvatarEntry(TileData tile)
     {
-        if (activePopupOffer == null) return;
-        IncomingTradeOffer offer = activePopupOffer;
-        string senderName = GetPlayerLabel(offer.sender);
+        if (tile == null || zoneAvatars == null || zoneAvatars.Count == 0) return null;
 
-        AppendTradeInformation($"[Declined] {offer.SummaryText}");
-        pendingOffers.Remove(offer);
-        HideIncomingPopup();
-        RefreshIncomingOffersUI();
-        BottomRightEventLogUI.Log($"Declined trade offer from {senderName}.", EventFeedCategory.TradeRejected);
-    }
+        int id = tile.zoneID;
+        string rawKey = NormalizeZoneKey(tile.GetZoneKey());
 
-    private void NegotiateActiveOffer()
-    {
-        if (activePopupOffer == null) return;
-        IncomingTradeOffer offer = activePopupOffer;
-        HideIncomingPopup();
-
-        if (offer.sender != null)
+        foreach (ZoneAvatarEntry entry in zoneAvatars)
         {
-            AppendTradeInformation($"[Negotiating] {offer.SummaryText}");
-            OpenCreateTrade(
-                offer.sender,
-                offer.senderAsksIP,
-                offer.senderGivesIP,
-                offer.senderAsksTiles,
-                offer.senderGivesTiles
-            );
-            if (feedbackText != null)
-                feedbackText.text = $"Negotiating with {GetPlayerLabel(offer.sender)} (select IP/Properties & click Send Trade)";
-        }
-    }
-
-    private void RefreshIncomingOffersUI()
-    {
-        foreach (var go in spawnedOfferItems)
-        {
-            if (go != null) Destroy(go);
-        }
-        spawnedOfferItems.Clear();
-
-        if (incomingOffersSection != null)
-        {
-            incomingOffersSection.SetActive(pendingOffers.Count > 0);
+            if (entry == null) continue;
+            if (id > 0 && entry.zoneID == id) return entry;
         }
 
-        if (incomingOffersContent != null && pendingOffers.Count > 0)
+        if (!string.IsNullOrEmpty(rawKey))
         {
-            PopulatePendingListInto(incomingOffersContent);
-        }
-
-        EnsurePendingBoxInSelectPlayerPanel();
-    }
-
-    private void PopulatePendingListInto(Transform targetContent)
-    {
-        if (targetContent == null) return;
-
-        foreach (var offer in pendingOffers)
-        {
-            if (offer == null || offer.sender == null) continue;
-
-            GameObject row;
-            if (incomingOfferItemPrefab != null)
+            foreach (ZoneAvatarEntry entry in zoneAvatars)
             {
-                row = Instantiate(incomingOfferItemPrefab, targetContent);
-                var label = row.GetComponentInChildren<TMP_Text>();
-                if (label != null)
-                {
-                    label.text = offer.SummaryText;
-                    label.fontSize = pendingItemFontSize;
-                }
+                if (entry == null) continue;
+                if (!string.IsNullOrEmpty(entry.zoneKey) && NormalizeZoneKey(entry.zoneKey) == rawKey)
+                    return entry;
+            }
+        }
 
-                var button = row.GetComponent<Button>();
-                IncomingTradeOffer captured = offer;
-                if (button != null)
-                    button.onClick.AddListener(() => ShowIncomingPopup(captured));
+        if (id >= 1 && id <= zoneAvatars.Count)
+        {
+            ZoneAvatarEntry positional = zoneAvatars[id - 1];
+            if (positional != null && positional.zoneID == 0 && string.IsNullOrWhiteSpace(positional.zoneKey))
+                return positional;
+        }
+
+        return null;
+    }
+
+    private static string NormalizeZoneKey(string key)
+    {
+        if (string.IsNullOrWhiteSpace(key)) return string.Empty;
+        return key.Trim().Replace(" ", "_").Replace("-", "_").ToLowerInvariant();
+    }
+
+    public void OpenSelectPlayerPanel()
+    {
+        EnsurePlayerListReferences();
+        AlignSelectPlayerPopupLayout();
+
+        if (TradeManager.Instance == null)
+        {
+            Debug.LogWarning("[TradePanelUI] TradeManager.Instance is null!");
+            return;
+        }
+
+        localPlayer = TradeManager.Instance.GetLocalPlayer();
+        if (localPlayer == null)
+        {
+            Debug.LogWarning("[TradePanelUI] Local player (Me) not found!");
+            return;
+        }
+
+        if (tradePanel != null) tradePanel.SetActive(false);
+        if (selectPlayerPanel != null)
+        {
+            selectPlayerPanel.SetActive(true);
+            selectPlayerPanel.transform.SetAsLastSibling();
+        }
+
+        if (playerListContent != null)
+        {
+            playerListContent.gameObject.SetActive(true);
+            playerListContent.SetAsLastSibling();
+        }
+
+        if (PlayerActionsAndTabUI.Instance != null)
+        {
+            PlayerActionsAndTabUI.Instance.HidePendingTradesPanel();
+            PlayerActionsAndTabUI.Instance.EnsurePendingTradesButtonAbovePlayer1();
+        }
+
+        BuildPlayerList();
+    }
+
+    public void HideSelectPlayerPanel()
+    {
+        if (selectPlayerPanel != null)
+            selectPlayerPanel.SetActive(false);
+    }
+
+    private static int GetPlayerOrderRank(PlayerController p)
+    {
+        if (p == null) return 999;
+        string n = string.IsNullOrWhiteSpace(p.playerName) ? p.name : p.playerName;
+        if (string.Equals(n, "Me", StringComparison.OrdinalIgnoreCase)) return 0;
+        if (n.IndexOf("1", StringComparison.Ordinal) >= 0) return 1;
+        if (n.IndexOf("2", StringComparison.Ordinal) >= 0) return 2;
+        if (n.IndexOf("3", StringComparison.Ordinal) >= 0) return 3;
+        return 100;
+    }
+
+    private void BuildPlayerList()
+    {
+        EnsurePlayerListReferences();
+        AlignSelectPlayerPopupLayout();
+        if (playerListContent == null || playerButtonPrefab == null || TradeManager.Instance == null) return;
+
+        for (int i = playerListContent.childCount - 1; i >= 0; i--)
+        {
+            Transform child = playerListContent.GetChild(i);
+            if (child != null && child.gameObject != playerButtonPrefab)
+            {
+                Destroy(child.gameObject);
+            }
+        }
+
+        List<PlayerController> others = TradeManager.Instance.GetOtherPlayers(localPlayer);
+        if (others == null || others.Count == 0)
+        {
+            PlayerController[] fallbackAll = UnityEngine.Object.FindObjectsByType<PlayerController>();
+            others = new List<PlayerController>();
+            foreach (PlayerController p in fallbackAll)
+            {
+                if (p != null && p != localPlayer)
+                    others.Add(p);
+            }
+        }
+
+        others.Sort((a, b) => GetPlayerOrderRank(a).CompareTo(GetPlayerOrderRank(b)));
+
+        foreach (PlayerController other in others)
+        {
+            if (other == null) continue;
+
+            GameObject btnObj = Instantiate(playerButtonPrefab, playerListContent);
+            btnObj.SetActive(true);
+
+            RectTransform btnRt = btnObj.GetComponent<RectTransform>();
+            if (btnRt != null)
+            {
+                btnRt.sizeDelta = new Vector2(260f, 40f);
+            }
+
+            LayoutElement le = btnObj.GetComponent<LayoutElement>();
+            if (le == null) le = btnObj.AddComponent<LayoutElement>();
+            le.preferredWidth = 260f;
+            le.preferredHeight = 40f;
+
+            TMP_Text tmp = btnObj.GetComponentInChildren<TMP_Text>(true);
+            string displayName = string.IsNullOrEmpty(other.playerName) ? other.name : other.playerName;
+            if (tmp != null)
+            {
+                tmp.text = $"{displayName} ({other.currentIP} IP)";
+                tmp.alignment = TextAlignmentOptions.Center;
             }
             else
             {
-                row = new GameObject("PendingTradeRow");
-                row.transform.SetParent(targetContent, false);
-                var rt = row.AddComponent<RectTransform>();
-                rt.sizeDelta = new Vector2(0f, 44f);
-
-                var hlg = row.AddComponent<HorizontalLayoutGroup>();
-                hlg.spacing = 6f;
-                hlg.childControlWidth = true;
-                hlg.childControlHeight = true;
-                hlg.childForceExpandWidth = false;
-                hlg.childForceExpandHeight = true;
-
-                GameObject viewGo = new GameObject("ViewBtn");
-                viewGo.transform.SetParent(row.transform, false);
-                var viewImg = viewGo.AddComponent<Image>();
-                viewImg.color = offer.isUnread
-                    ? new Color(0.24f, 0.44f, 0.72f, 0.96f)
-                    : new Color(0.22f, 0.26f, 0.34f, 0.94f);
-                var viewBtn = viewGo.AddComponent<Button>();
-                viewBtn.targetGraphic = viewImg;
-                var viewLe = viewGo.AddComponent<LayoutElement>();
-                viewLe.flexibleWidth = 1f;
-
-                var txtGo = new GameObject("Label");
-                txtGo.transform.SetParent(viewGo.transform, false);
-                var tmp = txtGo.AddComponent<TextMeshProUGUI>();
-                tmp.text = offer.SummaryText;
-                tmp.fontSize = pendingItemFontSize;
-                tmp.alignment = TextAlignmentOptions.Left;
-                tmp.color = Color.white;
-                tmp.textWrappingMode = TextWrappingModes.Normal;
-                tmp.overflowMode = TextOverflowModes.Overflow;
-                var txtRt = txtGo.GetComponent<RectTransform>();
-                txtRt.anchorMin = Vector2.zero;
-                txtRt.anchorMax = Vector2.one;
-                txtRt.offsetMin = new Vector2(8f, 2f);
-                txtRt.offsetMax = new Vector2(-6f, -2f);
-
-                IncomingTradeOffer captured = offer;
-                viewBtn.onClick.AddListener(() => ShowIncomingPopup(captured));
-
-                GameObject delGo = new GameObject("DeleteBtn");
-                delGo.transform.SetParent(row.transform, false);
-                var delImg = delGo.AddComponent<Image>();
-                delImg.color = new Color(0.70f, 0.22f, 0.24f, 0.96f);
-                var delBtn = delGo.AddComponent<Button>();
-                delBtn.targetGraphic = delImg;
-                var delLe = delGo.AddComponent<LayoutElement>();
-                delLe.preferredWidth = 78f;
-                delLe.flexibleWidth = 0f;
-
-                var delTxtGo = new GameObject("DelLabel");
-                delTxtGo.transform.SetParent(delGo.transform, false);
-                var delTmp = delTxtGo.AddComponent<TextMeshProUGUI>();
-                delTmp.text = "Delete";
-                delTmp.fontSize = pendingItemFontSize;
-                delTmp.fontStyle = FontStyles.Bold;
-                delTmp.alignment = TextAlignmentOptions.Center;
-                delTmp.color = Color.white;
-                var delTxtRt = delTxtGo.GetComponent<RectTransform>();
-                delTxtRt.anchorMin = Vector2.zero;
-                delTxtRt.anchorMax = Vector2.one;
-                delTxtRt.sizeDelta = Vector2.zero;
-
-                delBtn.onClick.AddListener(() => DeleteOffer(captured));
+                Text legacyTxt = btnObj.GetComponentInChildren<Text>(true);
+                if (legacyTxt != null)
+                {
+                    legacyTxt.text = $"{displayName} ({other.currentIP} IP)";
+                    legacyTxt.alignment = TextAnchor.MiddleCenter;
+                }
             }
 
-            spawnedOfferItems.Add(row);
+            Button btn = btnObj.GetComponent<Button>();
+            if (btn != null)
+            {
+                btn.interactable = true;
+                PlayerController capturedTarget = other;
+                btn.onClick.RemoveAllListeners();
+                btn.onClick.AddListener(() => OpenTradeWithPlayer(capturedTarget));
+            }
+        }
+
+        Canvas.ForceUpdateCanvases();
+        if (playerListContent is RectTransform listRt)
+        {
+            LayoutRebuilder.ForceRebuildLayoutImmediate(listRt);
+        }
+
+        if (PlayerActionsAndTabUI.Instance != null)
+        {
+            PlayerActionsAndTabUI.Instance.EnsurePendingTradesButtonAbovePlayer1();
         }
     }
 
-    private void BuildDefaultIncomingPopup()
+    public void OpenTradeWithPlayer(PlayerController other)
     {
-        Canvas canvas = UnityEngine.Object.FindFirstObjectByType<Canvas>();
-        if (canvas == null) return;
+        if (other == null) return;
 
-        incomingRequestPopup = new GameObject("IncomingTradePopup");
-        incomingRequestPopup.transform.SetParent(canvas.transform, false);
+        localPlayer = TradeManager.Instance != null ? TradeManager.Instance.GetLocalPlayer() : null;
+        if (localPlayer == null) return;
 
-        RectTransform rootRt = incomingRequestPopup.AddComponent<RectTransform>();
-        rootRt.anchorMin = new Vector2(0.5f, 0.5f);
-        rootRt.anchorMax = new Vector2(0.5f, 0.5f);
-        rootRt.pivot = new Vector2(0.5f, 0.5f);
-        rootRt.anchoredPosition = new Vector2(0f, 40f);
-        rootRt.sizeDelta = new Vector2(820f, 300f);
+        isNegotiatingExistingOffer = false;
+        activeNegotiationOffer = null;
+        targetPlayer = other;
 
-        Image bg = incomingRequestPopup.AddComponent<Image>();
-        bg.color = new Color(0.12f, 0.13f, 0.18f, 0.97f);
+        selectedMyProperties.Clear();
+        selectedTargetProperties.Clear();
 
-        incomingTitleText = CreatePopupLabel(incomingRequestPopup.transform, "Incoming Trade", new Vector2(0f, 92f), new Vector2(760f, 42f), 25f, FontStyles.Bold);
-        incomingDetailText = CreatePopupLabel(incomingRequestPopup.transform, "", new Vector2(0f, 20f), new Vector2(770f, 64f), 20f, FontStyles.Normal);
+        HideSelectPlayerPanel();
+        HideIncomingTradePopup();
+        if (PlayerActionsAndTabUI.Instance != null)
+        {
+            PlayerActionsAndTabUI.Instance.HidePendingTradesPanel();
+        }
 
-        acceptTradeButton = CreatePopupButton(incomingRequestPopup.transform, "Accept", new Vector2(-290f, -74f), new Color(0.18f, 0.62f, 0.36f, 1f), AcceptActiveOffer);
-        negotiateTradeButton = CreatePopupButton(incomingRequestPopup.transform, "Negotiate", new Vector2(-97f, -74f), new Color(0.24f, 0.45f, 0.78f, 1f), NegotiateActiveOffer);
-        CreatePopupButton(incomingRequestPopup.transform, "Later", new Vector2(97f, -74f), new Color(0.55f, 0.46f, 0.16f, 1f), PutOfferAsideForLater);
-        declineTradeButton = CreatePopupButton(incomingRequestPopup.transform, "Decline", new Vector2(290f, -74f), new Color(0.68f, 0.24f, 0.26f, 1f), DeclineActiveOffer);
+        if (tradePanel != null)
+        {
+            tradePanel.SetActive(true);
+            tradePanel.transform.SetAsLastSibling();
+        }
+
+        EnsureTradePanelLayout();
+
+        if (tradeHeaderText != null)
+            tradeHeaderText.text = "Create a trade";
+
+        if (statusText != null)
+            statusText.text = "Select IP / Heritages & click Send trade";
+
+        RefreshTradePanelUI();
+        ResetSlidersToDefault();
     }
 
-    private TMP_Text CreatePopupLabel(Transform parent, string text, Vector2 pos, Vector2 size, float fontSize, FontStyles style)
+    public void HideTradePanel()
     {
-        GameObject go = new GameObject("PopupText");
-        go.transform.SetParent(parent, false);
-        RectTransform rt = go.AddComponent<RectTransform>();
-        rt.anchoredPosition = pos;
-        rt.sizeDelta = size;
+        if (tradePanel != null)
+            tradePanel.SetActive(false);
 
-        TextMeshProUGUI tmp = go.AddComponent<TextMeshProUGUI>();
-        tmp.text = text;
-        tmp.fontSize = fontSize;
-        tmp.fontStyle = style;
-        tmp.alignment = TextAlignmentOptions.Center;
-        tmp.color = Color.white;
-        tmp.textWrappingMode = TextWrappingModes.Normal;
-        return tmp;
+        isNegotiatingExistingOffer = false;
+        activeNegotiationOffer = null;
     }
 
-    private Button CreatePopupButton(Transform parent, string label, Vector2 pos, Color bgColor, UnityEngine.Events.UnityAction onClick)
+    private void ResetSlidersToDefault()
     {
-        GameObject go = new GameObject("Btn_" + label);
-        go.transform.SetParent(parent, false);
-        RectTransform rt = go.AddComponent<RectTransform>();
-        rt.anchoredPosition = pos;
-        rt.sizeDelta = new Vector2(160f, 50f);
+        isUpdatingSliders = true;
 
-        Image img = go.AddComponent<Image>();
-        img.color = bgColor;
+        if (leftIpSlider != null)
+        {
+            leftIpSlider.minValue = 0;
+            leftIpSlider.maxValue = localPlayer != null ? Mathf.Max(0, localPlayer.currentIP) : 0;
+            leftIpSlider.wholeNumbers = true;
+            leftIpSlider.value = leftIpSlider.minValue;
+        }
+
+        if (rightIpSlider != null)
+        {
+            rightIpSlider.minValue = 0;
+            rightIpSlider.maxValue = targetPlayer != null ? Mathf.Max(0, targetPlayer.currentIP) : 0;
+            rightIpSlider.wholeNumbers = true;
+            rightIpSlider.value = rightIpSlider.minValue;
+        }
+
+        isUpdatingSliders = false;
+        UpdateIpLabels();
+    }
+
+    private void RefreshTradePanelUI()
+    {
+        if (localPlayer == null || targetPlayer == null) return;
+
+        EnsureTradePanelLayout();
+
+        if (leftNameText != null)
+            leftNameText.text = string.IsNullOrEmpty(localPlayer.playerName) ? "Me" : localPlayer.playerName;
+
+        if (rightNameText != null)
+            rightNameText.text = string.IsNullOrEmpty(targetPlayer.playerName) ? targetPlayer.name : targetPlayer.playerName;
+
+        if (!TryResolvePlayerAvatar(localPlayer, leftAvatarImage))
+        {
+            ApplyPlayerFallbackAvatar(localPlayer, leftAvatarImage);
+        }
+
+        if (!TryResolvePlayerAvatar(targetPlayer, rightAvatarImage))
+        {
+            ApplyPlayerFallbackAvatar(targetPlayer, rightAvatarImage);
+        }
+
+        isUpdatingSliders = true;
+
+        if (leftIpSlider != null)
+        {
+            leftIpSlider.minValue = 0;
+            leftIpSlider.maxValue = Mathf.Max(0, localPlayer.currentIP);
+            leftIpSlider.wholeNumbers = true;
+            leftIpSlider.value = Mathf.Clamp(leftIpSlider.value, 0, leftIpSlider.maxValue);
+        }
+
+        if (rightIpSlider != null)
+        {
+            rightIpSlider.minValue = 0;
+            rightIpSlider.maxValue = Mathf.Max(0, targetPlayer.currentIP);
+            rightIpSlider.wholeNumbers = true;
+            rightIpSlider.value = Mathf.Clamp(rightIpSlider.value, 0, rightIpSlider.maxValue);
+        }
+
+        isUpdatingSliders = false;
+
+        UpdateIpLabels();
+        RebuildPropertyLists();
+        UpdateZonePreviewDisplays();
+    }
+
+    private void OnLeftIpSliderChanged(float val)
+    {
+        if (isUpdatingSliders) return;
+        UpdateIpLabels();
+    }
+
+    private void OnRightIpSliderChanged(float val)
+    {
+        if (isUpdatingSliders) return;
+        UpdateIpLabels();
+    }
+
+    private void UpdateIpLabels()
+    {
+        int giveIp = leftIpSlider != null ? Mathf.RoundToInt(leftIpSlider.value) : 0;
+        int askIp = rightIpSlider != null ? Mathf.RoundToInt(rightIpSlider.value) : 0;
+
+        if (leftIpValueText != null) leftIpValueText.text = $"{giveIp} IP";
+        if (leftIpMaxText != null && localPlayer != null) leftIpMaxText.text = $"{localPlayer.currentIP}";
+
+        if (rightIpValueText != null) rightIpValueText.text = $"{askIp} IP";
+        if (rightIpMaxText != null && targetPlayer != null) rightIpMaxText.text = $"{targetPlayer.currentIP}";
+    }
+
+    private void RebuildPropertyLists()
+    {
+        BuildPropertyButtonsForPlayer(
+            localPlayer,
+            leftPropertyListContent,
+            selectedMyProperties,
+            myPropertyButtons,
+            true
+        );
+
+        BuildPropertyButtonsForPlayer(
+            targetPlayer,
+            rightPropertyListContent,
+            selectedTargetProperties,
+            targetPropertyButtons,
+            false
+        );
+    }
+
+    private string FormatHeritageDisplayName(TileData tile)
+    {
+        if (tile == null) return "Heritage";
+        string baseName = string.IsNullOrWhiteSpace(tile.tileName) ? "Heritage" : tile.tileName.Trim();
+        string zoneStr = !string.IsNullOrWhiteSpace(tile.GetZoneKey())
+            ? tile.GetZoneKey().Trim()
+            : (tile.zoneID > 0 ? $"District {tile.zoneID}" : "");
+
+        if (!string.IsNullOrEmpty(zoneStr))
+        {
+            return $"{baseName} ({zoneStr})";
+        }
+        return baseName;
+    }
+
+    private void BuildPropertyButtonsForPlayer(
+        PlayerController owner,
+        Transform container,
+        List<TileData> selectedList,
+        Dictionary<TileData, Button> buttonMap,
+        bool isMine)
+    {
+        buttonMap.Clear();
+        if (container == null || owner == null || TradeManager.Instance == null) return;
+
+        for (int i = container.childCount - 1; i >= 0; i--)
+        {
+            Transform child = container.GetChild(i);
+            if (child != null) Destroy(child.gameObject);
+        }
+
+        List<TileData> ownedTiles = TradeManager.Instance.GetOwnedProperties(owner);
+        selectedList.RemoveAll(t => !ownedTiles.Contains(t));
+
+        if (ownedTiles.Count == 0)
+        {
+            GameObject emptyGo = new GameObject("EmptyHeritageLabel");
+            emptyGo.transform.SetParent(container, false);
+            LayoutElement emptyLe = emptyGo.AddComponent<LayoutElement>();
+            emptyLe.preferredHeight = 40f;
+            TextMeshProUGUI emptyTmp = emptyGo.AddComponent<TextMeshProUGUI>();
+            emptyTmp.text = "No Heritages owned";
+            emptyTmp.fontSize = 16f;
+            emptyTmp.color = new Color(0.82f, 0.85f, 0.90f, 1f);
+            emptyTmp.alignment = TextAlignmentOptions.Center;
+            UpdateZonePreviewDisplays();
+            return;
+        }
+
+        foreach (TileData tile in ownedTiles)
+        {
+            if (tile == null) continue;
+
+            GameObject btnObj = propertyButtonPrefab != null
+                ? Instantiate(propertyButtonPrefab, container)
+                : CreateFallbackPropertyButton(container);
+
+            btnObj.SetActive(true);
+
+            LayoutElement btnLe = btnObj.GetComponent<LayoutElement>();
+            if (btnLe == null) btnLe = btnObj.AddComponent<LayoutElement>();
+            btnLe.preferredHeight = 48f;
+
+            TMP_Text tmp = btnObj.GetComponentInChildren<TMP_Text>(true);
+            if (tmp != null)
+            {
+                tmp.text = FormatHeritageDisplayName(tile);
+                tmp.fontSize = 16.5f;
+                tmp.fontStyle = FontStyles.Bold;
+            }
+
+            Image[] images = btnObj.GetComponentsInChildren<Image>(true);
+            if (images.Length >= 2)
+            {
+                ZoneAvatarEntry entry = FindZoneAvatarEntry(tile);
+                if (entry != null)
+                {
+                    ApplyVisualToImage(images[1], entry.avatarSprite, entry.avatarMaterial, entry.badgeColor, GetFallbackSprite());
+                }
+                else
+                {
+                    ApplyVisualToImage(images[1], defaultPropertyAvatar, null, Color.white, GetFallbackSprite());
+                }
+            }
+
+            Button btn = btnObj.GetComponent<Button>();
+            if (btn != null)
+            {
+                TileData capturedTile = tile;
+                btn.onClick.RemoveAllListeners();
+                btn.onClick.AddListener(() => TogglePropertySelection(capturedTile, selectedList, isMine));
+                buttonMap[tile] = btn;
+            }
+
+            RefreshSinglePropertyButtonVisual(tile, selectedList.Contains(tile), buttonMap);
+        }
+
+        Canvas.ForceUpdateCanvases();
+        if (container is RectTransform cRt)
+        {
+            LayoutRebuilder.ForceRebuildLayoutImmediate(cRt);
+        }
+
+        UpdateZonePreviewDisplays();
+    }
+
+    private GameObject CreateFallbackPropertyButton(Transform parent)
+    {
+        GameObject go = new GameObject("HeritageItemBtn");
+        go.transform.SetParent(parent, false);
+
+        RectTransform rt = go.AddComponent<RectTransform>();
+        rt.sizeDelta = new Vector2(280f, 48f);
+
+        Image bg = go.AddComponent<Image>();
+        bg.color = new Color(0.22f, 0.25f, 0.32f, 1f);
 
         Button btn = go.AddComponent<Button>();
-        btn.targetGraphic = img;
-        btn.onClick.AddListener(onClick);
+        btn.targetGraphic = bg;
 
-        GameObject txtGo = new GameObject("Text");
+        GameObject iconGo = new GameObject("ZoneIcon");
+        iconGo.transform.SetParent(go.transform, false);
+        RectTransform iconRt = iconGo.AddComponent<RectTransform>();
+        iconRt.anchorMin = new Vector2(0f, 0.5f);
+        iconRt.anchorMax = new Vector2(0f, 0.5f);
+        iconRt.pivot = new Vector2(0f, 0.5f);
+        iconRt.anchoredPosition = new Vector2(8f, 0f);
+        iconRt.sizeDelta = new Vector2(30f, 30f);
+        iconGo.AddComponent<Image>();
+
+        GameObject txtGo = new GameObject("Label");
         txtGo.transform.SetParent(go.transform, false);
         RectTransform txtRt = txtGo.AddComponent<RectTransform>();
-        txtRt.anchorMin = Vector2.zero;
-        txtRt.anchorMax = Vector2.one;
-        txtRt.sizeDelta = Vector2.zero;
+        txtRt.anchorMin = new Vector2(0f, 0f);
+        txtRt.anchorMax = new Vector2(1f, 1f);
+        txtRt.offsetMin = new Vector2(46f, 0f);
+        txtRt.offsetMax = new Vector2(-8f, 0f);
 
         TextMeshProUGUI tmp = txtGo.AddComponent<TextMeshProUGUI>();
-        tmp.text = label;
-        tmp.fontSize = 20f;
-        tmp.alignment = TextAlignmentOptions.Center;
+        tmp.fontSize = 16.5f;
+        tmp.fontStyle = FontStyles.Bold;
         tmp.color = Color.white;
+        tmp.alignment = TextAlignmentOptions.MidlineLeft;
 
-        return btn;
+        return go;
+    }
+
+    private void TogglePropertySelection(TileData tile, List<TileData> selectedList, bool isMine)
+    {
+        if (tile == null) return;
+
+        if (selectedList.Contains(tile))
+            selectedList.Remove(tile);
+        else
+            selectedList.Add(tile);
+
+        Dictionary<TileData, Button> map = isMine ? myPropertyButtons : targetPropertyButtons;
+        RefreshSinglePropertyButtonVisual(tile, selectedList.Contains(tile), map);
+        UpdateZonePreviewDisplays();
+    }
+
+    private void RefreshSinglePropertyButtonVisual(TileData tile, bool isSelected, Dictionary<TileData, Button> map)
+    {
+        if (tile == null || !map.TryGetValue(tile, out Button btn) || btn == null) return;
+
+        Image img = btn.GetComponent<Image>();
+        if (img != null)
+        {
+            img.color = isSelected
+                ? new Color(0.40f, 0.35f, 0.88f, 1f)
+                : new Color(0.22f, 0.25f, 0.32f, 1f);
+        }
+    }
+
+    private void UpdateZonePreviewDisplays()
+    {
+        TileData focusLeft = selectedMyProperties.Count > 0 ? selectedMyProperties[selectedMyProperties.Count - 1] : null;
+        if (focusLeft == null && localPlayer != null && TradeManager.Instance != null)
+        {
+            List<TileData> ownedLeft = TradeManager.Instance.GetOwnedProperties(localPlayer);
+            if (ownedLeft.Count > 0) focusLeft = ownedLeft[0];
+        }
+        ApplyZonePreview(focusLeft, leftZoneLabelText, leftZoneIconImage);
+
+        TileData focusRight = selectedTargetProperties.Count > 0 ? selectedTargetProperties[selectedTargetProperties.Count - 1] : null;
+        if (focusRight == null && targetPlayer != null && TradeManager.Instance != null)
+        {
+            List<TileData> ownedRight = TradeManager.Instance.GetOwnedProperties(targetPlayer);
+            if (ownedRight.Count > 0) focusRight = ownedRight[0];
+        }
+        ApplyZonePreview(focusRight, rightZoneLabelText, rightZoneIconImage);
+    }
+
+    private void ApplyZonePreview(TileData tile, TMP_Text labelText, Image iconImage)
+    {
+        if (tile == null)
+        {
+            if (labelText != null) labelText.text = "";
+            if (iconImage != null) iconImage.gameObject.SetActive(false);
+            return;
+        }
+
+        ZoneAvatarEntry entry = FindZoneAvatarEntry(tile);
+        string zName = tile.zoneID > 0 ? $"Zone {tile.zoneID}" : tile.GetZoneKey();
+
+        if (labelText != null)
+            labelText.text = string.IsNullOrEmpty(zName) ? "" : zName;
+
+        if (iconImage != null)
+        {
+            if (entry != null)
+            {
+                ApplyVisualToImage(iconImage, entry.avatarSprite, entry.avatarMaterial, entry.badgeColor, GetFallbackSprite());
+            }
+            else
+            {
+                ApplyVisualToImage(iconImage, defaultPropertyAvatar, null, Color.white, GetFallbackSprite());
+            }
+        }
+    }
+
+    public void OnClickSendTrade()
+    {
+        if (localPlayer == null || targetPlayer == null || TradeManager.Instance == null) return;
+
+        int giveIp = leftIpSlider != null ? Mathf.RoundToInt(leftIpSlider.value) : 0;
+        int askIp = rightIpSlider != null ? Mathf.RoundToInt(rightIpSlider.value) : 0;
+
+        if (giveIp == 0 && askIp == 0 && selectedMyProperties.Count == 0 && selectedTargetProperties.Count == 0)
+        {
+            if (statusText != null)
+                statusText.text = "Please select at least IP or a heritage.";
+            return;
+        }
+
+        if (isNegotiatingExistingOffer && activeNegotiationOffer != null)
+        {
+            pendingOffers.Remove(activeNegotiationOffer);
+            isNegotiatingExistingOffer = false;
+            activeNegotiationOffer = null;
+        }
+
+        bool accepted = TradeManager.Instance.EvaluateAndExecuteTrade(
+            localPlayer,
+            targetPlayer,
+            giveIp,
+            askIp,
+            new List<TileData>(selectedMyProperties),
+            new List<TileData>(selectedTargetProperties),
+            out string resultMessage
+        );
+
+        if (accepted)
+        {
+            if (statusText != null)
+                statusText.text = resultMessage;
+
+            selectedMyProperties.Clear();
+            selectedTargetProperties.Clear();
+
+            ResetSlidersToDefault();
+            RebuildPropertyLists();
+            UpdateZonePreviewDisplays();
+
+            if (PlayerActionsAndTabUI.Instance != null)
+            {
+                PlayerActionsAndTabUI.Instance.RefreshMyPropertiesPanel();
+                PlayerActionsAndTabUI.Instance.RefreshTabPanel();
+                PlayerActionsAndTabUI.Instance.RefreshPendingTradesButtonLabel();
+                PlayerActionsAndTabUI.Instance.CheckGameWinLoseConditions();
+            }
+        }
+        else
+        {
+            IncomingTradeOffer offer = new IncomingTradeOffer
+            {
+                sender = targetPlayer,
+                receiver = localPlayer,
+                senderGivesIP = askIp,
+                senderAsksIP = giveIp,
+                senderGivesTiles = new List<TileData>(selectedTargetProperties),
+                senderAsksTiles = new List<TileData>(selectedMyProperties),
+                summaryText = $"{targetPlayer.playerName} counter/pending offer: Gives {askIp} IP + {selectedTargetProperties.Count} heritage(s), Wants {giveIp} IP + {selectedMyProperties.Count} heritage(s)."
+            };
+
+            pendingOffers.Add(offer);
+
+            if (statusText != null)
+                statusText.text = $"{resultMessage} (Saved to Trades)";
+
+            if (PlayerActionsAndTabUI.Instance != null)
+            {
+                PlayerActionsAndTabUI.Instance.RefreshPendingTradesButtonLabel();
+            }
+        }
+    }
+
+    public void AcceptOfferDirectly(IncomingTradeOffer offer)
+    {
+        if (offer == null || TradeManager.Instance == null) return;
+
+        PlayerController me = TradeManager.Instance.GetLocalPlayer();
+        if (me == null) return;
+
+        bool ok = TradeManager.Instance.ExecuteDirectOffer(
+            offer.sender,
+            me,
+            offer.senderGivesIP,
+            offer.senderAsksIP,
+            offer.senderGivesTiles,
+            offer.senderAsksTiles,
+            out string msg
+        );
+
+        if (ok)
+        {
+            pendingOffers.Remove(offer);
+            if (PlayerActionsAndTabUI.Instance != null)
+            {
+                PlayerActionsAndTabUI.Instance.RefreshPendingTradesList();
+                PlayerActionsAndTabUI.Instance.RefreshMyPropertiesPanel();
+                PlayerActionsAndTabUI.Instance.RefreshTabPanel();
+                PlayerActionsAndTabUI.Instance.CheckGameWinLoseConditions();
+            }
+        }
+        else if (statusText != null)
+        {
+            statusText.text = msg;
+        }
+    }
+
+    public void NegotiateOfferDirectly(IncomingTradeOffer offer)
+    {
+        if (offer == null) return;
+
+        localPlayer = TradeManager.Instance != null ? TradeManager.Instance.GetLocalPlayer() : null;
+        targetPlayer = offer.sender;
+        if (localPlayer == null || targetPlayer == null) return;
+
+        isNegotiatingExistingOffer = true;
+        activeNegotiationOffer = offer;
+
+        selectedMyProperties.Clear();
+        selectedMyProperties.AddRange(offer.senderAsksTiles);
+
+        selectedTargetProperties.Clear();
+        selectedTargetProperties.AddRange(offer.senderGivesTiles);
+
+        HideSelectPlayerPanel();
+        HideIncomingTradePopup();
+        if (tradePanel != null)
+        {
+            tradePanel.SetActive(true);
+            tradePanel.transform.SetAsLastSibling();
+        }
+
+        if (tradeHeaderText != null)
+            tradeHeaderText.text = "Create a trade";
+
+        RefreshTradePanelUI();
+
+        isUpdatingSliders = true;
+        if (leftIpSlider != null)
+            leftIpSlider.value = Mathf.Clamp(offer.senderAsksIP, leftIpSlider.minValue, leftIpSlider.maxValue);
+        if (rightIpSlider != null)
+            rightIpSlider.value = Mathf.Clamp(offer.senderGivesIP, rightIpSlider.minValue, rightIpSlider.maxValue);
+        isUpdatingSliders = false;
+
+        UpdateIpLabels();
+        RebuildPropertyLists();
+
+        if (statusText != null)
+            statusText.text = $"Negotiating with {targetPlayer.playerName} (Select IP / Heritages & click Send trade)";
+    }
+
+    public void RemoveOfferDirectly(IncomingTradeOffer offer)
+    {
+        if (offer == null) return;
+        pendingOffers.Remove(offer);
+        if (PlayerActionsAndTabUI.Instance != null)
+        {
+            PlayerActionsAndTabUI.Instance.RefreshPendingTradesButtonLabel();
+        }
     }
 }

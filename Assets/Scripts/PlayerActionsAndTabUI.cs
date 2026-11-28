@@ -9,6 +9,9 @@ using UnityEngine.UI;
 using UnityEngine.InputSystem;
 using TMPro;
 
+/// <summary>
+/// Manages action panels, tab overview, pending trade requests, and win/lose end-game state.
+/// </summary>
 public class PlayerActionsAndTabUI : MonoBehaviour
 {
     public static PlayerActionsAndTabUI Instance { get; private set; }
@@ -22,7 +25,7 @@ public class PlayerActionsAndTabUI : MonoBehaviour
 
     [TextArea(3, 6)]
     public string objectiveSummary =
-        "WIN: 4,000 IP | 2 Full Districts | 4 Lv.3 Buildings\n" +
+        "WIN: 4,000 IP | 2 Full Zones | 4 Lv.3 Buildings\n" +
         "LOSE: 0 IP (Bankrupt) or Surrender";
 
     [Header("Win / Lose Conditions Targets")]
@@ -47,7 +50,7 @@ public class PlayerActionsAndTabUI : MonoBehaviour
     public GameObject myPropertiesPanel;
     public TextMeshProUGUI myPropertiesText;
 
-    [Header("Simple Trade Panel")]
+    [Header("Simple Trade Panel (Legacy - Disabled by Default)")]
     public Button tradeButton;
     public GameObject selectTradePlayerPanel;
     public GameObject tradePanel;
@@ -70,7 +73,6 @@ public class PlayerActionsAndTabUI : MonoBehaviour
     private readonly List<PlayerController> otherPlayers = new List<PlayerController>();
     private readonly List<TileData> myOwnedBuildings = new List<TileData>();
     private readonly List<TileData> targetOwnedBuildings = new List<TileData>();
-
     private readonly List<PendingTradeEntry> fallbackPendingTrades = new List<PendingTradeEntry>();
 
     private bool gameEnded = false;
@@ -84,9 +86,9 @@ public class PlayerActionsAndTabUI : MonoBehaviour
         public int giveIP = 150;
         public int wantIP = 100;
         public string giveBuilding = "";
-        public string wantBuilding = "District 11 [District_3]";
-        public object visualSource;
-        public object rawTradeObject;
+        public string wantBuilding = "Zone 11 [Zone_3]";
+        [System.NonSerialized] public object visualSource;
+        [System.NonSerialized] public object rawTradeObject;
 
         public string FormatSummary()
         {
@@ -133,10 +135,11 @@ public class PlayerActionsAndTabUI : MonoBehaviour
             propertiesButton.onClick.AddListener(ToggleMyPropertiesPanel);
         }
 
+        // Route trade button to TradePanelUI player selection screen
         if (tradeButton != null)
         {
             tradeButton.onClick.RemoveAllListeners();
-            tradeButton.onClick.AddListener(ToggleTradePanel);
+            tradeButton.onClick.AddListener(OpenTradeSelectPlayerViaTradePanelUI);
         }
 
         if (pendingTradesButton != null)
@@ -179,11 +182,30 @@ public class PlayerActionsAndTabUI : MonoBehaviour
         RefreshPendingTradesButtonLabel();
     }
 
+    public void OpenTradeSelectPlayerViaTradePanelUI()
+    {
+        if (tradePanel != null) tradePanel.SetActive(false);
+        if (myPropertiesPanel != null) myPropertiesPanel.SetActive(false);
+        if (buyPanel != null) buyPanel.SetActive(false);
+        if (tabPanel != null) tabPanel.SetActive(false);
+        if (pendingTradesPanel != null) pendingTradesPanel.SetActive(false);
+
+        if (TradePanelUI.Instance != null)
+        {
+            TradePanelUI.Instance.OpenSelectPlayerPanel();
+        }
+        else if (selectTradePlayerPanel != null)
+        {
+            selectTradePlayerPanel.SetActive(true);
+            selectTradePlayerPanel.transform.SetAsLastSibling();
+        }
+    }
+
     private void AutoFindSelectTradePlayerPanelIfMissing()
     {
         if (selectTradePlayerPanel != null) return;
 
-        Transform[] allTransforms = UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        Transform[] allTransforms = UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsInactive.Include);
         foreach (Transform t in allTransforms)
         {
             if (t != null && t.name.IndexOf("SelectTradePlayer", StringComparison.OrdinalIgnoreCase) >= 0)
@@ -196,7 +218,7 @@ public class PlayerActionsAndTabUI : MonoBehaviour
 
     private Button FindPlayer1SelectButton()
     {
-        Button[] allButtons = UnityEngine.Object.FindObjectsByType<Button>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        Button[] allButtons = UnityEngine.Object.FindObjectsByType<Button>(FindObjectsInactive.Include);
         foreach (Button btn in allButtons)
         {
             if (btn == null || btn == pendingTradesButton) continue;
@@ -227,7 +249,7 @@ public class PlayerActionsAndTabUI : MonoBehaviour
         {
             if (panelParent == null) return;
 
-            GameObject btnGo = new GameObject("Btn_PendingTrades");
+            GameObject btnGo = new GameObject("Btn_Trades");
             btnGo.transform.SetParent(panelParent, false);
 
             Image img = btnGo.AddComponent<Image>();
@@ -244,8 +266,8 @@ public class PlayerActionsAndTabUI : MonoBehaviour
             txtRt.sizeDelta = Vector2.zero;
 
             TextMeshProUGUI tmp = txtGo.AddComponent<TextMeshProUGUI>();
-            tmp.text = "Pending Trades";
-            tmp.fontSize = 16f;
+            tmp.text = "Trades";
+            tmp.fontSize = 18f;
             tmp.fontStyle = FontStyles.Bold;
             tmp.color = Color.white;
             tmp.alignment = TextAlignmentOptions.Center;
@@ -276,8 +298,8 @@ public class PlayerActionsAndTabUI : MonoBehaviour
                         out localInPanel
                     );
 
-                    float btnW = Mathf.Max(140f, p1Rt.rect.width);
-                    float btnH = Mathf.Max(34f, p1Rt.rect.height);
+                    float btnW = Mathf.Max(200f, p1Rt.rect.width);
+                    float btnH = Mathf.Max(40f, p1Rt.rect.height);
                     ptRt.anchorMin = new Vector2(0.5f, 0.5f);
                     ptRt.anchorMax = new Vector2(0.5f, 0.5f);
                     ptRt.pivot = new Vector2(0.5f, 0.5f);
@@ -289,13 +311,15 @@ public class PlayerActionsAndTabUI : MonoBehaviour
                     ptRt.anchorMin = new Vector2(0.5f, 0.5f);
                     ptRt.anchorMax = new Vector2(0.5f, 0.5f);
                     ptRt.pivot = new Vector2(0.5f, 0.5f);
-                    ptRt.sizeDelta = new Vector2(180f, 38f);
+                    ptRt.sizeDelta = new Vector2(200f, 42f);
                     ptRt.anchoredPosition = new Vector2(0f, 125f);
                 }
             }
 
             pendingTradesButton.transform.SetAsLastSibling();
         }
+
+        RefreshPendingTradesButtonLabel();
     }
 
     private void Update()
@@ -308,13 +332,43 @@ public class PlayerActionsAndTabUI : MonoBehaviour
             ToggleTabPanel();
         }
 
-        if (tradePanel != null && tradePanel.activeSelf &&
-            pendingTradesPanel != null && pendingTradesPanel.activeSelf)
+        if (pendingTradesPanel != null && pendingTradesPanel.activeSelf &&
+            ((tradePanel != null && tradePanel.activeSelf) ||
+             (TradePanelUI.Instance != null && TradePanelUI.Instance.tradePanel != null && TradePanelUI.Instance.tradePanel.activeSelf)))
         {
             pendingTradesPanel.SetActive(false);
         }
 
         CheckGameWinLoseConditions();
+    }
+
+    /// <summary>
+    /// Opens the pending trades panel directly and refreshes its list without toggling off if already open.
+    /// </summary>
+    public void OpenPendingTradesPanel()
+    {
+        if (pendingTradesPanel == null)
+        {
+            BuildDefaultPendingTradesUI();
+        }
+
+        if (pendingTradesPanel == null) return;
+
+        if (tradePanel != null) tradePanel.SetActive(false);
+        if (TradePanelUI.Instance != null)
+        {
+            if (TradePanelUI.Instance.tradePanel != null) TradePanelUI.Instance.tradePanel.SetActive(false);
+            if (TradePanelUI.Instance.selectPlayerPanel != null) TradePanelUI.Instance.selectPlayerPanel.SetActive(false);
+        }
+        if (selectTradePlayerPanel != null) selectTradePlayerPanel.SetActive(false);
+        if (myPropertiesPanel != null) myPropertiesPanel.SetActive(false);
+        if (buyPanel != null) buyPanel.SetActive(false);
+        if (tabPanel != null) tabPanel.SetActive(false);
+
+        pendingTradesPanel.SetActive(true);
+        pendingTradesPanel.transform.SetAsLastSibling();
+        RefreshPendingTradesList();
+        RefreshPendingTradesButtonLabel();
     }
 
     public void TogglePendingTradesPanel()
@@ -330,22 +384,13 @@ public class PlayerActionsAndTabUI : MonoBehaviour
 
         if (next)
         {
-            if (tradePanel != null) tradePanel.SetActive(false);
-            if (selectTradePlayerPanel != null) selectTradePlayerPanel.SetActive(false);
-            if (myPropertiesPanel != null) myPropertiesPanel.SetActive(false);
-            if (buyPanel != null) buyPanel.SetActive(false);
-            if (tabPanel != null) tabPanel.SetActive(false);
-
-            pendingTradesPanel.SetActive(true);
-            pendingTradesPanel.transform.SetAsLastSibling();
-            RefreshPendingTradesList();
+            OpenPendingTradesPanel();
         }
         else
         {
             pendingTradesPanel.SetActive(false);
+            RefreshPendingTradesButtonLabel();
         }
-
-        RefreshPendingTradesButtonLabel();
     }
 
     public void HidePendingTradesPanel()
@@ -357,25 +402,10 @@ public class PlayerActionsAndTabUI : MonoBehaviour
         RefreshPendingTradesButtonLabel();
     }
 
-    /// <summary>
-    /// 从 Pending Trades 返回到 SelectTradePlayerPanel（有 Pending Trades 和 Player 1/2/3 的那张界面）
-    /// </summary>
     public void BackToTradeFromPending()
     {
         HidePendingTradesPanel();
-        AutoFindSelectTradePlayerPanelIfMissing();
-
-        if (tradePanel != null) tradePanel.SetActive(false);
-        if (myPropertiesPanel != null) myPropertiesPanel.SetActive(false);
-        if (buyPanel != null) buyPanel.SetActive(false);
-        if (tabPanel != null) tabPanel.SetActive(false);
-
-        if (selectTradePlayerPanel != null)
-        {
-            selectTradePlayerPanel.SetActive(true);
-            selectTradePlayerPanel.transform.SetAsLastSibling();
-            EnsurePendingTradesButtonAbovePlayer1();
-        }
+        OpenTradeSelectPlayerViaTradePanelUI();
     }
 
     public void AddPendingTradeRequest(PendingTradeEntry entry)
@@ -393,154 +423,59 @@ public class PlayerActionsAndTabUI : MonoBehaviour
     {
         if (pendingTradesButton == null) return;
         int count = GetPendingTradesSnapshot().Count;
+        string targetText = count > 0 ? $"Trades ({count})" : "Trades";
+
         TextMeshProUGUI tmp = pendingTradesButton.GetComponentInChildren<TextMeshProUGUI>(true);
         if (tmp != null)
         {
-            tmp.text = count > 0 ? $"Pending Trades ({count})" : "Pending Trades";
+            tmp.text = targetText;
         }
+        else
+        {
+            Text legacyText = pendingTradesButton.GetComponentInChildren<Text>(true);
+            if (legacyText != null)
+            {
+                legacyText.text = targetText;
+            }
+        }
+
+        LayoutRebuilder.ForceRebuildLayoutImmediate(pendingTradesButton.GetComponent<RectTransform>());
     }
 
     private List<PendingTradeEntry> GetPendingTradesSnapshot()
     {
         List<PendingTradeEntry> list = new List<PendingTradeEntry>();
 
-        if (TradeManager.Instance != null)
+        if (TradePanelUI.Instance != null && TradePanelUI.Instance.pendingOffers != null)
         {
-            const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.IgnoreCase;
-            Type tmType = TradeManager.Instance.GetType();
-            string[] candidateMembers = { "pendingTrades", "pendingTradeRequests", "activeTrades", "tradeRequests", "pendingList" };
-
-            foreach (string memberName in candidateMembers)
+            foreach (var offer in TradePanelUI.Instance.pendingOffers)
             {
-                object rawCollection = null;
-                FieldInfo f = tmType.GetField(memberName, flags);
-                if (f != null) rawCollection = f.GetValue(TradeManager.Instance);
-                else
+                if (offer == null) continue;
+                PendingTradeEntry entry = new PendingTradeEntry
                 {
-                    PropertyInfo p = tmType.GetProperty(memberName, flags);
-                    if (p != null && p.CanRead) rawCollection = p.GetValue(TradeManager.Instance);
-                }
-
-                if (rawCollection is IEnumerable enumerable)
-                {
-                    foreach (object item in enumerable)
-                    {
-                        if (item == null) continue;
-                        list.Add(ConvertObjectToPendingEntry(item));
-                    }
-                    return list;
-                }
+                    fromPlayer = offer.sender != null ? offer.sender.playerName : "Unknown",
+                    toPlayer = "Me",
+                    giveIP = offer.senderGivesIP,
+                    wantIP = offer.senderAsksIP,
+                    giveBuilding = FormatTileNamesForEntry(offer.senderGivesTiles),
+                    wantBuilding = FormatTileNamesForEntry(offer.senderAsksTiles),
+                    rawTradeObject = offer
+                };
+                list.Add(entry);
             }
+            return list;
         }
 
         list.AddRange(fallbackPendingTrades);
         return list;
     }
 
-    private PendingTradeEntry ConvertObjectToPendingEntry(object item)
+    private string FormatTileNamesForEntry(List<TileData> tiles)
     {
-        PendingTradeEntry entry = new PendingTradeEntry { rawTradeObject = item, visualSource = item };
-        if (item is PendingTradeEntry direct) return direct;
-
-        Type t = item.GetType();
-        const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.IgnoreCase;
-
-        entry.fromPlayer = ReadString(item, t, flags, "fromPlayer", "initiatorName", "senderName", "proposerName", "from");
-        entry.toPlayer = ReadString(item, t, flags, "toPlayer", "targetName", "receiverName", "to");
-        entry.giveIP = ReadInt(item, t, flags, "giveIP", "offeredIP", "offerIP", "fromIP", "ipOffer");
-        entry.wantIP = ReadInt(item, t, flags, "wantIP", "requestedIP", "requestIP", "toIP", "ipRequest");
-        entry.giveBuilding = ReadBuildingName(item, t, flags, "giveTile", "giveBuilding", "offeredTile", "offeredBuilding", "fromTile");
-        entry.wantBuilding = ReadBuildingName(item, t, flags, "wantTile", "wantBuilding", "requestedTile", "requestedBuilding", "toTile");
-
-        object tileObj = ReadObject(item, t, flags, "wantTile", "giveTile", "offeredTile", "requestedTile", "tile", "targetTile");
-        if (tileObj != null) entry.visualSource = tileObj;
-
-        if (string.IsNullOrWhiteSpace(entry.fromPlayer)) entry.fromPlayer = "Player 2";
-        return entry;
-    }
-
-    private static object ReadObject(object obj, Type t, BindingFlags flags, params string[] names)
-    {
-        foreach (string n in names)
-        {
-            FieldInfo f = t.GetField(n, flags);
-            if (f != null)
-            {
-                object v = f.GetValue(obj);
-                if (v != null) return v;
-            }
-            PropertyInfo p = t.GetProperty(n, flags);
-            if (p != null && p.CanRead)
-            {
-                object v = p.GetValue(obj);
-                if (v != null) return v;
-            }
-        }
-        return null;
-    }
-
-    private static string ReadString(object obj, Type t, BindingFlags flags, params string[] names)
-    {
-        foreach (string n in names)
-        {
-            FieldInfo f = t.GetField(n, flags);
-            if (f != null)
-            {
-                object v = f.GetValue(obj);
-                if (v is PlayerController pc) return string.IsNullOrWhiteSpace(pc.playerName) ? pc.name : pc.playerName;
-                if (v != null) return v.ToString();
-            }
-            PropertyInfo p = t.GetProperty(n, flags);
-            if (p != null && p.CanRead)
-            {
-                object v = p.GetValue(obj);
-                if (v is PlayerController pc) return string.IsNullOrWhiteSpace(pc.playerName) ? pc.name : pc.playerName;
-                if (v != null) return v.ToString();
-            }
-        }
-        return "";
-    }
-
-    private static int ReadInt(object obj, Type t, BindingFlags flags, params string[] names)
-    {
-        foreach (string n in names)
-        {
-            FieldInfo f = t.GetField(n, flags);
-            if (f != null && (f.FieldType == typeof(int) || f.FieldType == typeof(float) || f.FieldType == typeof(long)))
-                return Convert.ToInt32(f.GetValue(obj));
-
-            PropertyInfo p = t.GetProperty(n, flags);
-            if (p != null && p.CanRead && (p.PropertyType == typeof(int) || p.PropertyType == typeof(float) || p.PropertyType == typeof(long)))
-                return Convert.ToInt32(p.GetValue(obj));
-        }
-        return 0;
-    }
-
-    private static string ReadBuildingName(object obj, Type t, BindingFlags flags, params string[] names)
-    {
-        foreach (string n in names)
-        {
-            object v = null;
-            FieldInfo f = t.GetField(n, flags);
-            if (f != null) v = f.GetValue(obj);
-            else
-            {
-                PropertyInfo p = t.GetProperty(n, flags);
-                if (p != null && p.CanRead) v = p.GetValue(obj);
-            }
-
-            if (v is TileData tile)
-            {
-                string bName = string.IsNullOrWhiteSpace(tile.tileName) ? $"District {tile.districtID}" : tile.tileName;
-                string dKey = tile.GetDistrictKey();
-                return string.IsNullOrWhiteSpace(dKey) ? bName : $"{bName} [{dKey}]";
-            }
-            if (v != null && !string.IsNullOrWhiteSpace(v.ToString()))
-            {
-                return v.ToString();
-            }
-        }
-        return "";
+        if (tiles == null || tiles.Count == 0) return "";
+        List<string> names = new List<string>();
+        foreach (var t in tiles) if (t != null) names.Add(t.tileName);
+        return string.Join(", ", names);
     }
 
     public void RefreshPendingTradesList()
@@ -583,21 +518,17 @@ public class PlayerActionsAndTabUI : MonoBehaviour
         GameObject rowGo = new GameObject("PendingTradeRow");
         rowGo.transform.SetParent(pendingTradesListContainer, false);
 
-        RectTransform rowRt = rowGo.AddComponent<RectTransform>();
-        rowRt.sizeDelta = new Vector2(0f, 58f);
-
         HorizontalLayoutGroup hlg = rowGo.AddComponent<HorizontalLayoutGroup>();
-        hlg.spacing = 8f;
-        hlg.padding = new RectOffset(8, 8, 6, 6);
+        hlg.spacing = 10f;
+        hlg.padding = new RectOffset(10, 10, 10, 10);
         hlg.childAlignment = TextAnchor.MiddleLeft;
         hlg.childControlWidth = true;
         hlg.childControlHeight = true;
         hlg.childForceExpandWidth = false;
-        hlg.childForceExpandHeight = true;
+        hlg.childForceExpandHeight = false;
 
-        LayoutElement rowLe = rowGo.AddComponent<LayoutElement>();
-        rowLe.preferredHeight = 58f;
-        rowLe.flexibleWidth = 1f;
+        ContentSizeFitter rowFitter = rowGo.AddComponent<ContentSizeFitter>();
+        rowFitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
         GameObject textBoxGo = new GameObject("RequestSummaryBg");
         textBoxGo.transform.SetParent(rowGo.transform, false);
@@ -606,22 +537,25 @@ public class PlayerActionsAndTabUI : MonoBehaviour
 
         LayoutElement textLe = textBoxGo.AddComponent<LayoutElement>();
         textLe.flexibleWidth = 1f;
-        textLe.preferredHeight = 46f;
+        textLe.minHeight = 70f;
 
         HorizontalLayoutGroup innerHlg = textBoxGo.AddComponent<HorizontalLayoutGroup>();
-        innerHlg.spacing = 8f;
-        innerHlg.padding = new RectOffset(6, 8, 4, 4);
+        innerHlg.spacing = 10f;
+        innerHlg.padding = new RectOffset(10, 10, 10, 10);
         innerHlg.childAlignment = TextAnchor.MiddleLeft;
-        innerHlg.childControlWidth = false;
+        innerHlg.childControlWidth = true;
         innerHlg.childControlHeight = true;
         innerHlg.childForceExpandWidth = false;
-        innerHlg.childForceExpandHeight = true;
+        innerHlg.childForceExpandHeight = false;
+
+        ContentSizeFitter textFitter = textBoxGo.AddComponent<ContentSizeFitter>();
+        textFitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
         GameObject iconGo = new GameObject("MaterialPreview");
         iconGo.transform.SetParent(textBoxGo.transform, false);
         LayoutElement iconLe = iconGo.AddComponent<LayoutElement>();
-        iconLe.preferredWidth = 38f;
-        iconLe.preferredHeight = 38f;
+        iconLe.preferredWidth = 50f;
+        iconLe.preferredHeight = 50f;
         ApplyVisualPreview(iconGo, entry.visualSource ?? (object)entry.rawTradeObject);
 
         GameObject labelGo = new GameObject("SummaryLabel");
@@ -631,12 +565,31 @@ public class PlayerActionsAndTabUI : MonoBehaviour
 
         TextMeshProUGUI tmp = labelGo.AddComponent<TextMeshProUGUI>();
         tmp.text = entry.FormatSummary();
-        tmp.fontSize = 16f;
+        tmp.fontSize = 20f;
         tmp.color = Color.white;
         tmp.alignment = TextAlignmentOptions.MidlineLeft;
         tmp.textWrappingMode = TextWrappingModes.Normal;
 
-        Button delBtn = CreateSmallActionButton(rowGo.transform, "Delete", new Color(0.68f, 0.16f, 0.20f, 1f), 78f, () =>
+        Button acceptBtn = CreateSmallActionButton(rowGo.transform, "Accept", new Color(0.18f, 0.62f, 0.36f, 1f), 110f, () =>
+        {
+            if (TradePanelUI.Instance != null && entry.rawTradeObject is TradePanelUI.IncomingTradeOffer offer)
+            {
+                TradePanelUI.Instance.AcceptOfferDirectly(offer);
+            }
+        });
+        acceptBtn.name = "AcceptBtn";
+
+        Button negBtn = CreateSmallActionButton(rowGo.transform, "Negotiate", new Color(0.85f, 0.65f, 0.15f, 1f), 120f, () =>
+        {
+            if (TradePanelUI.Instance != null && entry.rawTradeObject is TradePanelUI.IncomingTradeOffer offer)
+            {
+                TradePanelUI.Instance.NegotiateOfferDirectly(offer);
+                HidePendingTradesPanel();
+            }
+        });
+        negBtn.name = "NegotiateBtn";
+
+        Button delBtn = CreateSmallActionButton(rowGo.transform, "Delete", new Color(0.68f, 0.16f, 0.20f, 1f), 110f, () =>
         {
             RemovePendingTrade(entry);
         });
@@ -768,8 +721,9 @@ public class PlayerActionsAndTabUI : MonoBehaviour
 
         LayoutElement le = btnGo.AddComponent<LayoutElement>();
         le.preferredWidth = width;
-        le.preferredHeight = 46f;
+        le.preferredHeight = 70f;
         le.flexibleWidth = 0f;
+        le.flexibleHeight = 0f;
 
         Button btn = btnGo.AddComponent<Button>();
         btn.targetGraphic = img;
@@ -784,7 +738,7 @@ public class PlayerActionsAndTabUI : MonoBehaviour
 
         TextMeshProUGUI tmp = txtGo.AddComponent<TextMeshProUGUI>();
         tmp.text = text;
-        tmp.fontSize = 16f;
+        tmp.fontSize = 18f;
         tmp.fontStyle = FontStyles.Bold;
         tmp.color = Color.white;
         tmp.alignment = TextAlignmentOptions.Center;
@@ -796,21 +750,9 @@ public class PlayerActionsAndTabUI : MonoBehaviour
     {
         if (entry == null) return;
 
-        if (TradeManager.Instance != null && entry.rawTradeObject != null)
+        if (TradePanelUI.Instance != null && entry.rawTradeObject is TradePanelUI.IncomingTradeOffer offer)
         {
-            const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.IgnoreCase;
-            Type tmType = TradeManager.Instance.GetType();
-            string[] candidateLists = { "pendingTrades", "pendingTradeRequests", "activeTrades", "tradeRequests", "pendingList" };
-
-            foreach (string listName in candidateLists)
-            {
-                FieldInfo f = tmType.GetField(listName, flags);
-                if (f != null && f.GetValue(TradeManager.Instance) is IList list && list.Contains(entry.rawTradeObject))
-                {
-                    list.Remove(entry.rawTradeObject);
-                    break;
-                }
-            }
+            TradePanelUI.Instance.RemoveOfferDirectly(offer);
         }
 
         fallbackPendingTrades.Remove(entry);
@@ -819,7 +761,7 @@ public class PlayerActionsAndTabUI : MonoBehaviour
 
     private void BuildDefaultPendingTradesUI()
     {
-        Canvas canvas = UnityEngine.Object.FindFirstObjectByType<Canvas>();
+        Canvas canvas = UnityEngine.Object.FindAnyObjectByType<Canvas>();
         if (canvas == null)
         {
             GameObject canvasGo = new GameObject("PendingTradesCanvas");
@@ -837,14 +779,14 @@ public class PlayerActionsAndTabUI : MonoBehaviour
         rt.anchorMax = new Vector2(0.5f, 0.5f);
         rt.pivot = new Vector2(0.5f, 0.5f);
         rt.anchoredPosition = new Vector2(0f, 30f);
-        rt.sizeDelta = new Vector2(560f, 430f);
+        rt.sizeDelta = new Vector2(800f, 550f);
 
         Image bg = pendingTradesPanel.AddComponent<Image>();
         bg.color = new Color(0.14f, 0.18f, 0.25f, 0.96f);
 
         VerticalLayoutGroup vlg = pendingTradesPanel.AddComponent<VerticalLayoutGroup>();
-        vlg.padding = new RectOffset(12, 12, 10, 10);
-        vlg.spacing = 8f;
+        vlg.padding = new RectOffset(16, 16, 14, 14);
+        vlg.spacing = 10f;
         vlg.childControlWidth = true;
         vlg.childControlHeight = true;
         vlg.childForceExpandWidth = true;
@@ -853,12 +795,12 @@ public class PlayerActionsAndTabUI : MonoBehaviour
         GameObject headerGo = new GameObject("HeaderRow");
         headerGo.transform.SetParent(pendingTradesPanel.transform, false);
         LayoutElement headerLe = headerGo.AddComponent<LayoutElement>();
-        headerLe.preferredHeight = 34f;
+        headerLe.preferredHeight = 40f;
         headerLe.flexibleHeight = 0f;
 
         TextMeshProUGUI titleTmp = headerGo.AddComponent<TextMeshProUGUI>();
-        titleTmp.text = "Pending Trades";
-        titleTmp.fontSize = 20f;
+        titleTmp.text = "Trades";
+        titleTmp.fontSize = 24f;
         titleTmp.fontStyle = FontStyles.Bold;
         titleTmp.color = Color.white;
         titleTmp.alignment = TextAlignmentOptions.Center;
@@ -868,7 +810,7 @@ public class PlayerActionsAndTabUI : MonoBehaviour
         LayoutElement scrollLe = scrollGo.AddComponent<LayoutElement>();
         scrollLe.flexibleWidth = 1f;
         scrollLe.flexibleHeight = 1f;
-        scrollLe.minHeight = 250f;
+        scrollLe.minHeight = 300f;
 
         Image scrollBg = scrollGo.AddComponent<Image>();
         scrollBg.color = new Color(0.09f, 0.12f, 0.18f, 0.85f);
@@ -884,8 +826,8 @@ public class PlayerActionsAndTabUI : MonoBehaviour
         contentRt.sizeDelta = new Vector2(0f, 0f);
 
         VerticalLayoutGroup listVlg = contentGo.AddComponent<VerticalLayoutGroup>();
-        listVlg.padding = new RectOffset(6, 6, 6, 6);
-        listVlg.spacing = 6f;
+        listVlg.padding = new RectOffset(10, 10, 10, 10);
+        listVlg.spacing = 10f;
         listVlg.childControlWidth = true;
         listVlg.childControlHeight = false;
         listVlg.childForceExpandWidth = true;
@@ -908,34 +850,33 @@ public class PlayerActionsAndTabUI : MonoBehaviour
         GameObject emptyGo = new GameObject("EmptyLabel");
         emptyGo.transform.SetParent(pendingTradesPanel.transform, false);
         LayoutElement emptyLe = emptyGo.AddComponent<LayoutElement>();
-        emptyLe.preferredHeight = 26f;
+        emptyLe.preferredHeight = 30f;
         emptyLe.flexibleHeight = 0f;
         pendingTradesEmptyText = emptyGo.AddComponent<TextMeshProUGUI>();
         pendingTradesEmptyText.text = "No pending trade requests.";
-        pendingTradesEmptyText.fontSize = 15f;
+        pendingTradesEmptyText.fontSize = 18f;
         pendingTradesEmptyText.color = new Color(0.75f, 0.80f, 0.88f, 1f);
         pendingTradesEmptyText.alignment = TextAlignmentOptions.Center;
 
-        // 底部按钮行：Back 与 Close
         GameObject footerGo = new GameObject("FooterRow");
         footerGo.transform.SetParent(pendingTradesPanel.transform, false);
         LayoutElement footerLe = footerGo.AddComponent<LayoutElement>();
-        footerLe.preferredHeight = 42f;
+        footerLe.preferredHeight = 60f;
         footerLe.flexibleHeight = 0f;
 
         HorizontalLayoutGroup footerHlg = footerGo.AddComponent<HorizontalLayoutGroup>();
-        footerHlg.spacing = 12f;
+        footerHlg.spacing = 16f;
         footerHlg.childAlignment = TextAnchor.MiddleCenter;
         footerHlg.childControlWidth = true;
         footerHlg.childControlHeight = true;
         footerHlg.childForceExpandWidth = true;
         footerHlg.childForceExpandHeight = true;
 
-        Button backBtn = CreateSmallActionButton(footerGo.transform, "Back", new Color(0.20f, 0.45f, 0.75f, 1f), 160f, BackToTradeFromPending);
+        Button backBtn = CreateSmallActionButton(footerGo.transform, "Back", new Color(0.20f, 0.45f, 0.75f, 1f), 180f, BackToTradeFromPending);
         backBtn.name = "Btn_BackToSelectPlayer";
         backToTradeButton = backBtn;
 
-        Button closeBtn = CreateSmallActionButton(footerGo.transform, "Close", new Color(0.55f, 0.18f, 0.22f, 1f), 130f, HidePendingTradesPanel);
+        Button closeBtn = CreateSmallActionButton(footerGo.transform, "Close", new Color(0.55f, 0.18f, 0.22f, 1f), 150f, HidePendingTradesPanel);
         closeBtn.name = "Btn_ClosePendingTrades";
         closePendingTradesButton = closeBtn;
 
@@ -971,7 +912,7 @@ public class PlayerActionsAndTabUI : MonoBehaviour
             ResolvePlayers();
 
             string summaryText = string.IsNullOrWhiteSpace(objectiveSummary)
-                ? "WIN: 4,000 IP | 2 Full Districts | 4 Lv.3 Buildings\nLOSE: 0 IP (Bankrupt) or Surrender"
+                ? "WIN: 4,000 IP | 2 Full Zones | 4 Lv.3 Buildings\nLOSE: 0 IP (Bankrupt) or Surrender"
                 : objectiveSummary;
 
             StringBuilder sb = new StringBuilder();
@@ -982,7 +923,7 @@ public class PlayerActionsAndTabUI : MonoBehaviour
                 int completedDistricts = CountCompletedDistricts(currentPlayer);
                 int lv3Count = CountLv3Buildings(currentPlayer);
 
-                sb.AppendLine($"IP: {currentPlayer.currentIP:N0}/{targetWinIP:N0} | Districts: {completedDistricts}/{targetWinDistricts} | Lv.3: {lv3Count}/{targetWinMaxLevelBuildings}");
+                sb.AppendLine($"IP: {currentPlayer.currentIP:N0}/{targetWinIP:N0} | Zones: {completedDistricts}/{targetWinDistricts} | Lv.3: {lv3Count}/{targetWinMaxLevelBuildings}");
             }
 
             objectiveText.text = sb.ToString();
@@ -1011,7 +952,7 @@ public class PlayerActionsAndTabUI : MonoBehaviour
         if (me.currentIP >= targetWinIP)
             metReasons.Add($"Reached {me.currentIP:N0} IP (Goal: {targetWinIP:N0})");
         if (districtsCount >= targetWinDistricts)
-            metReasons.Add($"Full Districts {districtsCount}/{targetWinDistricts}");
+            metReasons.Add($"Full Zones {districtsCount}/{targetWinDistricts}");
         if (lv3Count >= targetWinMaxLevelBuildings)
             metReasons.Add($"Lv.3 Buildings {lv3Count}/{targetWinMaxLevelBuildings}");
 
@@ -1054,7 +995,7 @@ public class PlayerActionsAndTabUI : MonoBehaviour
     {
         if (player == null) return;
 
-        TileData[] allTiles = UnityEngine.Object.FindObjectsByType<TileData>(FindObjectsSortMode.None);
+        TileData[] allTiles = UnityEngine.Object.FindObjectsByType<TileData>();
         foreach (TileData tile in allTiles)
         {
             if (tile != null && tile.ownerName == player.playerName)
@@ -1167,7 +1108,7 @@ public class PlayerActionsAndTabUI : MonoBehaviour
 
             endCardStatsText.text =
                 $"IP: {ip:N0} / {targetWinIP:N0}\n" +
-                $"Full Districts: {dist} / {targetWinDistricts}\n" +
+                $"Full Zones: {dist} / {targetWinDistricts}\n" +
                 $"Lv.3 Buildings: {lv3} / {targetWinMaxLevelBuildings}";
         }
 
@@ -1219,7 +1160,7 @@ public class PlayerActionsAndTabUI : MonoBehaviour
 
     private void BuildCardStylePopup()
     {
-        Canvas canvas = UnityEngine.Object.FindFirstObjectByType<Canvas>();
+        Canvas canvas = UnityEngine.Object.FindAnyObjectByType<Canvas>();
         if (canvas == null)
         {
             GameObject canvasGo = new GameObject("EndGameCardCanvas");
@@ -1339,7 +1280,7 @@ public class PlayerActionsAndTabUI : MonoBehaviour
     {
         if (owner == null) return 0;
         HashSet<string> completedDistricts = new HashSet<string>();
-        TileData[] allTiles = UnityEngine.Object.FindObjectsByType<TileData>(FindObjectsSortMode.None);
+        TileData[] allTiles = UnityEngine.Object.FindObjectsByType<TileData>();
 
         foreach (TileData t in allTiles)
         {
@@ -1359,7 +1300,7 @@ public class PlayerActionsAndTabUI : MonoBehaviour
     {
         if (owner == null) return 0;
         int count = 0;
-        TileData[] allTiles = UnityEngine.Object.FindObjectsByType<TileData>(FindObjectsSortMode.None);
+        TileData[] allTiles = UnityEngine.Object.FindObjectsByType<TileData>();
         foreach (TileData t in allTiles)
         {
             if (t != null && t.tileType == TileType.CulturalBuilding && t.ownerName == owner.playerName && t.buildingLevel >= 3)
@@ -1389,7 +1330,7 @@ public class PlayerActionsAndTabUI : MonoBehaviour
 
     private void ResolvePlayers()
     {
-        PlayerController[] allPlayers = UnityEngine.Object.FindObjectsByType<PlayerController>(FindObjectsSortMode.None);
+        PlayerController[] allPlayers = UnityEngine.Object.FindObjectsByType<PlayerController>();
         otherPlayers.Clear();
         currentPlayer = null;
         if (allPlayers == null || allPlayers.Length == 0) return;
@@ -1410,7 +1351,7 @@ public class PlayerActionsAndTabUI : MonoBehaviour
     {
         List<TileData> result = new List<TileData>();
         if (owner == null) return result;
-        TileData[] allTiles = UnityEngine.Object.FindObjectsByType<TileData>(FindObjectsSortMode.None);
+        TileData[] allTiles = UnityEngine.Object.FindObjectsByType<TileData>();
         if (allTiles == null) return result;
 
         foreach (TileData t in allTiles)
@@ -1423,8 +1364,8 @@ public class PlayerActionsAndTabUI : MonoBehaviour
 
         result.Sort((a, b) =>
         {
-            int districtCmp = a.districtID.CompareTo(b.districtID);
-            if (districtCmp != 0) return districtCmp;
+            int zoneCmp = a.zoneID.CompareTo(b.zoneID);
+            if (zoneCmp != 0) return zoneCmp;
             return a.tileIndex.CompareTo(b.tileIndex);
         });
 
@@ -1433,7 +1374,7 @@ public class PlayerActionsAndTabUI : MonoBehaviour
 
     private string FormatBuildingName(TileData tile)
     {
-        string baseName = string.IsNullOrEmpty(tile.tileName) ? $"District {tile.districtID}" : tile.tileName;
+        string baseName = string.IsNullOrEmpty(tile.tileName) ? $"Zone {tile.zoneID}" : tile.tileName;
         return $"{baseName} (Lv.{tile.buildingLevel})";
     }
 
@@ -1473,24 +1414,7 @@ public class PlayerActionsAndTabUI : MonoBehaviour
 
     public void ToggleTradePanel()
     {
-        if (tradePanel == null) return;
-        bool next = !tradePanel.activeSelf;
-        tradePanel.SetActive(next);
-
-        if (pendingTradesPanel != null)
-        {
-            pendingTradesPanel.SetActive(false);
-        }
-
-        if (next)
-        {
-            EnsurePendingTradesButtonAbovePlayer1();
-            tradePanel.transform.SetAsLastSibling();
-            if (myPropertiesPanel != null) myPropertiesPanel.SetActive(false);
-            if (buyPanel != null) buyPanel.SetActive(false);
-            if (tabPanel != null) tabPanel.SetActive(false);
-            SetupTradeOptions();
-        }
+        OpenTradeSelectPlayerViaTradePanelUI();
     }
 
     private void SetupTradeOptions()
@@ -1649,7 +1573,7 @@ public class PlayerActionsAndTabUI : MonoBehaviour
         }
     }
 
-    [ContextMenu("测试：加一条 Pending Trade")]
+    [ContextMenu("Test: Add a Pending Trade")]
     public void TestAddSamplePendingTrade()
     {
         AddPendingTradeRequest(new PendingTradeEntry
@@ -1659,11 +1583,11 @@ public class PlayerActionsAndTabUI : MonoBehaviour
             giveIP = 150,
             wantIP = 100,
             giveBuilding = "",
-            wantBuilding = "District 11 [District_3]"
+            wantBuilding = "Zone 11 [Zone_3]"
         });
     }
 
-    [ContextMenu("测试：弹出 YOU WIN 卡片")]
+    [ContextMenu("Test: Show YOU WIN Card")]
     public void TestShowWinCard()
     {
         gameEnded = false;
@@ -1671,7 +1595,7 @@ public class PlayerActionsAndTabUI : MonoBehaviour
         TriggerVictory(currentPlayer, "Reached 4,000 IP (Goal: 4,000)");
     }
 
-    [ContextMenu("测试：弹出 YOU LOSE 卡片")]
+    [ContextMenu("Test: Show YOU LOSE Card")]
     public void TestShowLoseCard()
     {
         gameEnded = false;

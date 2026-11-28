@@ -2,21 +2,13 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
+/// <summary>
+/// Handles trade execution, property transfers, IP settlements, status events,
+/// player/property queries, and bot-initiated trade requests.
+/// </summary>
 public class TradeManager : MonoBehaviour
 {
     public static TradeManager Instance { get; private set; }
-
-    [Header("Bot Trade Settings")]
-    [Tooltip("Bot 接受交易时，收到价值与付出价值的最低比例")]
-    [Range(0.5f, 2.0f)]
-    public float botFairnessRatio = 0.95f;
-
-    [Tooltip("Bot 交易后至少保留的安全资金 IP")]
-    public int botReserveIP = 200;
-
-    [Tooltip("Bot 主动发起交易的概率")]
-    [Range(0f, 1f)]
-    public float botInitiateChance = 0.55f;
 
     public event Action OnTradeCompleted;
     public event Action<string, bool> OnTradeStatus;
@@ -31,352 +23,372 @@ public class TradeManager : MonoBehaviour
         Instance = this;
     }
 
-    public List<PlayerController> GetAllPlayers()
+    public void NotifyTradeStatus(string message, bool accepted = true)
     {
-        var found = UnityEngine.Object.FindObjectsByType<PlayerController>(FindObjectsSortMode.None);
-        var list = new List<PlayerController>();
-        foreach (var p in found)
-        {
-            if (p != null) list.Add(p);
-        }
-        list.Sort((a, b) => string.Compare(a.name, b.name, StringComparison.Ordinal));
-        return list;
+        if (string.IsNullOrWhiteSpace(message)) return;
+        OnTradeStatus?.Invoke(message, accepted);
     }
 
-    public List<PlayerController> GetOtherPlayers(PlayerController current)
+    private void RaiseTradeCompleted()
     {
-        var all = GetAllPlayers();
-        var others = new List<PlayerController>();
-        foreach (var p in all)
+        OnTradeCompleted?.Invoke();
+    }
+
+    /// <summary>
+    /// Returns the local human player ("Me"), or the first non-bot / first available player as fallback.
+    /// </summary>
+    public PlayerController GetLocalPlayer()
+    {
+        PlayerController[] allPlayers = FindObjectsByType<PlayerController>(FindObjectsSortMode.None);
+        if (allPlayers == null || allPlayers.Length == 0) return null;
+
+        foreach (PlayerController p in allPlayers)
         {
-            if (p != null && p != current)
-                others.Add(p);
+            if (p != null && string.Equals(p.playerName, "Me", StringComparison.OrdinalIgnoreCase))
+                return p;
         }
-        return others;
+
+        foreach (PlayerController p in allPlayers)
+        {
+            if (p != null && !p.isBot)
+                return p;
+        }
+
+        return allPlayers[0];
+    }
+
+    public List<PlayerController> GetOtherPlayers(PlayerController excludePlayer)
+    {
+        List<PlayerController> result = new List<PlayerController>();
+        PlayerController[] allPlayers = FindObjectsByType<PlayerController>(FindObjectsSortMode.None);
+        if (allPlayers == null) return result;
+
+        foreach (PlayerController p in allPlayers)
+        {
+            if (p != null && p != excludePlayer)
+            {
+                result.Add(p);
+            }
+        }
+        return result;
     }
 
     public List<TileData> GetOwnedProperties(PlayerController owner)
     {
-        var result = new List<TileData>();
+        List<TileData> result = new List<TileData>();
         if (owner == null) return result;
 
-        TileData[] allTiles = UnityEngine.Object.FindObjectsByType<TileData>(FindObjectsSortMode.None);
-        foreach (var tile in allTiles)
+        TileData[] allTiles = FindObjectsByType<TileData>(FindObjectsSortMode.None);
+        if (allTiles == null) return result;
+
+        string ownerLabel = string.IsNullOrWhiteSpace(owner.playerName) ? owner.gameObject.name : owner.playerName;
+
+        foreach (TileData t in allTiles)
         {
-            if (tile == null) continue;
-            if (tile.tileType == TileType.CulturalBuilding &&
-                !string.IsNullOrEmpty(tile.ownerName) &&
-                string.Equals(tile.ownerName, owner.playerName, StringComparison.Ordinal))
+            if (t == null) continue;
+            if (t.ownerName == owner.playerName || (!string.IsNullOrEmpty(ownerLabel) && t.ownerName == ownerLabel))
             {
-                result.Add(tile);
+                result.Add(t);
             }
         }
-        result.Sort((a, b) => a.tileIndex.CompareTo(b.tileIndex));
+
+        result.Sort((a, b) =>
+        {
+            int zoneCmp = a.zoneID.CompareTo(b.zoneID);
+            if (zoneCmp != 0) return zoneCmp;
+            return a.tileIndex.CompareTo(b.tileIndex);
+        });
+
         return result;
     }
 
-    public bool IsBot(PlayerController player)
+    public bool ExecutePropertyTrade(PlayerController seller, PlayerController buyer, TileData tile, int priceIP)
     {
-        return player != null && player.isBot;
-    }
+        if (seller == null || buyer == null || tile == null)
+        {
+            Debug.LogWarning("[TradeManager] Invalid trade parameters: null reference detected.");
+            return false;
+        }
 
-    public bool SubmitIPTrade(
-        PlayerController initiator,
-        PlayerController target,
-        int initiatorIP,
-        int targetIP,
-        out string feedbackMessage
-    )
-    {
-        return SubmitBundleTrade(initiator, target, initiatorIP, targetIP, null, null, out feedbackMessage);
+        if (tile.ownerName != seller.playerName)
+        {
+            Debug.LogWarning($"[TradeManager] {seller.playerName} does not own {tile.tileName}.");
+            return false;
+        }
+
+        if (priceIP < 0)
+        {
+            Debug.LogWarning("[TradeManager] Trade price cannot be negative.");
+            return false;
+        }
+
+        if (priceIP > 0 && buyer.currentIP < priceIP)
+        {
+            Debug.LogWarning($"[TradeManager] {buyer.playerName} lacks IP ({buyer.currentIP}) to buy {tile.tileName} for {priceIP} IP.");
+            return false;
+        }
+
+        if (priceIP > 0)
+        {
+            buyer.currentIP -= priceIP;
+            seller.currentIP += priceIP;
+        }
+
+        tile.SetPropertyOwner(buyer.playerName, buyer.playerColor);
+
+        SyncPlayerHUD(seller, buyer);
+
+        string msg = $"Transferred {tile.tileName} from {seller.playerName} to {buyer.playerName} for {priceIP} IP.";
+        Debug.Log($"[TradeManager] {msg}");
+        NotifyTradeStatus(msg, true);
+        RaiseTradeCompleted();
+
+        return true;
     }
 
     public bool SubmitBundleTrade(
         PlayerController initiator,
         PlayerController target,
-        int initiatorIP,
-        int targetIP,
-        List<TileData> initiatorTiles,
-        List<TileData> targetTiles,
-        out string feedbackMessage
-    )
+        int giveIP,
+        int askIP,
+        List<TileData> giveTiles,
+        List<TileData> askTiles,
+        out string message)
     {
-        feedbackMessage = "";
+        message = string.Empty;
 
         if (initiator == null || target == null || initiator == target)
         {
-            feedbackMessage = "Invalid trade target.";
-            OnTradeStatus?.Invoke(feedbackMessage, false);
+            message = "Invalid trade participants.";
+            NotifyTradeStatus(message, false);
             return false;
         }
 
-        if (initiatorIP < 0 || targetIP < 0)
-        {
-            feedbackMessage = "IP amount cannot be negative.";
-            OnTradeStatus?.Invoke(feedbackMessage, false);
-            return false;
-        }
+        giveIP = Mathf.Max(0, giveIP);
+        askIP = Mathf.Max(0, askIP);
 
-        int iTileCount = initiatorTiles != null ? initiatorTiles.Count : 0;
-        int tTileCount = targetTiles != null ? targetTiles.Count : 0;
-
-        if (initiatorIP == 0 && targetIP == 0 && iTileCount == 0 && tTileCount == 0)
+        List<TileData> validGiveTiles = new List<TileData>();
+        if (giveTiles != null)
         {
-            feedbackMessage = "Select IP or properties first.";
-            return false;
-        }
-
-        if (initiator.currentIP < initiatorIP)
-        {
-            feedbackMessage = $"{initiator.playerName} doesn't have enough IP.";
-            OnTradeStatus?.Invoke(feedbackMessage, false);
-            return false;
-        }
-
-        if (target.currentIP < targetIP)
-        {
-            feedbackMessage = $"{target.playerName} doesn't have enough IP.";
-            OnTradeStatus?.Invoke(feedbackMessage, false);
-            return false;
-        }
-
-        if (initiatorTiles != null)
-        {
-            foreach (var t in initiatorTiles)
+            foreach (TileData t in giveTiles)
             {
-                if (t == null || t.tileType != TileType.CulturalBuilding || t.ownerName != initiator.playerName)
-                {
-                    feedbackMessage = $"{initiator.playerName} no longer owns {(t != null ? t.tileName : "property")}.";
-                    OnTradeStatus?.Invoke(feedbackMessage, false);
-                    return false;
-                }
+                if (t != null && !validGiveTiles.Contains(t))
+                    validGiveTiles.Add(t);
             }
         }
 
-        if (targetTiles != null)
+        List<TileData> validAskTiles = new List<TileData>();
+        if (askTiles != null)
         {
-            foreach (var t in targetTiles)
+            foreach (TileData t in askTiles)
             {
-                if (t == null || t.tileType != TileType.CulturalBuilding || t.ownerName != target.playerName)
-                {
-                    feedbackMessage = $"{target.playerName} no longer owns {(t != null ? t.tileName : "property")}.";
-                    OnTradeStatus?.Invoke(feedbackMessage, false);
-                    return false;
-                }
+                if (t != null && !validAskTiles.Contains(t))
+                    validAskTiles.Add(t);
             }
         }
 
-        if (IsBot(target) && !EvaluateBotBundleTrade(target, initiatorIP, targetIP, initiatorTiles, targetTiles))
+        if (giveIP == 0 && askIP == 0 && validGiveTiles.Count == 0 && validAskTiles.Count == 0)
         {
-            feedbackMessage = $"{target.playerName} rejected trade with {initiator.playerName}.";
-            if (GameUIManager.Instance != null)
-                GameUIManager.Instance.ShowNotification(feedbackMessage);
-            OnTradeStatus?.Invoke(feedbackMessage, false);
+            message = "Please select at least one property or IP amount to trade.";
+            NotifyTradeStatus(message, false);
             return false;
         }
 
-        // 结算 IP
-        initiator.currentIP = initiator.currentIP - initiatorIP + targetIP;
-        target.currentIP = target.currentIP - targetIP + initiatorIP;
-
-        // 过户 initiator -> target 的地皮
-        if (initiatorTiles != null)
+        if (initiator.currentIP < giveIP)
         {
-            foreach (var t in initiatorTiles)
+            message = $"{initiator.playerName} does not have enough IP ({giveIP}).";
+            NotifyTradeStatus(message, false);
+            return false;
+        }
+
+        if (target.currentIP < askIP)
+        {
+            message = $"{target.playerName} does not have enough IP ({askIP}).";
+            NotifyTradeStatus(message, false);
+            return false;
+        }
+
+        foreach (TileData t in validGiveTiles)
+        {
+            if (t.ownerName != initiator.playerName)
             {
-                t.SetPropertyOwner(target.playerName, target.playerColor);
-                if (t.buildingLevel > 0) t.SpawnPrefabForCurrentLevel();
+                message = $"{initiator.playerName} no longer owns {t.tileName}.";
+                NotifyTradeStatus(message, false);
+                return false;
             }
         }
 
-        // 过户 target -> initiator 的地皮
-        if (targetTiles != null)
+        foreach (TileData t in validAskTiles)
         {
-            foreach (var t in targetTiles)
+            if (t.ownerName != target.playerName)
             {
-                t.SetPropertyOwner(initiator.playerName, initiator.playerColor);
-                if (t.buildingLevel > 0) t.SpawnPrefabForCurrentLevel();
+                message = $"{target.playerName} no longer owns {t.tileName}.";
+                NotifyTradeStatus(message, false);
+                return false;
             }
         }
 
-        if (GameUIManager.Instance != null)
+        if (giveIP > 0)
         {
-            GameUIManager.Instance.UpdatePlayerHUD(initiator.playerName, initiator.currentIP);
-            GameUIManager.Instance.UpdatePlayerHUD(target.playerName, target.currentIP);
+            initiator.currentIP -= giveIP;
+            target.currentIP += giveIP;
         }
 
-        string iPart = FormatOfferPart(initiatorIP, initiatorTiles);
-        string tPart = FormatOfferPart(targetIP, targetTiles);
-        feedbackMessage = $"{initiator.playerName} [{iPart}] <-> {target.playerName} [{tPart}]";
+        if (askIP > 0)
+        {
+            target.currentIP -= askIP;
+            initiator.currentIP += askIP;
+        }
 
-        if (GameUIManager.Instance != null)
-            GameUIManager.Instance.ShowNotification($"Trade accepted: {feedbackMessage}");
+        foreach (TileData t in validGiveTiles)
+        {
+            t.SetPropertyOwner(target.playerName, target.playerColor);
+        }
 
-        OnTradeStatus?.Invoke(feedbackMessage, true);
-        OnTradeCompleted?.Invoke();
-        Debug.Log($"[TradeManager] {feedbackMessage}");
+        foreach (TileData t in validAskTiles)
+        {
+            t.SetPropertyOwner(initiator.playerName, initiator.playerColor);
+        }
+
+        SyncPlayerHUD(initiator, target);
+
+        message = $"Trade completed between {initiator.playerName} and {target.playerName}.";
+        Debug.Log($"[TradeManager] {message}");
+        NotifyTradeStatus(message, true);
+        RaiseTradeCompleted();
         return true;
     }
 
-    private string FormatOfferPart(int ip, List<TileData> tiles)
+    /// <summary>
+    /// Evaluates whether target accepts the trade offer and executes it if accepted.
+    /// </summary>
+    public bool EvaluateAndExecuteTrade(
+        PlayerController initiator,
+        PlayerController target,
+        int giveIP,
+        int askIP,
+        List<TileData> giveTiles,
+        List<TileData> askTiles,
+        out string message)
     {
-        List<string> parts = new List<string>();
-        if (ip > 0) parts.Add($"{ip} IP");
-        if (tiles != null && tiles.Count > 0)
+        message = string.Empty;
+        if (initiator == null || target == null)
         {
-            List<string> names = new List<string>();
-            foreach (var t in tiles)
-                if (t != null) names.Add(t.tileName);
-            if (names.Count > 0) parts.Add(string.Join(", ", names));
-        }
-        return parts.Count > 0 ? string.Join(" + ", parts) : "0 IP";
-    }
-
-    private int EstimateTileValue(TileData t)
-    {
-        if (t == null) return 0;
-        int val = Mathf.Max(50, t.purchaseCost);
-        if (t.buildingLevel >= 1) val += t.upgradeCostLv1;
-        if (t.buildingLevel >= 2) val += t.upgradeCostLv2;
-        if (t.buildingLevel >= 3) val += t.upgradeCostLv3;
-        return val;
-    }
-
-    private bool EvaluateBotBundleTrade(
-        PlayerController bot,
-        int receivedIP,
-        int givenIP,
-        List<TileData> receivedTiles,
-        List<TileData> givenTiles
-    )
-    {
-        if (bot == null) return false;
-        if (bot.currentIP - givenIP < botReserveIP) return false;
-
-        int givenValue = givenIP;
-        if (givenTiles != null)
-            foreach (var t in givenTiles) givenValue += EstimateTileValue(t);
-
-        int receivedValue = receivedIP;
-        if (receivedTiles != null)
-            foreach (var t in receivedTiles) receivedValue += EstimateTileValue(t);
-
-        if (givenValue == 0 && receivedValue > 0) return true;
-        if (receivedValue == 0 && givenValue > 0) return false;
-
-        float ratio = (float)receivedValue / Mathf.Max(1, givenValue);
-        return ratio >= botFairnessRatio;
-    }
-
-    public void TryBotInitiateTrade(PlayerController bot)
-    {
-        if (bot == null || !IsBot(bot)) return;
-        if (UnityEngine.Random.value > botInitiateChance) return;
-
-        var candidates = GetOtherPlayers(bot);
-        if (candidates.Count == 0) return;
-
-        PlayerController partner = candidates[UnityEngine.Random.Range(0, candidates.Count)];
-        if (partner == null) return;
-
-        List<TileData> botProps = GetOwnedProperties(bot);
-        List<TileData> partnerProps = GetOwnedProperties(partner);
-
-        int maxGiveIP = Mathf.Max(0, bot.currentIP - botReserveIP);
-        int offerIP = maxGiveIP > 0 ? Mathf.Min(150, maxGiveIP / 2) : 0;
-        int askIP = partner.currentIP >= 100 ? Mathf.Min(100, partner.currentIP / 5) : 0;
-
-        List<TileData> botOfferTiles = new List<TileData>();
-        List<TileData> botAskTiles = new List<TileData>();
-
-        // 优先尝试用空闲地块或 IP 换取对方地块/IP
-        if (partnerProps.Count > 0 && (offerIP > 0 || botProps.Count > 0))
-        {
-            botAskTiles.Add(partnerProps[UnityEngine.Random.Range(0, partnerProps.Count)]);
-            if (botProps.Count > 0 && UnityEngine.Random.value < 0.5f)
-                botOfferTiles.Add(botProps[UnityEngine.Random.Range(0, botProps.Count)]);
-        }
-        else if (botProps.Count > 0 && askIP > 0)
-        {
-            botOfferTiles.Add(botProps[UnityEngine.Random.Range(0, botProps.Count)]);
+            message = "Invalid players.";
+            return false;
         }
 
-        if (offerIP == 0 && askIP == 0 && botOfferTiles.Count == 0 && botAskTiles.Count == 0)
-            return;
-
-        if (IsBot(partner))
+        // Bot 评估规则：若 Bot 没要对方的地块且对方给出的 IP/地块不少于 Bot 索要的，则直接接受；否则作为待处理/还价报价存入
+        bool botAccepts = true;
+        if (target.isBot)
         {
-            if (EvaluateBotBundleTrade(partner, offerIP, askIP, botOfferTiles, botAskTiles))
+            int offeredValue = giveIP + (giveTiles != null ? giveTiles.Count * 150 : 0);
+            int askedValue = askIP + (askTiles != null ? askTiles.Count * 150 : 0);
+            if (askedValue > 0 && offeredValue < askedValue)
             {
-                SubmitBundleTrade(bot, partner, offerIP, askIP, botOfferTiles, botAskTiles, out _);
-            }
-            else
-            {
-                OnTradeStatus?.Invoke($"{partner.playerName} rejected {bot.playerName}'s trade.", false);
+                botAccepts = false;
             }
         }
-        else
+
+        if (!botAccepts)
         {
-            // 对人类玩家（Me）发起交易：弹出中央 Accept / Decline / Negotiate 框并记入待处理列表
-            TradePanelUI panelUI = UnityEngine.Object.FindFirstObjectByType<TradePanelUI>();
-            if (panelUI != null)
-            {
-                panelUI.ReceiveIncomingTrade(bot, offerIP, askIP, botOfferTiles, botAskTiles, "Bot trade offer");
-            }
-            else
-            {
-                OnTradeStatus?.Invoke($"{bot.playerName} offers {offerIP} IP for your {askIP} IP.", true);
-            }
-        }
-    }
-
-    public bool ExecutePropertyTrade(
-        PlayerController seller,
-        PlayerController buyer,
-        TileData offeredTile,
-        int ipFromBuyerToSeller
-    )
-    {
-        if (seller == null || buyer == null || offeredTile == null) return false;
-        return SubmitBundleTrade(
-            buyer,
-            seller,
-            ipFromBuyerToSeller,
-            0,
-            null,
-            new List<TileData> { offeredTile },
-            out _
-        );
-    }
-
-    public bool SellPropertyToBank(PlayerController owner, TileData tile, float refundRatio = 0.5f)
-    {
-        if (owner == null || tile == null) return false;
-        if (tile.tileType != TileType.CulturalBuilding) return false;
-        if (tile.ownerName != owner.playerName) return false;
-
-        int upgradeValue = 0;
-        if (tile.buildingLevel >= 1) upgradeValue += Mathf.Max(0, tile.upgradeCostLv1);
-        if (tile.buildingLevel >= 2) upgradeValue += Mathf.Max(0, tile.upgradeCostLv2);
-        if (tile.buildingLevel >= 3) upgradeValue += Mathf.Max(0, tile.upgradeCostLv3);
-
-        int baseValue = tile.purchaseCost + upgradeValue;
-        int refundIP = Mathf.Max(10, Mathf.RoundToInt(baseValue * Mathf.Clamp01(refundRatio)));
-
-        owner.currentIP += refundIP;
-        tile.ownerName = "";
-        tile.buildingLevel = 0;
-        tile.ClearOwnBuilding();
-        tile.RefreshTileUI();
-
-        if (GameUIManager.Instance != null)
-        {
-            GameUIManager.Instance.UpdatePlayerHUD(owner.playerName, owner.currentIP);
-            GameUIManager.Instance.ShowNotification($"Sold {tile.tileName} for +{refundIP} IP");
+            message = $"{target.playerName} wants to review/counter this offer.";
+            NotifyTradeStatus(message, false);
+            return false;
         }
 
-        OnTradeCompleted?.Invoke();
-        Debug.Log($"[TradeManager] {owner.playerName} sold {tile.tileName} for {refundIP} IP.");
+        return SubmitBundleTrade(initiator, target, giveIP, askIP, giveTiles, askTiles, out message);
+    }
+
+    /// <summary>
+    /// Executes an incoming offer directly when accepted by the receiver.
+    /// </summary>
+    public bool ExecuteDirectOffer(
+        PlayerController sender,
+        PlayerController receiver,
+        int senderGivesIP,
+        int senderAsksIP,
+        List<TileData> senderGivesTiles,
+        List<TileData> senderAsksTiles,
+        out string message)
+    {
+        return SubmitBundleTrade(sender, receiver, senderGivesIP, senderAsksIP, senderGivesTiles, senderAsksTiles, out message);
+    }
+
+    private void SyncPlayerHUD(PlayerController a, PlayerController b)
+    {
+        if (GameUIManager.Instance == null) return;
+        if (a != null) GameUIManager.Instance.UpdatePlayerHUD(a.playerName, a.currentIP);
+        if (b != null) GameUIManager.Instance.UpdatePlayerHUD(b.playerName, b.currentIP);
+    }
+
+    public bool TryBotInitiateTrade(PlayerController bot)
+    {
+        if (bot == null || !bot.isBot) return false;
+
+        PlayerController[] allPlayers = FindObjectsByType<PlayerController>(FindObjectsSortMode.None);
+        PlayerController target = null;
+
+        foreach (PlayerController p in allPlayers)
+        {
+            if (p != null && p != bot && (p.playerName == "Me" || !p.isBot))
+            {
+                target = p;
+                break;
+            }
+        }
+
+        if (target == null)
+        {
+            foreach (PlayerController p in allPlayers)
+            {
+                if (p != null && p != bot)
+                {
+                    target = p;
+                    break;
+                }
+            }
+        }
+
+        if (target == null) return false;
+
+        TileData[] allTiles = FindObjectsByType<TileData>(FindObjectsSortMode.None);
+        List<TileData> targetBuildings = new List<TileData>();
+        List<TileData> botBuildings = new List<TileData>();
+
+        foreach (TileData t in allTiles)
+        {
+            if (t == null || t.tileType != TileType.CulturalBuilding) continue;
+            if (t.ownerName == target.playerName) targetBuildings.Add(t);
+            else if (t.ownerName == bot.playerName) botBuildings.Add(t);
+        }
+
+        if (targetBuildings.Count == 0) return false;
+
+        TileData wantedTile = targetBuildings[UnityEngine.Random.Range(0, targetBuildings.Count)];
+        List<TileData> offeredTiles = new List<TileData>();
+        if (botBuildings.Count > 0 && UnityEngine.Random.value < 0.35f)
+        {
+            offeredTiles.Add(botBuildings[UnityEngine.Random.Range(0, botBuildings.Count)]);
+        }
+
+        int offerIP = Mathf.Min(bot.currentIP / 4, 150);
+        int askIP = 0;
+
+        if (TradePanelUI.Instance != null)
+        {
+            TradePanelUI.Instance.ReceiveIncomingTrade(
+                bot,
+                offerIP,
+                askIP,
+                offeredTiles,
+                new List<TileData> { wantedTile },
+                $"Bot trade offer to {target.playerName}"
+            );
+        }
+
+        string status = $"{bot.playerName} sent a trade offer to {target.playerName} for {wantedTile.tileName}.";
+        NotifyTradeStatus(status, true);
         return true;
     }
 }
