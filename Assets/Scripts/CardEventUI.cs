@@ -64,7 +64,6 @@ public class CardEventUI : MonoBehaviour
 
         if (hasManualSetup) return;
 
-        // 兜底自动创建独立高层级抽卡弹窗，避免漏拖槽位导致完全不显示
         var canvasGo = new GameObject("CardEventCanvas_Auto");
         var canvas = canvasGo.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
@@ -76,7 +75,6 @@ public class CardEventUI : MonoBehaviour
 
         canvasGo.AddComponent<GraphicRaycaster>();
 
-        // 全屏暗底遮罩（也是根节点）
         var overlayGo = new GameObject("CardOverlay");
         overlayGo.transform.SetParent(canvasGo.transform, false);
         var overlayImg = overlayGo.AddComponent<Image>();
@@ -87,7 +85,6 @@ public class CardEventUI : MonoBehaviour
         overlayRt.offsetMin = Vector2.zero;
         overlayRt.offsetMax = Vector2.zero;
 
-        // 中央卡牌框
         var cardGo = new GameObject("CardPopup");
         cardGo.transform.SetParent(overlayGo.transform, false);
         cardBackground = cardGo.AddComponent<Image>();
@@ -98,7 +95,6 @@ public class CardEventUI : MonoBehaviour
         cardRt.pivot = new Vector2(0.5f, 0.5f);
         cardRt.sizeDelta = new Vector2(460, 620);
 
-        // 牌组标签
         var deckGo = new GameObject("DeckLabel");
         deckGo.transform.SetParent(cardGo.transform, false);
         deckLabelText = deckGo.AddComponent<TextMeshProUGUI>();
@@ -112,7 +108,6 @@ public class CardEventUI : MonoBehaviour
         deckRt.offsetMin = Vector2.zero;
         deckRt.offsetMax = Vector2.zero;
 
-        // 标题
         var titleGo = new GameObject("TitleText");
         titleGo.transform.SetParent(cardGo.transform, false);
         titleText = titleGo.AddComponent<TextMeshProUGUI>();
@@ -126,7 +121,6 @@ public class CardEventUI : MonoBehaviour
         titleRt.offsetMin = Vector2.zero;
         titleRt.offsetMax = Vector2.zero;
 
-        // 卡面图
         var artGo = new GameObject("ArtworkImage");
         artGo.transform.SetParent(cardGo.transform, false);
         artworkImage = artGo.AddComponent<Image>();
@@ -137,7 +131,6 @@ public class CardEventUI : MonoBehaviour
         artRt.offsetMin = Vector2.zero;
         artRt.offsetMax = Vector2.zero;
 
-        // 描述文字
         var descGo = new GameObject("DescriptionText");
         descGo.transform.SetParent(cardGo.transform, false);
         descriptionText = descGo.AddComponent<TextMeshProUGUI>();
@@ -150,7 +143,6 @@ public class CardEventUI : MonoBehaviour
         descRt.offsetMin = Vector2.zero;
         descRt.offsetMax = Vector2.zero;
 
-        // OK 按钮
         var btnGo = new GameObject("OKButton");
         btnGo.transform.SetParent(cardGo.transform, false);
         var btnImg = btnGo.AddComponent<Image>();
@@ -205,14 +197,18 @@ public class CardEventUI : MonoBehaviour
         isOpen = true;
         onDismissed = onComplete;
 
+        string deckName = card.deck == CardDeck.Chance ? "CHANCE" : "COMMUNITY";
+        string cardTitle = string.IsNullOrEmpty(card.title) ? "Event Card" : card.title;
+        string cardDesc = string.IsNullOrEmpty(card.message) ? "" : card.message;
+
         if (deckLabelText != null)
-            deckLabelText.text = card.deck == CardDeck.Chance ? "CHANCE" : "COMMUNITY";
+            deckLabelText.text = deckName;
 
         if (titleText != null)
-            titleText.text = string.IsNullOrEmpty(card.title) ? "Event Card" : card.title;
+            titleText.text = cardTitle;
 
         if (descriptionText != null)
-            descriptionText.text = string.IsNullOrEmpty(card.message) ? "" : card.message;
+            descriptionText.text = cardDesc;
 
         if (artworkImage != null)
         {
@@ -242,6 +238,11 @@ public class CardEventUI : MonoBehaviour
             panelRoot.transform.SetAsLastSibling();
             popRoutine = StartCoroutine(PopCardRoutine());
         }
+
+        string detailLog = string.IsNullOrWhiteSpace(cardDesc)
+            ? $"[{deckName}] {cardTitle}"
+            : $"[{deckName}] {cardTitle} — {cardDesc.Replace("\r\n", " | ").Replace("\n", " | ").Trim()}";
+        BottomRightEventLogUI.LogCardDrawn(detailLog);
 
         if (autoCloseSeconds > 0f)
             autoCloseRoutine = StartCoroutine(AutoDismissAfter(autoCloseSeconds));

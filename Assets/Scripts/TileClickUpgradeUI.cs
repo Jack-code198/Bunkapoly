@@ -177,7 +177,7 @@ public class TileClickUpgradeUI : MonoBehaviour
         return null;
     }
 
-    private bool OwnsCompletedDistrict(PlayerController player, TileData tile)
+    private bool OwnsCompletedZone(PlayerController player, TileData tile)
     {
         if (tile == null) return false;
 
@@ -188,8 +188,8 @@ public class TileClickUpgradeUI : MonoBehaviour
 
         if (player == null) return false;
 
-        string districtKey = tile.GetDistrictKey();
-        if (string.IsNullOrEmpty(districtKey)) return false;
+        string zoneKey = tile.GetDistrictKey();
+        if (string.IsNullOrEmpty(zoneKey)) return false;
 
         if (!string.IsNullOrEmpty(tile.colorGroup) && player.PlayerHasMonopoly(tile.colorGroup))
         {
@@ -197,14 +197,14 @@ public class TileClickUpgradeUI : MonoBehaviour
         }
 
         TileData[] allTiles = Object.FindObjectsByType<TileData>();
-        bool foundAnyInDistrict = false;
+        bool foundAnyInZone = false;
 
         foreach (TileData t in allTiles)
         {
             if (t == null || t.tileType != TileType.CulturalBuilding) continue;
-            if (t.GetDistrictKey() == districtKey)
+            if (t.GetDistrictKey() == zoneKey)
             {
-                foundAnyInDistrict = true;
+                foundAnyInZone = true;
                 if (t.ownerName != player.playerName)
                 {
                     return false;
@@ -212,7 +212,7 @@ public class TileClickUpgradeUI : MonoBehaviour
             }
         }
 
-        return foundAnyInDistrict;
+        return foundAnyInZone;
     }
 
     public void OpenForTile(TileData tile)
@@ -274,34 +274,34 @@ public class TileClickUpgradeUI : MonoBehaviour
         int cost = nextCost > 0 ? nextCost : 150;
         bool isMaxLevel = selectedTile.buildingLevel >= 3;
         bool hasEnoughIP = activePlayer != null && activePlayer.currentIP >= cost;
-        bool districtOk = !requireCompletedDistrictToUpgrade || OwnsCompletedDistrict(activePlayer, selectedTile);
+        bool zoneOk = !requireCompletedDistrictToUpgrade || OwnsCompletedZone(activePlayer, selectedTile);
         bool hasBuilding = selectedTile.buildingLevel >= 1;
-        string districtLabel = selectedTile.GetDistrictKey();
+        string zoneLabel = selectedTile.GetDistrictKey();
 
         if (titleText != null)
         {
             titleText.text = string.IsNullOrEmpty(selectedTile.tileName)
-                ? $"Tile {selectedTile.tileIndex} ({districtLabel})"
+                ? $"Tile {selectedTile.tileIndex} ({zoneLabel})"
                 : selectedTile.tileName;
         }
 
         if (infoText != null)
         {
             string owner = string.IsNullOrEmpty(selectedTile.ownerName) ? "Unowned" : selectedTile.ownerName;
-            string districtStatus = $"{districtLabel}: {(districtOk ? "Completed" : "Incomplete")}";
-            infoText.text = $"Owner: {owner}\nLevel: Lv.{selectedTile.buildingLevel} / 3\n{districtStatus}\nUpgrade Cost: {cost} IP";
+            string zoneStatus = $"{zoneLabel}: {(zoneOk ? "Completed" : "Incomplete")}";
+            infoText.text = $"Owner: {owner}\nLevel: Lv.{selectedTile.buildingLevel} / 3\n{zoneStatus}\nBuilding Cost: {cost} IP";
         }
 
         if (upgradeButton != null)
         {
-            upgradeButton.interactable = !isMaxLevel && hasEnoughIP && districtOk;
+            upgradeButton.interactable = !isMaxLevel && hasEnoughIP && zoneOk;
         }
 
         if (upgradeButtonText != null)
         {
-            if (!districtOk)
+            if (!zoneOk)
             {
-                upgradeButtonText.text = "Need Full District";
+                upgradeButtonText.text = "Need Full Zone";
             }
             else if (isMaxLevel)
             {
@@ -339,7 +339,7 @@ public class TileClickUpgradeUI : MonoBehaviour
             return;
         }
 
-        if (requireCompletedDistrictToUpgrade && !OwnsCompletedDistrict(activePlayer, selectedTile))
+        if (requireCompletedDistrictToUpgrade && !OwnsCompletedZone(activePlayer, selectedTile))
         {
             return;
         }

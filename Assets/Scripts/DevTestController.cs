@@ -5,12 +5,13 @@ using UnityEngine.InputSystem;
 public class DevTestController : MonoBehaviour
 {
     [Header("Test Setup On Start")]
-    [Tooltip("Keep false so tiles stay unbuilt until their district is completed and upgraded.")]
     public bool grantAllPropertiesOnStart = false;
     public int startingTestIP = 99999;
 
-    [Header("Click Behavior")]
-    public bool clickTileToUpgrade = false;
+    [Header("Single Zone Step By G Key (1..11)")]
+    [Range(1, 11)]
+    public int currentZoneIndex = 1;
+    public bool autoAdvanceZoneAfterGrant = true;
 
     [Header("Manual Testing Keys")]
     public KeyCode addIPKey = KeyCode.M;
@@ -18,8 +19,8 @@ public class DevTestController : MonoBehaviour
     public KeyCode switchCameraKey = KeyCode.H;
     public KeyCode upgradeSelectedOrNearestKey = KeyCode.U;
     public KeyCode logBuildingPositionsKey = KeyCode.P;
-    public KeyCode grantDistrict1Key = KeyCode.G; // 按 G 键一键集齐 District 1
-    public KeyCode grantAllPropertiesKey = KeyCode.K; // 按 K 键一键集齐全图地皮
+    public KeyCode grantNextZoneKey = KeyCode.G;
+    public KeyCode grantAllPropertiesKey = KeyCode.K;
 
     public int addIPAmount = 5000;
 
@@ -63,13 +64,17 @@ public class DevTestController : MonoBehaviour
             LogAllBuildingPositions();
         }
 
-        // 按 G 键一键购买并集齐 District 1
+        // 按 G 键：只 Buy 当前单个 Zone 的地皮（buildingLevel = 0，没有 Building）
         if (kb.gKey.wasPressedThisFrame)
         {
-            GrantSingleDistrictToActivePlayer("District_1");
+            GrantSingleZoneToActivePlayer(currentZoneIndex);
+            if (autoAdvanceZoneAfterGrant)
+            {
+                currentZoneIndex = currentZoneIndex >= 11 ? 1 : currentZoneIndex + 1;
+            }
         }
 
-        // 按 K 键一键获得全图地皮
+        // 按 K 键：只 Buy 全图地皮（buildingLevel = 0，没有 Building）
         if (kb.kKey.wasPressedThisFrame)
         {
             GrantAllPropertiesToActivePlayer();
@@ -78,84 +83,60 @@ public class DevTestController : MonoBehaviour
 
     private PlayerController GetActivePlayer()
     {
-        SmoothBoardCamera cam = UnityEngine.Object.FindAnyObjectByType<SmoothBoardCamera>();
+        SmoothBoardCamera cam = Object.FindAnyObjectByType<SmoothBoardCamera>();
         if (cam != null && cam.targetPlayer != null)
         {
             PlayerController p = cam.targetPlayer.GetComponent<PlayerController>();
             if (p != null) return p;
         }
 
-        DiceManager diceManager = UnityEngine.Object.FindAnyObjectByType<DiceManager>();
+        DiceManager diceManager = Object.FindAnyObjectByType<DiceManager>();
         if (diceManager != null && diceManager.playerController != null)
         {
             return diceManager.playerController;
         }
 
-        return UnityEngine.Object.FindAnyObjectByType<PlayerController>();
-    }
-
-    private bool OwnsCompletedDistrict(PlayerController player, TileData targetTile)
-    {
-        if (player == null || targetTile == null)
+        PlayerController[] players = Object.FindObjectsByType<PlayerController>();
+        foreach (var p in players)
         {
-            return false;
+            if (p != null && (!p.isBot || p.playerName == "Me")) return p;
         }
 
-        string districtKey = targetTile.GetDistrictKey();
-        if (string.IsNullOrEmpty(districtKey))
-        {
-            return false;
-        }
-
-        TileData[] allTiles = UnityEngine.Object.FindObjectsByType<TileData>();
-        bool foundAnyInDistrict = false;
-
-        foreach (TileData t in allTiles)
-        {
-            if (t == null || t.tileType != TileType.CulturalBuilding) continue;
-            if (t.GetDistrictKey() == districtKey)
-            {
-                foundAnyInDistrict = true;
-                if (t.ownerName != player.playerName)
-                {
-                    return false;
-                }
-            }
-        }
-
-        return foundAnyInDistrict;
+        return players.Length > 0 ? players[0] : null;
     }
 
     /// <summary>
-    /// 测试专用：快捷键 G 直接将指定区域（默认 District_1）赋予当前玩家并自动生成建筑
+    /// 按 G 键：只 Buy 指定 Zone (1..11) 的地皮归属，不生成 Building（buildingLevel = 0）
     /// </summary>
-    public void GrantSingleDistrictToActivePlayer(string targetDistrictKey)
+    public void GrantSingleZoneToActivePlayer(int zoneNumber)
     {
+        int clampedZone = Mathf.Clamp(zoneNumber, 1, 11);
+        string targetZoneKey = $"Zone_{clampedZone}";
+
         PlayerController player = GetActivePlayer();
         if (player == null) return;
 
         player.currentIP = Mathf.Max(player.currentIP, startingTestIP);
+        TileData[] allTiles = Object.FindObjectsByType<TileData>();
 
-        TileData[] allTiles = UnityEngine.Object.FindObjectsByType<TileData>();
-        int grantedCount = 0;
-
+        int count = 0;
         foreach (TileData tile in allTiles)
         {
             if (tile == null || tile.tileType != TileType.CulturalBuilding) continue;
-
-            if (tile.GetDistrictKey() == targetDistrictKey)
+            if (tile.districtID == clampedZone || tile.GetDistrictKey() == targetZoneKey)
             {
-                tile.SetPropertyOwner(player.playerName, player.playerColor);
-                grantedCount++;
+                tile.SetPropertyOwner(player.playerName, player.playerColor, 0);
+                count++;
             }
         }
 
         if (GameUIManager.Instance != null)
         {
             GameUIManager.Instance.UpdatePlayerHUD(player.playerName, player.currentIP);
+            // 已移除屏幕中央的 [DevTest] Bought Zone_x 通知提示
         }
 
-        Debug.Log($"[DevTest] Granted {grantedCount} tiles in '{targetDistrictKey}' and {player.currentIP} IP to {player.playerName}.");
+        Debug.Log($"[DevTest] Bought {targetZoneKey} tiles ({count}) for {player.playerName}. No building until built/upgraded.");
     }
 
     public void GrantAllPropertiesToActivePlayer()
@@ -164,19 +145,12 @@ public class DevTestController : MonoBehaviour
         if (player == null) return;
 
         player.currentIP = Mathf.Max(player.currentIP, startingTestIP);
-
-        TileData[] allTiles = UnityEngine.Object.FindObjectsByType<TileData>();
-        HashSet<string> districts = new HashSet<string>();
+        TileData[] allTiles = Object.FindObjectsByType<TileData>();
 
         foreach (TileData tile in allTiles)
         {
             if (tile == null || tile.tileType != TileType.CulturalBuilding) continue;
-            tile.SetPropertyOwner(player.playerName, player.playerColor);
-            string key = tile.GetDistrictKey();
-            if (!string.IsNullOrEmpty(key))
-            {
-                districts.Add(key);
-            }
+            tile.SetPropertyOwner(player.playerName, player.playerColor, 0);
         }
 
         if (GameUIManager.Instance != null)
@@ -184,7 +158,7 @@ public class DevTestController : MonoBehaviour
             GameUIManager.Instance.UpdatePlayerHUD(player.playerName, player.currentIP);
         }
 
-        Debug.Log($"[DevTest] Granted all CulturalBuildings and {player.currentIP} IP to {player.playerName}.");
+        Debug.Log($"[DevTest] Bought all tiles for {player.playerName} (buildingLevel = 0).");
     }
 
     private void UpgradeSelectedOrNearestTile()
@@ -198,12 +172,12 @@ public class DevTestController : MonoBehaviour
 
         if (target == null || target.tileType != TileType.CulturalBuilding)
         {
-            TileData[] allTiles = UnityEngine.Object.FindObjectsByType<TileData>();
+            TileData[] allTiles = Object.FindObjectsByType<TileData>();
             float bestDist = float.MaxValue;
             foreach (TileData t in allTiles)
             {
                 if (t == null || t.tileType != TileType.CulturalBuilding) continue;
-                if (!OwnsCompletedDistrict(player, t)) continue;
+                if (t.ownerName != player.playerName) continue;
 
                 float d = Vector3.Distance(player.transform.position, t.transform.position);
                 if (d < bestDist)
@@ -225,16 +199,9 @@ public class DevTestController : MonoBehaviour
     {
         if (player == null || tile == null || tile.tileType != TileType.CulturalBuilding) return;
 
-        string districtKey = tile.GetDistrictKey();
-        if (!OwnsCompletedDistrict(player, tile))
-        {
-            Debug.Log($"[DevTest] Skipped {tile.tileName} ({districtKey}): {player.playerName} has not completed this district.");
-            return;
-        }
-
         if (tile.buildingLevel >= 3)
         {
-            Debug.Log($"[DevTest] {tile.tileName} is already Lv.3 at {tile.transform.position}.");
+            Debug.Log($"[DevTest] {tile.tileName} is already Lv.3.");
             return;
         }
 
@@ -245,7 +212,7 @@ public class DevTestController : MonoBehaviour
             GameUIManager.Instance.UpdatePlayerHUD(player.playerName, player.currentIP);
         }
 
-        Debug.Log($"[DevTest] Upgraded {tile.tileName} (#{tile.tileIndex}, {districtKey}) -> Lv.{tile.buildingLevel} | Pos: {tile.transform.position}");
+        Debug.Log($"[DevTest] {tile.tileName} -> Lv.{tile.buildingLevel}");
     }
 
     private void AddIPToPlayer()
@@ -258,12 +225,11 @@ public class DevTestController : MonoBehaviour
         {
             GameUIManager.Instance.UpdatePlayerHUD(player.playerName, player.currentIP);
         }
-        Debug.Log($"[DevTest] +{addIPAmount} IP -> {player.playerName} (Now: {player.currentIP})");
     }
 
     private void TriggerRollDice()
     {
-        DiceManager diceManager = UnityEngine.Object.FindAnyObjectByType<DiceManager>();
+        DiceManager diceManager = Object.FindAnyObjectByType<DiceManager>();
         if (diceManager != null)
         {
             diceManager.OnRollDiceButtonClicked();
@@ -272,22 +238,21 @@ public class DevTestController : MonoBehaviour
 
     private void SwitchCameraTarget()
     {
-        SmoothBoardCamera cam = UnityEngine.Object.FindAnyObjectByType<SmoothBoardCamera>();
+        SmoothBoardCamera cam = Object.FindAnyObjectByType<SmoothBoardCamera>();
         if (cam != null)
         {
             cam.CycleNextTarget();
-            Debug.Log($"[DevTest] Camera target -> {(cam.targetPlayer != null ? cam.targetPlayer.name : "None")}");
         }
     }
 
     private void LogAllBuildingPositions()
     {
-        TileData[] allTiles = UnityEngine.Object.FindObjectsByType<TileData>();
+        TileData[] allTiles = Object.FindObjectsByType<TileData>();
         foreach (TileData t in allTiles)
         {
             if (t != null && t.tileType == TileType.CulturalBuilding)
             {
-                Debug.Log($"[BuildingPos] #{t.tileIndex} {t.tileName} ({t.GetDistrictKey()}) | Lv.{t.buildingLevel} | Owner: {(string.IsNullOrEmpty(t.ownerName) ? "None" : t.ownerName)} | Pos: {t.transform.position}");
+                Debug.Log($"[BuildingPos] #{t.tileIndex} {t.tileName} ({t.GetDistrictKey()}) | Lv.{t.buildingLevel} | Owner: {t.ownerName}");
             }
         }
     }
