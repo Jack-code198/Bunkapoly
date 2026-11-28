@@ -26,10 +26,14 @@ public class DiceManager : MonoBehaviour
     public float dropHeight = 15f;
     public float dropDownForce = 25f;
 
+    [Header("Roll Dice Timer")]
+    public TimeScript rollTime;
+    public float rollTimeLimit = 60f;
+
     private bool isWaitingForInput = true;
     private bool isRolling = false;
     private bool isProcessingResult = false;
-    private float rollTimer = 0f;
+    private float diceRollElapsed = 0f;
     private Coroutine activeTurnRoutine;
 
     [HideInInspector] public PlayerController playerController;
@@ -67,6 +71,12 @@ public class DiceManager : MonoBehaviour
             GameUIManager.Instance.rollDiceButton.onClick.AddListener(OnRollDiceButtonClicked);
         }
 
+        if (rollTime != null)
+        {
+            rollTime.OnTimeOut -= HandleRollTimeOut;
+            rollTime.OnTimeOut += HandleRollTimeOut;
+        }
+
         if (allPlayers != null && allPlayers.Length > 0)
         {
             currentPlayerIndex = 0;
@@ -90,7 +100,7 @@ public class DiceManager : MonoBehaviour
 
         if (isRolling)
         {
-            rollTimer += Time.deltaTime;
+            diceRollElapsed += Time.deltaTime;
             bool allStopped = true;
             foreach (var rb in diceRigidbodies)
             {
@@ -101,7 +111,7 @@ public class DiceManager : MonoBehaviour
                 }
             }
 
-            if (allStopped || rollTimer > 5f)
+            if (allStopped || diceRollElapsed > 5f)
             {
                 isRolling = false;
                 isProcessingResult = true;
@@ -126,7 +136,7 @@ public class DiceManager : MonoBehaviour
 
         isRolling = false;
         isProcessingResult = false;
-        rollTimer = 0f;
+        diceRollElapsed = 0f;
 
         playerController = allPlayers[currentPlayerIndex];
         if (playerController == null)
@@ -152,6 +162,15 @@ public class DiceManager : MonoBehaviour
 
         isWaitingForInput = true;
         ApplyTurnStartCameraAndUI();
+
+        if (rollTime != null && playerController != null && !playerController.isBot)
+        {
+            rollTime.StartTimer(rollTimeLimit);
+        }
+        else if (rollTime != null)
+        {
+            rollTime.HideTimer();
+        }
     }
 
     private void ApplyCameraModeAndUI(string mode)
@@ -258,7 +277,12 @@ public class DiceManager : MonoBehaviour
         isWaitingForInput = false;
         isRolling = false;
         isProcessingResult = false;
-        rollTimer = 0f;
+        diceRollElapsed = 0f;
+
+        if (rollTime != null)
+        {
+            rollTime.HideTimer();
+        }
 
         SetRollButtonVisible(false);
         ApplyCameraModeAndUI("Dice");
@@ -355,6 +379,37 @@ public class DiceManager : MonoBehaviour
             if (dot > maxDot) { maxDot = dot; bestValue = face.val; }
         }
         return bestValue;
+    }
+
+    void OnDestroy()
+    {
+        if (rollTime != null)
+        {
+            rollTime.OnTimeOut -= HandleRollTimeOut;
+        }
+    }
+
+    private void HandleRollTimeOut()
+    {
+        if (!isWaitingForInput || isRolling || isProcessingResult) return;
+        if (playerController == null || playerController.isBot) return;
+
+        isWaitingForInput = false;
+        SetRollButtonVisible(false);
+        SetActionButtonsVisible(false);
+
+        if (GameUIManager.Instance != null)
+        {
+            GameUIManager.Instance.ShowNotification($"{playerController.playerName} ran out of time! Turn passed.");
+        }
+
+        StartTurnRoutine(TimeOutPassTurnRoutine());
+    }
+
+    private IEnumerator TimeOutPassTurnRoutine()
+    {
+        yield return new WaitForSeconds(1.5f);
+        ReadyForNextTurn();
     }
 
     private struct FaceMap { public Vector3 dir; public int val; }
