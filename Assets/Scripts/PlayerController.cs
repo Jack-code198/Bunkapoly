@@ -28,6 +28,10 @@ public class PlayerController : MonoBehaviour
     [HideInInspector] public bool skipNextTurn = false;
     [HideInInspector] public int getOutOfJailCards = 0;
 
+    [Header("Audio")]
+    public AudioSource audioSource;
+    public AudioClip stepClip;
+
     private Animator animator;
     private Transform[] boardTiles;
     private bool isMoving = false;
@@ -44,6 +48,15 @@ public class PlayerController : MonoBehaviour
 
         if (!isBot && GameUIManager.Instance != null)
             GameUIManager.Instance.UpdatePlayerHUD(playerName, currentIP);
+
+        if (audioSource == null) audioSource = GetComponent<AudioSource>();
+        if (audioSource == null) audioSource = GetComponentInChildren<AudioSource>();
+    }
+
+    private void PlayStepSound()
+    {
+        if (audioSource == null || stepClip == null) return;
+        audioSource.PlayOneShot(stepClip);
     }
 
     public void SetPlayerColor(Color newColor)
@@ -176,6 +189,8 @@ public class PlayerController : MonoBehaviour
         transform.position = targetPos;
         transform.rotation = targetRotation;
         currentTileIndex = nextTileIndex;
+
+        PlayStepSound();
 
         if (direction > 0 && currentTileIndex == 0)
         {
