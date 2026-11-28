@@ -1,17 +1,33 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.UI;
+using TMPro;
 
 /// <summary>
 /// Handles trade execution, property transfers, IP settlements, status events,
-/// player/property queries, and bot-initiated trade requests.
+/// player/property queries, selective player profile avatars, and bot-initiated trade requests.
 /// </summary>
 public class TradeManager : MonoBehaviour
 {
     public static TradeManager Instance { get; private set; }
 
+    [Serializable]
+    public class PlayerAvatarProfile
+    {
+        public string playerName = "";
+        public Sprite avatarSprite;
+    }
+
+    [Header("Player Profile Avatars (Other Players Only; 'Me' is auto-synced)")]
+    public List<PlayerAvatarProfile> playerProfileAvatars = new List<PlayerAvatarProfile>();
+
+    private readonly Dictionary<string, Sprite> runtimeAvatarLookup =
+        new Dictionary<string, Sprite>(StringComparer.OrdinalIgnoreCase);
+
     public event Action OnTradeCompleted;
     public event Action<string, bool> OnTradeStatus;
+    public event Action<string, Sprite> OnPlayerAvatarChanged;
 
     private void Awake()
     {
@@ -21,6 +37,300 @@ public class TradeManager : MonoBehaviour
             return;
         }
         Instance = this;
+
+        RebuildAvatarLookupFromInspector();
+        SyncLocalProfileAvatarFromSession();
+    }
+
+    private void Start()
+    {
+        SyncConfiguredAvatarsToHUDAndTrade();
+    }
+
+    private void OnEnable()
+    {
+        MatchSessionData.OnProfileUpdated += HandleSessionProfileUpdated;
+        SyncLocalProfileAvatarFromSession();
+    }
+
+    private void OnDisable()
+    {
+        MatchSessionData.OnProfileUpdated -= HandleSessionProfileUpdated;
+    }
+
+    private void HandleSessionProfileUpdated()
+    {
+        SyncLocalProfileAvatarFromSession();
+    }
+
+    private static bool IsLocalPlayerName(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return false;
+        string clean = name.Trim();
+        if (string.Equals(clean, "Me", StringComparison.OrdinalIgnoreCase)) return true;
+
+        string sessionName = MatchSessionData.PlayerName;
+        return !string.IsNullOrWhiteSpace(sessionName) &&
+               string.Equals(clean, sessionName.Trim(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    public void SyncLocalProfileAvatarFromSession()
+    {
+        Sprite sessionSprite = MatchSessionData.GetAvatarSprite();
+        if (sessionSprite == null) return;
+
+        string savedName = MatchSessionData.PlayerName;
+        runtimeAvatarLookup["Me"] = sessionSprite;
+        if (!string.IsNullOrWhiteSpace(savedName))
+        {
+            runtimeAvatarLookup[savedName.Trim()] = sessionSprite;
+        }
+
+        SyncLocalAvatarToUI(sessionSprite, savedName);
+    }
+
+    private void SyncLocalAvatarToUI(Sprite sessionSprite, string savedName)
+    {
+        if (sessionSprite == null) return;
+
+        PlayerAvatarHoverTooltip[] tooltips = FindObjectsByType<PlayerAvatarHoverTooltip>(FindObjectsInactive.Include);
+        foreach (PlayerAvatarHoverTooltip tip in tooltips)
+        {
+            if (tip == null) continue;
+            string tipName = tip.InferExpectedPlayerName();
+            bool isLocal = IsLocalPlayerName(tipName) ||
+                           (tip.targetPlayer != null && (!tip.targetPlayer.isBot || IsLocalPlayerName(tip.targetPlayer.playerName)));
+
+            if (isLocal)
+            {
+                Image img = tip.avatarImage != null ? tip.avatarImage : tip.GetComponent<Image>();
+                if (img != null)
+                {
+                    img.sprite = sessionSprite;
+                    img.color = Color.white;
+                    img.type = Image.Type.Simple;
+                    img.preserveAspect = true;
+                }
+            }
+        }
+
+        if (GameUIManager.Instance != null)
+        {
+            GameUIManager.Instance.RefreshAllPlayerHUDs();
+        }
+
+        if (TradePanelUI.Instance != null)
+        {
+            TradePanelUI.Instance.RefreshAllPlayerAvatars();
+        }
+
+        OnPlayerAvatarChanged?.Invoke("Me", sessionSprite);
+        if (!string.IsNullOrWhiteSpace(savedName))
+        {
+            OnPlayerAvatarChanged?.Invoke(savedName.Trim(), sessionSprite);
+        }
+    }
+
+    private void RebuildAvatarLookupFromInspector()
+    {
+        runtimeAvatarLookup.Clear();
+        if (playerProfileAvatars == null) return;
+
+        foreach (PlayerAvatarProfile profile in playerProfileAvatars)
+        {
+            if (profile == null) continue;
+            if (string.IsNullOrWhiteSpace(profile.playerName)) continue;
+
+            string key = profile.playerName.Trim();
+            if (IsLocalPlayerName(key)) continue;
+
+            if (profile.avatarSprite != null)
+            {
+                runtimeAvatarLookup[key] = profile.avatarSprite;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Only syncs entries that have a non-empty Player Name (excluding Me) and a valid Avatar Sprite.
+    /// Players without a configured entry/sprite are left untouched.
+    /// </summary>
+    public void SyncConfiguredAvatarsToHUDAndTrade()
+    {
+        RebuildAvatarLookupFromInspector();
+
+        foreach (KeyValuePair<string, Sprite> kv in runtimeAvatarLookup)
+        {
+            string targetName = kv.Key;
+            Sprite sp = kv.Value;
+            if (string.IsNullOrWhiteSpace(targetName) || sp == null || IsLocalPlayerName(targetName)) continue;
+
+            ApplySpriteToMatchingTooltips(targetName, sp);
+            ApplySpriteToMatchingNameRows(targetName, sp);
+        }
+
+        if (GameUIManager.Instance != null)
+        {
+            GameUIManager.Instance.RefreshAllPlayerHUDs();
+        }
+
+        if (TradePanelUI.Instance != null)
+        {
+            TradePanelUI.Instance.RefreshAllPlayerAvatars();
+        }
+    }
+
+    private void ApplySpriteToMatchingTooltips(string targetName, Sprite sp)
+    {
+        PlayerAvatarHoverTooltip[] tooltips = FindObjectsByType<PlayerAvatarHoverTooltip>(FindObjectsInactive.Include);
+        foreach (PlayerAvatarHoverTooltip tip in tooltips)
+        {
+            if (tip == null) continue;
+
+            string inferred = tip.InferExpectedPlayerName();
+            string ctrlName = tip.targetPlayer != null ? tip.targetPlayer.playerName : "";
+
+            bool matched = (!string.IsNullOrWhiteSpace(inferred) && string.Equals(inferred.Trim(), targetName, StringComparison.OrdinalIgnoreCase)) ||
+                           (!string.IsNullOrWhiteSpace(ctrlName) && string.Equals(ctrlName.Trim(), targetName, StringComparison.OrdinalIgnoreCase));
+
+            if (!matched) continue;
+
+            Image img = tip.avatarImage != null ? tip.avatarImage : tip.GetComponent<Image>();
+            if (img != null)
+            {
+                img.sprite = sp;
+                img.color = Color.white;
+                img.type = Image.Type.Simple;
+                img.preserveAspect = true;
+            }
+        }
+    }
+
+    private void ApplySpriteToMatchingNameRows(string targetName, Sprite sp)
+    {
+        TMP_Text[] allTexts = FindObjectsByType<TMP_Text>(FindObjectsInactive.Include);
+        foreach (TMP_Text tmp in allTexts)
+        {
+            if (tmp == null || string.IsNullOrWhiteSpace(tmp.text)) continue;
+
+            string raw = tmp.text.Trim();
+            int colonIdx = raw.IndexOf(':');
+            string prefix = colonIdx > 0 ? raw.Substring(0, colonIdx).Trim() : raw;
+
+            if (!string.Equals(prefix, targetName, StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(raw, targetName, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            Transform row = tmp.transform.parent;
+            if (row == null) continue;
+
+            Image[] rowImages = row.GetComponentsInChildren<Image>(true);
+            foreach (Image rImg in rowImages)
+            {
+                if (rImg == null || rImg.gameObject == tmp.gameObject) continue;
+                if (rImg.GetComponent<TMP_Text>() != null) continue;
+
+                rImg.sprite = sp;
+                rImg.color = Color.white;
+                rImg.type = Image.Type.Simple;
+                rImg.preserveAspect = true;
+                break;
+            }
+        }
+    }
+
+    public void SetPlayerAvatar(string playerName, Sprite avatarSprite)
+    {
+        if (string.IsNullOrWhiteSpace(playerName) || avatarSprite == null) return;
+        string key = playerName.Trim();
+        if (IsLocalPlayerName(key)) return;
+
+        runtimeAvatarLookup[key] = avatarSprite;
+
+        bool foundInList = false;
+        if (playerProfileAvatars != null)
+        {
+            foreach (PlayerAvatarProfile profile in playerProfileAvatars)
+            {
+                if (profile != null && string.Equals(profile.playerName?.Trim(), key, StringComparison.OrdinalIgnoreCase))
+                {
+                    profile.avatarSprite = avatarSprite;
+                    foundInList = true;
+                    break;
+                }
+            }
+            if (!foundInList)
+            {
+                playerProfileAvatars.Add(new PlayerAvatarProfile
+                {
+                    playerName = key,
+                    avatarSprite = avatarSprite
+                });
+            }
+        }
+
+        ApplySpriteToMatchingTooltips(key, avatarSprite);
+        ApplySpriteToMatchingNameRows(key, avatarSprite);
+        OnPlayerAvatarChanged?.Invoke(key, avatarSprite);
+
+        if (TradePanelUI.Instance != null)
+        {
+            TradePanelUI.Instance.RefreshAllPlayerAvatars();
+        }
+    }
+
+    public Sprite GetPlayerAvatar(string playerName)
+    {
+        if (string.IsNullOrWhiteSpace(playerName)) return null;
+        string key = playerName.Trim();
+
+        if (IsLocalPlayerName(key))
+        {
+            Sprite sessionSprite = MatchSessionData.GetAvatarSprite();
+            if (sessionSprite != null) return sessionSprite;
+        }
+
+        if (runtimeAvatarLookup.TryGetValue(key, out Sprite cached) && cached != null)
+        {
+            return cached;
+        }
+
+        if (playerProfileAvatars != null)
+        {
+            foreach (PlayerAvatarProfile profile in playerProfileAvatars)
+            {
+                if (profile != null && !string.IsNullOrWhiteSpace(profile.playerName) &&
+                    profile.avatarSprite != null &&
+                    string.Equals(profile.playerName.Trim(), key, StringComparison.OrdinalIgnoreCase))
+                {
+                    runtimeAvatarLookup[key] = profile.avatarSprite;
+                    return profile.avatarSprite;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    public Sprite GetPlayerAvatar(PlayerController player)
+    {
+        if (player == null) return null;
+
+        if (!player.isBot || IsLocalPlayerName(player.playerName))
+        {
+            Sprite sessionSprite = MatchSessionData.GetAvatarSprite();
+            if (sessionSprite != null) return sessionSprite;
+        }
+
+        if (!string.IsNullOrWhiteSpace(player.playerName))
+        {
+            Sprite byName = GetPlayerAvatar(player.playerName.Trim());
+            if (byName != null) return byName;
+        }
+
+        return null;
     }
 
     public void NotifyTradeStatus(string message, bool accepted = true)
@@ -34,9 +344,6 @@ public class TradeManager : MonoBehaviour
         OnTradeCompleted?.Invoke();
     }
 
-    /// <summary>
-    /// Returns the local human player ("Me"), or the first non-bot / first available player as fallback.
-    /// </summary>
     public PlayerController GetLocalPlayer()
     {
         PlayerController[] allPlayers = FindObjectsByType<PlayerController>(FindObjectsSortMode.None);
@@ -44,7 +351,7 @@ public class TradeManager : MonoBehaviour
 
         foreach (PlayerController p in allPlayers)
         {
-            if (p != null && string.Equals(p.playerName, "Me", StringComparison.OrdinalIgnoreCase))
+            if (p != null && IsLocalPlayerName(p.playerName))
                 return p;
         }
 
@@ -259,9 +566,6 @@ public class TradeManager : MonoBehaviour
         return true;
     }
 
-    /// <summary>
-    /// Evaluates whether target accepts the trade offer and executes it if accepted.
-    /// </summary>
     public bool EvaluateAndExecuteTrade(
         PlayerController initiator,
         PlayerController target,
@@ -278,7 +582,6 @@ public class TradeManager : MonoBehaviour
             return false;
         }
 
-        // Bot 评估规则：若 Bot 没要对方的地块且对方给出的 IP/地块不少于 Bot 索要的，则直接接受；否则作为待处理/还价报价存入
         bool botAccepts = true;
         if (target.isBot)
         {
@@ -300,9 +603,6 @@ public class TradeManager : MonoBehaviour
         return SubmitBundleTrade(initiator, target, giveIP, askIP, giveTiles, askTiles, out message);
     }
 
-    /// <summary>
-    /// Executes an incoming offer directly when accepted by the receiver.
-    /// </summary>
     public bool ExecuteDirectOffer(
         PlayerController sender,
         PlayerController receiver,
@@ -331,7 +631,7 @@ public class TradeManager : MonoBehaviour
 
         foreach (PlayerController p in allPlayers)
         {
-            if (p != null && p != bot && (p.playerName == "Me" || !p.isBot))
+            if (p != null && p != bot && (IsLocalPlayerName(p.playerName) || !p.isBot))
             {
                 target = p;
                 break;

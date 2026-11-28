@@ -15,6 +15,7 @@ public class GameUIManager : MonoBehaviour
     [Header("Other Players IP Panel (Row by Row)")]
     public GameObject otherPlayersIPPanel;
     public List<TextMeshProUGUI> rowPlayerIPTexts = new List<TextMeshProUGUI>();
+    public List<Image> rowPlayerAvatarImages = new List<Image>();
 
     [Header("Modal Panels")]
     public GameObject eventCardPanel;
@@ -80,6 +81,30 @@ public class GameUIManager : MonoBehaviour
         }
 
         HideCenterTurnMessage();
+    }
+
+    private void Start()
+    {
+        SyncLocalPlayerNameAndAvatar();
+        RefreshAllPlayerHUDs();
+    }
+
+    private void SyncLocalPlayerNameAndAvatar()
+    {
+        string savedName = MatchSessionData.PlayerName;
+        if (string.IsNullOrWhiteSpace(savedName)) return;
+
+        PlayerController[] players = FindObjectsByType<PlayerController>();
+        if (players == null) return;
+
+        foreach (PlayerController p in players)
+        {
+            if (p != null && (!p.isBot || string.Equals(p.playerName, "Me", StringComparison.OrdinalIgnoreCase)))
+            {
+                p.playerName = savedName;
+                break;
+            }
+        }
     }
 
     private void HandleConfirmClicked()
@@ -202,26 +227,29 @@ public class GameUIManager : MonoBehaviour
         UpdatePlayerHUD(playerName, currentIP);
     }
 
-    private PlayerController FindPlayerByName(PlayerController[] players, string targetName)
+    private PlayerController FindPlayerBySlot(PlayerController[] players, int slotIndex, string slotName)
     {
-        if (players == null || string.IsNullOrEmpty(targetName)) return null;
+        if (players == null || players.Length == 0) return null;
 
-        foreach (PlayerController p in players)
+        if (slotIndex == 0)
         {
-            if (p != null && string.Equals(p.playerName, targetName, StringComparison.OrdinalIgnoreCase))
-            {
-                return p;
-            }
-        }
-
-        if (string.Equals(targetName, "Me", StringComparison.OrdinalIgnoreCase))
-        {
+            string savedName = MatchSessionData.PlayerName;
             foreach (PlayerController p in players)
             {
-                if (p != null && !p.isBot)
+                if (p != null && (!p.isBot ||
+                    string.Equals(p.playerName, "Me", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(p.playerName, savedName, StringComparison.OrdinalIgnoreCase)))
                 {
                     return p;
                 }
+            }
+        }
+
+        foreach (PlayerController p in players)
+        {
+            if (p != null && string.Equals(p.playerName, slotName, StringComparison.OrdinalIgnoreCase))
+            {
+                return p;
             }
         }
 
@@ -231,11 +259,18 @@ public class GameUIManager : MonoBehaviour
     public void UpdatePlayerHUD(string playerName, int newIP)
     {
         PlayerController[] players = FindObjectsByType<PlayerController>();
+        string savedName = MatchSessionData.PlayerName;
+
         if (players != null)
         {
             foreach (PlayerController p in players)
             {
-                if (p != null && string.Equals(p.playerName, playerName, StringComparison.OrdinalIgnoreCase))
+                if (p == null) continue;
+                bool isMatch = string.Equals(p.playerName, playerName, StringComparison.OrdinalIgnoreCase) ||
+                               (string.Equals(playerName, "Me", StringComparison.OrdinalIgnoreCase) &&
+                                (!p.isBot || string.Equals(p.playerName, savedName, StringComparison.OrdinalIgnoreCase)));
+
+                if (isMatch)
                 {
                     p.currentIP = newIP;
                 }
@@ -248,22 +283,52 @@ public class GameUIManager : MonoBehaviour
     public void RefreshAllPlayerHUDs()
     {
         PlayerController[] players = FindObjectsByType<PlayerController>();
+        Sprite customAvatar = MatchSessionData.GetAvatarSprite();
+        string savedName = MatchSessionData.PlayerName;
+
         for (int i = 0; i < rowPlayerIPTexts.Count; i++)
         {
             TextMeshProUGUI txt = rowPlayerIPTexts[i];
             if (txt == null) continue;
 
             string slotName = i < FixedSlotNames.Length ? FixedSlotNames[i] : "";
-            PlayerController matched = FindPlayerByName(players, slotName);
+            PlayerController matched = FindPlayerBySlot(players, i, slotName);
+
+            bool isLocalSlot = (i == 0) || (matched != null && (!matched.isBot ||
+                                string.Equals(matched.playerName, savedName, StringComparison.OrdinalIgnoreCase)));
 
             if (matched != null)
             {
-                string displayName = string.IsNullOrEmpty(matched.playerName) ? slotName : matched.playerName;
+                string displayName = isLocalSlot ? savedName : (string.IsNullOrEmpty(matched.playerName) ? slotName : matched.playerName);
+                if (isLocalSlot)
+                {
+                    matched.playerName = displayName;
+                }
+
                 txt.text = $"{displayName}: {matched.currentIP} IP";
             }
             else if (!string.IsNullOrEmpty(slotName))
             {
-                txt.text = $"{slotName}: 0 IP";
+                string fallbackLabel = isLocalSlot ? savedName : slotName;
+                txt.text = $"{fallbackLabel}: 0 IP";
+            }
+
+            if (isLocalSlot && customAvatar != null)
+            {
+                if (i < rowPlayerAvatarImages.Count && rowPlayerAvatarImages[i] != null)
+                {
+                    rowPlayerAvatarImages[i].sprite = customAvatar;
+                    rowPlayerAvatarImages[i].color = Color.white;
+                }
+                else if (txt.transform.parent != null)
+                {
+                    Image rowImg = txt.transform.parent.GetComponentInChildren<Image>();
+                    if (rowImg != null && rowImg.gameObject != txt.gameObject)
+                    {
+                        rowImg.sprite = customAvatar;
+                        rowImg.color = Color.white;
+                    }
+                }
             }
         }
     }

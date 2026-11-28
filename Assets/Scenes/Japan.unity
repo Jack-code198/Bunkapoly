@@ -8458,7 +8458,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 0}
+  m_Sprite: {fileID: 1100518483029294565, guid: da699f77f56a41c439415c4ae3146f2b, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -8502,6 +8502,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerAvatarHoverTooltip
   targetPlayer: {fileID: 91137154}
   expectedPlayerName: 
+  avatarImage: {fileID: 0}
   tooltipPanel: {fileID: 0}
   tooltipText: {fileID: 0}
   highlightBorderColor: {r: 1, g: 0.92, b: 0.25, a: 1}
@@ -22593,6 +22594,7 @@ MonoBehaviour:
   - {fileID: 2064831711}
   - {fileID: 1134366411}
   - {fileID: 2133897716}
+  rowPlayerAvatarImages: []
   eventCardPanel: {fileID: 1124255592}
   cardTitleText: {fileID: 303072672}
   cardDescriptionText: {fileID: 1141149647}
@@ -22633,6 +22635,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 00bb7cc4309742148ba3b622645083df, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerActionsAndTabUI
+  mapSelectionSceneName: MapSelection
   buyPanel: {fileID: 1499241416}
   tabPanel: {fileID: 396909210}
   objectiveText: {fileID: 829237740}
@@ -60808,7 +60811,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 0}
+  m_Sprite: {fileID: 3345508739736421500, guid: 45a3b116014c5304fa21b74b8d6a4fd9, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -60852,6 +60855,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerAvatarHoverTooltip
   targetPlayer: {fileID: 1518181851}
   expectedPlayerName: 
+  avatarImage: {fileID: 0}
   tooltipPanel: {fileID: 0}
   tooltipText: {fileID: 0}
   highlightBorderColor: {r: 1, g: 0.92, b: 0.25, a: 1}
@@ -66569,7 +66573,6 @@ GameObject:
   - component: {fileID: 1120333004}
   - component: {fileID: 1120333007}
   - component: {fileID: 1120333006}
-  - component: {fileID: 1120333008}
   - component: {fileID: 1120333009}
   m_Layer: 0
   m_Name: Avatar_P0
@@ -66635,18 +66638,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1120333003}
   m_CullTransparentMesh: 1
---- !u!114 &1120333008
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1120333003}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: dac1328e90ce2bf46bb15f7731687585, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PlayerAvatarHoverHighlight
 --- !u!114 &1120333009
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -66661,6 +66652,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerAvatarHoverTooltip
   targetPlayer: {fileID: 1658562860}
   expectedPlayerName: 
+  avatarImage: {fileID: 0}
   tooltipPanel: {fileID: 0}
   tooltipText: {fileID: 0}
   highlightBorderColor: {r: 1, g: 0.92, b: 0.25, a: 1}
@@ -81588,7 +81580,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 0}
+  m_Sprite: {fileID: 7896879507418422366, guid: d82b3770c0ab6f64da3e28a3bb0b2eb8, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -81632,6 +81624,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerAvatarHoverTooltip
   targetPlayer: {fileID: 1996469274}
   expectedPlayerName: 
+  avatarImage: {fileID: 0}
   tooltipPanel: {fileID: 0}
   tooltipText: {fileID: 0}
   highlightBorderColor: {r: 1, g: 0.92, b: 0.25, a: 1}
@@ -91622,7 +91615,7 @@ Camera:
     height: 1
   near clip plane: 0.3
   far clip plane: 1000
-  field of view: 40
+  field of view: 60.000004
   orthographic: 0
   orthographic size: 5
   m_Depth: 0
@@ -91648,8 +91641,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1535356932}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.34095606, y: 0.35566998, z: -0.14122866, w: 0.8586631}
-  m_LocalPosition: {x: -10.775001, y: 5, z: -11.324}
+  m_LocalRotation: {x: 0.5735764, y: 0, z: 0, w: 0.8191521}
+  m_LocalPosition: {x: 0, y: 16, z: -6.49}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -100207,6 +100200,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9bf55fcda36b5fe47912973cf34cb9c5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TradeManager
+  playerProfileAvatars:
+  - playerName: Player 1
+    avatarSprite: {fileID: 0}
+  - playerName: Player 2
+    avatarSprite: {fileID: 0}
+  - playerName: Player 3
+    avatarSprite: {fileID: 0}
 --- !u!4 &1668852833
 Transform:
   m_ObjectHideFlags: 0

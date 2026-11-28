@@ -5,8 +5,8 @@ using UnityEngine.UI;
 using TMPro;
 
 /// <summary>
-/// Controls the Trade & Negotiation UI panel, precise P0-P3 player avatar binding,
-/// larger IP/heritage controls, scrollable heritage list, and incoming trade popup notifications.
+/// Controls the Trade & Negotiation UI panel, selective player profile photo sync,
+/// IP/heritage controls, scrollable heritage list, and incoming trade popup notifications.
 /// </summary>
 public class TradePanelUI : MonoBehaviour
 {
@@ -91,6 +91,9 @@ public class TradePanelUI : MonoBehaviour
     private Sprite runtimeWhiteSprite;
     private Sprite runtimeCircleSprite;
 
+    private Sprite lastSyncedLeftAvatar;
+    private Sprite lastSyncedRightAvatar;
+
     private GameObject incomingPopupRoot;
     private TMP_Text incomingPopupTitleText;
     private TMP_Text incomingPopupBodyText;
@@ -128,6 +131,180 @@ public class TradePanelUI : MonoBehaviour
 
         if (tradePanel != null)
             tradePanel.SetActive(false);
+    }
+
+    private void OnEnable()
+    {
+        if (TradeManager.Instance != null)
+        {
+            TradeManager.Instance.OnPlayerAvatarChanged += HandleExternalAvatarChanged;
+        }
+        RefreshAllPlayerAvatars();
+    }
+
+    private void OnDisable()
+    {
+        if (TradeManager.Instance != null)
+        {
+            TradeManager.Instance.OnPlayerAvatarChanged -= HandleExternalAvatarChanged;
+        }
+    }
+
+    private void Update()
+    {
+        if (localPlayer == null && TradeManager.Instance != null)
+        {
+            localPlayer = TradeManager.Instance.GetLocalPlayer();
+        }
+
+        Sprite currentLeftPhoto = GetResolvedPhotoForPlayer(localPlayer);
+        Sprite currentRightPhoto = GetResolvedPhotoForPlayer(targetPlayer);
+
+        if (currentLeftPhoto != lastSyncedLeftAvatar || currentRightPhoto != lastSyncedRightAvatar)
+        {
+            RefreshAllPlayerAvatars();
+        }
+    }
+
+    private void HandleExternalAvatarChanged(string playerName, Sprite newSprite)
+    {
+        RefreshAllPlayerAvatars();
+    }
+
+    public void RefreshAllPlayerAvatars()
+    {
+        if (localPlayer == null && TradeManager.Instance != null)
+        {
+            localPlayer = TradeManager.Instance.GetLocalPlayer();
+        }
+
+        if (localPlayer != null && leftAvatarImage != null)
+        {
+            Sprite leftPhoto = GetResolvedPhotoForPlayer(localPlayer);
+            lastSyncedLeftAvatar = leftPhoto;
+            if (leftPhoto != null)
+            {
+                ApplyPhotoToAvatarImage(leftAvatarImage, leftPhoto);
+            }
+            else
+            {
+                ApplyPlayerFallbackAvatar(localPlayer, leftAvatarImage);
+            }
+        }
+
+        if (targetPlayer != null && rightAvatarImage != null)
+        {
+            Sprite rightPhoto = GetResolvedPhotoForPlayer(targetPlayer);
+            lastSyncedRightAvatar = rightPhoto;
+            if (rightPhoto != null)
+            {
+                ApplyPhotoToAvatarImage(rightAvatarImage, rightPhoto);
+            }
+            else
+            {
+                ApplyPlayerFallbackAvatar(targetPlayer, rightAvatarImage);
+            }
+        }
+
+        if (incomingPopupRoot != null && incomingPopupRoot.activeSelf && incomingPopupAvatarImage != null)
+        {
+            IncomingTradeOffer activeOffer = pendingOffers.Count > 0 ? pendingOffers[pendingOffers.Count - 1] : null;
+            if (activeOffer != null && activeOffer.sender != null)
+            {
+                Sprite senderPhoto = GetResolvedPhotoForPlayer(activeOffer.sender);
+                if (senderPhoto != null)
+                    ApplyPhotoToAvatarImage(incomingPopupAvatarImage, senderPhoto);
+                else
+                    ApplyPlayerFallbackAvatar(activeOffer.sender, incomingPopupAvatarImage);
+            }
+        }
+    }
+
+    private void ApplyPhotoToAvatarImage(Image target, Sprite photo)
+    {
+        if (target == null || photo == null) return;
+        target.sprite = photo;
+        target.material = null;
+        target.color = Color.white;
+        target.type = Image.Type.Simple;
+        target.preserveAspect = true;
+        target.gameObject.SetActive(true);
+    }
+
+    private Image FindRowAvatarImageForPlayer(PlayerController player)
+    {
+        if (player == null || string.IsNullOrWhiteSpace(player.playerName)) return null;
+
+        string pName = player.playerName.Trim();
+
+        PlayerAvatarHoverTooltip[] tooltips = UnityEngine.Object.FindObjectsByType<PlayerAvatarHoverTooltip>(FindObjectsInactive.Include);
+        foreach (PlayerAvatarHoverTooltip tip in tooltips)
+        {
+            if (tip == null) continue;
+            string inferred = tip.InferExpectedPlayerName();
+            bool match = tip.targetPlayer == player ||
+                         (!string.IsNullOrWhiteSpace(inferred) && string.Equals(inferred.Trim(), pName, StringComparison.OrdinalIgnoreCase));
+
+            if (match)
+            {
+                Image img = tip.avatarImage != null ? tip.avatarImage : tip.GetComponent<Image>();
+                if (img != null && img != leftAvatarImage && img != rightAvatarImage && img != incomingPopupAvatarImage)
+                {
+                    return img;
+                }
+            }
+        }
+
+        TMP_Text[] allTexts = UnityEngine.Object.FindObjectsByType<TMP_Text>(FindObjectsInactive.Include);
+        foreach (TMP_Text tmp in allTexts)
+        {
+            if (tmp == null || string.IsNullOrWhiteSpace(tmp.text)) continue;
+            if (tmp == leftNameText || tmp == rightNameText) continue;
+
+            string raw = tmp.text.Trim();
+            int colonIdx = raw.IndexOf(':');
+            string prefix = colonIdx > 0 ? raw.Substring(0, colonIdx).Trim() : raw;
+
+            if (string.Equals(prefix, pName, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(raw, pName, StringComparison.OrdinalIgnoreCase))
+            {
+                Transform row = tmp.transform.parent;
+                if (row != null)
+                {
+                    Image[] rowImages = row.GetComponentsInChildren<Image>(true);
+                    foreach (Image rImg in rowImages)
+                    {
+                        if (rImg == null || rImg == leftAvatarImage || rImg == rightAvatarImage || rImg == incomingPopupAvatarImage)
+                            continue;
+                        if (rImg.gameObject == tmp.gameObject) continue;
+                        if (rImg.GetComponent<TMP_Text>() != null) continue;
+                        return rImg;
+                    }
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private Sprite GetResolvedPhotoForPlayer(PlayerController player)
+    {
+        if (player == null) return null;
+
+        if (TradeManager.Instance != null)
+        {
+            Sprite managerPhoto = TradeManager.Instance.GetPlayerAvatar(player);
+            if (managerPhoto != null) return managerPhoto;
+        }
+
+        Image rowAvatar = FindRowAvatarImageForPlayer(player);
+        if (rowAvatar != null && rowAvatar.sprite != null &&
+            rowAvatar.sprite != runtimeCircleSprite && rowAvatar.sprite != runtimeWhiteSprite)
+        {
+            return rowAvatar.sprite;
+        }
+
+        return null;
     }
 
     private void BindMainTradeButton()
@@ -513,98 +690,15 @@ public class TradePanelUI : MonoBehaviour
         targetAvatar.gameObject.SetActive(true);
     }
 
-    /// <summary>
-    /// Searches OtherPlayersIPPanel/Row_P0..P3 hierarchy directly for matching player avatars.
-    /// </summary>
     private bool TryResolvePlayerAvatar(PlayerController player, Image targetAvatar)
     {
         if (player == null || targetAvatar == null) return false;
 
-        // Determine player index (P0, P1, P2, P3)
-        int playerIdx = -1;
-        string pName = string.IsNullOrWhiteSpace(player.playerName) ? player.name : player.playerName;
-
-        if (string.Equals(pName, "Me", StringComparison.OrdinalIgnoreCase) || pName.IndexOf("P0", StringComparison.OrdinalIgnoreCase) >= 0)
+        Sprite resolvedPhoto = GetResolvedPhotoForPlayer(player);
+        if (resolvedPhoto != null)
         {
-            playerIdx = 0;
-        }
-        else if (pName.IndexOf("1", StringComparison.Ordinal) >= 0 || pName.IndexOf("P1", StringComparison.OrdinalIgnoreCase) >= 0)
-        {
-            playerIdx = 1;
-        }
-        else if (pName.IndexOf("2", StringComparison.Ordinal) >= 0 || pName.IndexOf("P2", StringComparison.OrdinalIgnoreCase) >= 0)
-        {
-            playerIdx = 2;
-        }
-        else if (pName.IndexOf("3", StringComparison.Ordinal) >= 0 || pName.IndexOf("P3", StringComparison.OrdinalIgnoreCase) >= 0)
-        {
-            playerIdx = 3;
-        }
-
-        // Search directly by target row names Row_P0..P3 & Avatar_P0..P3
-        List<string> candidateNames = new List<string>();
-        if (playerIdx >= 0)
-        {
-            candidateNames.Add($"Avatar_P{playerIdx}");
-            candidateNames.Add($"Row_P{playerIdx}");
-        }
-
-        Image[] allImages = UnityEngine.Object.FindObjectsByType<Image>(FindObjectsInactive.Include);
-        foreach (Image img in allImages)
-        {
-            if (img == null || img == targetAvatar || img.sprite == null) continue;
-
-            string gName = img.gameObject.name;
-            Transform parentTr = img.transform.parent;
-            string pNodeName = parentTr != null ? parentTr.name : "";
-
-            bool isDirectMatch = false;
-            foreach (string targetStr in candidateNames)
-            {
-                if (string.Equals(gName, targetStr, StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(pNodeName, targetStr, StringComparison.OrdinalIgnoreCase))
-                {
-                    isDirectMatch = true;
-                    break;
-                }
-            }
-
-            if (isDirectMatch && img.sprite != null)
-            {
-                targetAvatar.sprite = img.sprite;
-                targetAvatar.material = img.material;
-                targetAvatar.color = (img.color.a > 0.01f) ? img.color : Color.white;
-                targetAvatar.type = Image.Type.Simple;
-                targetAvatar.preserveAspect = true;
-                targetAvatar.gameObject.SetActive(true);
-                return true;
-            }
-        }
-
-        // Fallback: search PlayerAvatarHoverTooltip entries
-        PlayerAvatarHoverTooltip[] tooltips = UnityEngine.Object.FindObjectsByType<PlayerAvatarHoverTooltip>(FindObjectsInactive.Include);
-        foreach (PlayerAvatarHoverTooltip tip in tooltips)
-        {
-            if (tip == null) continue;
-            bool nameMatches = (!string.IsNullOrEmpty(tip.expectedPlayerName) &&
-                                string.Equals(tip.expectedPlayerName.Trim(), pName.Trim(), StringComparison.OrdinalIgnoreCase)) ||
-                               (tip.targetPlayer == player);
-
-            if (nameMatches)
-            {
-                Image sourceImg = tip.GetComponent<Image>();
-                if (sourceImg == null) sourceImg = tip.GetComponentInChildren<Image>(true);
-                if (sourceImg != null && sourceImg.sprite != null)
-                {
-                    targetAvatar.sprite = sourceImg.sprite;
-                    targetAvatar.material = sourceImg.material;
-                    targetAvatar.color = sourceImg.color.a > 0.01f ? sourceImg.color : Color.white;
-                    targetAvatar.type = Image.Type.Simple;
-                    targetAvatar.preserveAspect = true;
-                    targetAvatar.gameObject.SetActive(true);
-                    return true;
-                }
-            }
+            ApplyPhotoToAvatarImage(targetAvatar, resolvedPhoto);
+            return true;
         }
 
         return false;

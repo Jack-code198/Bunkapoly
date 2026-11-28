@@ -12,6 +12,9 @@ public class PlayerAvatarHoverTooltip : MonoBehaviour, IPointerEnterHandler, IPo
     [Tooltip("Can be Me / Player 1 / Player 2 / Player 3; leave empty to auto-read the player name from the same row")]
     public string expectedPlayerName = "";
 
+    [Header("Avatar Image (Optional - Auto-finds on this GameObject if empty)")]
+    public Image avatarImage;
+
     [Header("Hover Tooltip UI")]
     public GameObject tooltipPanel;
     public TextMeshProUGUI tooltipText;
@@ -25,6 +28,11 @@ public class PlayerAvatarHoverTooltip : MonoBehaviour, IPointerEnterHandler, IPo
 
     private void Awake()
     {
+        if (avatarImage == null)
+        {
+            avatarImage = GetComponent<Image>();
+        }
+
         Graphic g = GetComponent<Graphic>();
         if (g != null)
         {
@@ -40,6 +48,45 @@ public class PlayerAvatarHoverTooltip : MonoBehaviour, IPointerEnterHandler, IPo
         }
 
         EnsureTargetPlayer(true);
+        ApplyAvatarVisualIfAssigned();
+    }
+
+    public void SetAvatarSprite(Sprite sprite)
+    {
+        if (avatarImage == null)
+        {
+            avatarImage = GetComponent<Image>();
+        }
+
+        if (avatarImage != null && sprite != null)
+        {
+            avatarImage.sprite = sprite;
+            avatarImage.color = Color.white;
+            avatarImage.preserveAspect = true;
+        }
+
+        if (TradePanelUI.Instance != null)
+        {
+            TradePanelUI.Instance.RefreshAllPlayerAvatars();
+        }
+    }
+
+    public Sprite GetAvatarSprite()
+    {
+        if (avatarImage == null)
+        {
+            avatarImage = GetComponent<Image>();
+        }
+        return avatarImage != null ? avatarImage.sprite : null;
+    }
+
+    private void ApplyAvatarVisualIfAssigned()
+    {
+        if (avatarImage != null && avatarImage.sprite != null)
+        {
+            avatarImage.color = Color.white;
+            avatarImage.preserveAspect = true;
+        }
     }
 
     public void OnPointerEnter(PointerEventData eventData)
@@ -103,15 +150,13 @@ public class PlayerAvatarHoverTooltip : MonoBehaviour, IPointerEnterHandler, IPo
         }
     }
 
-    private string InferExpectedPlayerName()
+    public string InferExpectedPlayerName()
     {
         if (!string.IsNullOrWhiteSpace(expectedPlayerName))
         {
             return expectedPlayerName.Trim();
         }
 
-        // Prefer reading the actual displayed player name from TMP text in the same row (parent),
-        // to prevent UI row misalignment from causing a wrong player to be picked
         Transform rowRoot = transform.parent != null ? transform.parent : transform;
         TextMeshProUGUI[] rowTexts = rowRoot.GetComponentsInChildren<TextMeshProUGUI>(true);
         foreach (TextMeshProUGUI t in rowTexts)

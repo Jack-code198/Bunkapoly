@@ -16,6 +16,9 @@ public class PlayerActionsAndTabUI : MonoBehaviour
 {
     public static PlayerActionsAndTabUI Instance { get; private set; }
 
+    [Header("Scene Navigation")]
+    public string mapSelectionSceneName = "MapSelection";
+
     [Header("Buy Panel")]
     public GameObject buyPanel;
 
@@ -135,7 +138,6 @@ public class PlayerActionsAndTabUI : MonoBehaviour
             propertiesButton.onClick.AddListener(ToggleMyPropertiesPanel);
         }
 
-        // Route trade button to TradePanelUI player selection screen
         if (tradeButton != null)
         {
             tradeButton.onClick.RemoveAllListeners();
@@ -175,7 +177,7 @@ public class PlayerActionsAndTabUI : MonoBehaviour
         if (endCardRestartButton != null)
         {
             endCardRestartButton.onClick.RemoveAllListeners();
-            endCardRestartButton.onClick.AddListener(RestartMatch);
+            endCardRestartButton.onClick.AddListener(BackToMapMenu);
         }
 
         RefreshTabPanel();
@@ -342,9 +344,6 @@ public class PlayerActionsAndTabUI : MonoBehaviour
         CheckGameWinLoseConditions();
     }
 
-    /// <summary>
-    /// Opens the pending trades panel directly and refreshes its list without toggling off if already open.
-    /// </summary>
     public void OpenPendingTradesPanel()
     {
         if (pendingTradesPanel == null)
@@ -1210,7 +1209,14 @@ public class PlayerActionsAndTabUI : MonoBehaviour
         endCardReasonText = CreateCardLabel(innerGo.transform, "", new Vector2(0f, 55f), new Vector2(390f, 92f), 21f, FontStyles.Normal);
         endCardStatsText = CreateCardLabel(innerGo.transform, "", new Vector2(0f, -75f), new Vector2(390f, 120f), 20f, FontStyles.Normal);
 
-        endCardRestartButton = CreateCardButton(innerGo.transform, "Play Again", new Vector2(0f, -215f), new Vector2(200f, 54f), new Color(0.15f, 0.65f, 0.25f, 1f), RestartMatch);
+        endCardRestartButton = CreateCardButton(
+            innerGo.transform,
+            "Back to Map Menu",
+            new Vector2(0f, -215f),
+            new Vector2(240f, 54f),
+            new Color(0.22f, 0.45f, 0.75f, 1f),
+            BackToMapMenu
+        );
     }
 
     private TextMeshProUGUI CreateCardLabel(Transform parent, string text, Vector2 pos, Vector2 size, float fontSize, FontStyles style)
@@ -1255,7 +1261,7 @@ public class PlayerActionsAndTabUI : MonoBehaviour
 
         TextMeshProUGUI tmp = txtGo.AddComponent<TextMeshProUGUI>();
         tmp.text = label;
-        tmp.fontSize = 22f;
+        tmp.fontSize = 20f;
         tmp.fontStyle = FontStyles.Bold;
         tmp.alignment = TextAlignmentOptions.Center;
         tmp.color = Color.white;
@@ -1263,17 +1269,19 @@ public class PlayerActionsAndTabUI : MonoBehaviour
         return btn;
     }
 
-    public void RestartMatch()
+    public void BackToMapMenu()
     {
         StopAllCoroutines();
         Time.timeScale = 1f;
         gameEnded = false;
 
-        Scene active = SceneManager.GetActiveScene();
-        if (active.IsValid())
-        {
-            SceneManager.LoadScene(active.buildIndex);
-        }
+        string targetScene = string.IsNullOrWhiteSpace(mapSelectionSceneName) ? "MapSelection" : mapSelectionSceneName.Trim();
+        SceneManager.LoadScene(targetScene);
+    }
+
+    public void RestartMatch()
+    {
+        BackToMapMenu();
     }
 
     public int CountCompletedDistricts(PlayerController owner)
