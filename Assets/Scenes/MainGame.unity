@@ -68870,7 +68870,7 @@ MonoBehaviour:
   dropHeight: 21
   dropDownForce: 25
   rollTime: {fileID: 1747727760}
-  rollTimeLimit: 60
+  rollTimeLimit: 120
   diceFaceSprites:
   - {fileID: 39516445742236537, guid: 25cf6e2a94305144caeb34bda754c3b1, type: 3}
   - {fileID: 2040969578, guid: 25cf6e2a94305144caeb34bda754c3b1, type: 3}
