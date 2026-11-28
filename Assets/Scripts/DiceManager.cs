@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.UI;
 using System.Collections;
 
 public class DiceManager : MonoBehaviour
@@ -29,6 +30,10 @@ public class DiceManager : MonoBehaviour
     [Header("Roll Dice Timer")]
     public TimeScript rollTime;
     public float rollTimeLimit = 60f;
+
+    [Header("Dice Result Sprite Display")]
+    public Sprite[] diceFaceSprites; // 0: Face 1, 1: Face 2, 2: Face 3, 3: Face 4, 4: Face 5, 5: Face 6
+    public Image[] diceResultImages; // Assign in inspector, should have 2 images(result) for 2 dice
 
     private bool isWaitingForInput = true;
     private bool isRolling = false;
@@ -321,11 +326,23 @@ public class DiceManager : MonoBehaviour
     {
         yield return new WaitForSeconds(0.5f);
 
+        int diceCount = diceRigidbodies != null ? diceRigidbodies.Length : 0;
+        int[] rolledValues = new int[diceCount];
         int totalStepCount = 0;
-        for (int i = 0; i < diceRigidbodies.Length; i++)
+
+        for (int i = 0; i < diceCount; i++)
         {
-            if (diceRigidbodies[i] != null) totalStepCount += GetDiceValue(diceRigidbodies[i].transform);
+            if (diceRigidbodies[i] != null)
+            {
+                int val = GetDiceValue(diceRigidbodies[i].transform);
+                rolledValues[i] = val;
+                totalStepCount += val;
+            }
         }
+
+        DisplayDiceResults(rolledValues);
+        yield return new WaitForSeconds(1.2f);
+        HideDiceResults();
 
         ApplyCameraModeAndUI("PlayerFollow");
 
@@ -339,6 +356,19 @@ public class DiceManager : MonoBehaviour
 
         yield return new WaitForSeconds(0.2f);
         isProcessingResult = false;
+    }
+
+    private void HideDiceResults()
+    {
+        if (diceResultImages == null) return;
+
+        for (int i = 0; i < diceResultImages.Length; i++)
+        {
+            if (diceResultImages[i] != null)
+            {
+                diceResultImages[i].gameObject.SetActive(false);
+            }
+        }
     }
 
     public void ReadyForNextTurn()
@@ -381,6 +411,7 @@ public class DiceManager : MonoBehaviour
         return bestValue;
     }
 
+    // Ensure to unsubscribe from events when the object is destroyed
     void OnDestroy()
     {
         if (rollTime != null)
@@ -410,6 +441,25 @@ public class DiceManager : MonoBehaviour
     {
         yield return new WaitForSeconds(1.5f);
         ReadyForNextTurn();
+    }
+
+    private void DisplayDiceResults(int[] diceValues)
+    {
+        if (diceResultImages == null || diceFaceSprites == null || diceFaceSprites.Length < 6) return;
+
+        for (int i = 0; i < diceResultImages.Length && i < diceValues.Length; i++)
+        {
+            int value = diceValues[i];
+            if (diceResultImages[i] != null && value >= 1 && value <= 6)
+            {
+                diceResultImages[i].sprite = diceFaceSprites[value - 1];
+                diceResultImages[i].gameObject.SetActive(true);
+            }
+            else
+            {
+                diceResultImages[i].gameObject.SetActive(false);
+            }
+        }
     }
 
     private struct FaceMap { public Vector3 dir; public int val; }
