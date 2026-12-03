@@ -8571,6 +8571,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerAvatarHoverTooltip
   targetPlayer: {fileID: 91137154}
   expectedPlayerName: 
+  slotIndex: -1
   avatarImage: {fileID: 0}
   tooltipPanel: {fileID: 0}
   tooltipText: {fileID: 0}
@@ -8759,6 +8760,7 @@ MonoBehaviour:
   currentLandedTile: {fileID: 0}
   skipNextTurn: 0
   getOutOfJailCards: 0
+  isBankrupt: 0
   audioSource: {fileID: 1658562862}
   stepClip: {fileID: 8300000, guid: 4c3175504b401fb47a1f245a5a44b6cb, type: 3}
 --- !u!82 &91137156
@@ -10493,6 +10495,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 9
+  boardIndex: -1
   tileName: District 9
   tileType: 1
   cornerType: 0
@@ -11085,6 +11088,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 28
+  boardIndex: -1
   tileName: District 28
   tileType: 1
   cornerType: 0
@@ -13823,6 +13827,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 6
+  boardIndex: -1
   tileName: District 6
   tileType: 1
   cornerType: 0
@@ -15251,6 +15256,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 23
+  boardIndex: -1
   tileName: District 23
   tileType: 1
   cornerType: 0
@@ -15466,6 +15472,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 3
+  boardIndex: -1
   tileName: District 3
   tileType: 1
   cornerType: 0
@@ -16820,6 +16827,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 27
+  boardIndex: -1
   tileName: District 27
   tileType: 1
   cornerType: 0
@@ -22077,6 +22085,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 18
+  boardIndex: -1
   tileName: District 18
   tileType: 1
   cornerType: 0
@@ -24151,6 +24160,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 24
+  boardIndex: -1
   tileName: District 24
   tileType: 1
   cornerType: 0
@@ -24877,6 +24887,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 0
+  boardIndex: -1
   tileName: START
   tileType: 0
   cornerType: 1
@@ -29315,6 +29326,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 1
+  boardIndex: -1
   tileName: District 1
   tileType: 1
   cornerType: 0
@@ -29478,6 +29490,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 4
+  boardIndex: -1
   tileName: District 4
   tileType: 1
   cornerType: 0
@@ -30265,6 +30278,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 14
+  boardIndex: -1
   tileName: District 14
   tileType: 1
   cornerType: 0
@@ -38143,6 +38157,50 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 57043457b9646e748a3b64e4596fc019, type: 3}
+--- !u!1 &622461686
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 622461688}
+  - component: {fileID: 622461687}
+  m_Layer: 0
+  m_Name: OfflineMatchBootstrap
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &622461687
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 622461686}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ad41c7fa734fda04f8c9e3bcaf324eb5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::OfflineMatchBootstrap
+--- !u!4 &622461688
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 622461686}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 9.62267, y: 0, z: 2.64869}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &630443539
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -38759,6 +38817,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 20
+  boardIndex: -1
   tileName: Heritage Courier
   tileType: 0
   cornerType: 3
@@ -39226,6 +39285,83 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 644946075}
   m_CullTransparentMesh: 1
+--- !u!1 &647810982
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 647810985}
+  - component: {fileID: 647810983}
+  - component: {fileID: 647810984}
+  m_Layer: 0
+  m_Name: NetworkGameState
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &647810983
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 647810982}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
+  GlobalObjectIdHash: 3999479303
+  InScenePlacedSourceGlobalObjectIdHash: 0
+  m_InScenePlacedDisabledByDefault: 0
+  DeferredDespawnTick: 0
+  Ownership: 1
+  AlwaysReplicateAsRoot: 0
+  SynchronizeTransform: 1
+  m_InScenePlaced: 1
+  ActiveSceneSynchronization: 0
+  SceneMigrationSynchronization: 0
+  SpawnWithObservers: 1
+  DontDestroyWithOwner: 0
+  AutoObjectParentSync: 1
+  SyncOwnerTransformWhenParented: 1
+  AllowOwnerToParent: 0
+--- !u!114 &647810984
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 647810982}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fb8a1fb6486da73479697dc5306c72c4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::NetworkGameState
+  ShowTopMostFoldoutHeaderGroup: 1
+  promptTimeout: 45
+  cardTimeout: 60
+  rollingTimeout: 25
+  botTradeOfferCap: 8
+--- !u!4 &647810985
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 647810982}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 9.62267, y: 0, z: 2.64869}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &653127284
 GameObject:
   m_ObjectHideFlags: 0
@@ -39314,6 +39450,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 16
+  boardIndex: -1
   tileName: District 16
   tileType: 1
   cornerType: 0
@@ -39623,6 +39760,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 36
+  boardIndex: -1
   tileName: District 36
   tileType: 1
   cornerType: 0
@@ -42437,6 +42575,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 15
+  boardIndex: -1
   tileName: CHANCE
   tileType: 2
   cornerType: 0
@@ -50542,6 +50681,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 38
+  boardIndex: -1
   tileName: District 38
   tileType: 1
   cornerType: 0
@@ -51743,6 +51883,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 13
+  boardIndex: -1
   tileName: District 13
   tileType: 1
   cornerType: 0
@@ -53420,6 +53561,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 7
+  boardIndex: -1
   tileName: District 7
   tileType: 1
   cornerType: 0
@@ -53639,6 +53781,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 19
+  boardIndex: -1
   tileName: District 19
   tileType: 1
   cornerType: 0
@@ -54981,6 +55124,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 31
+  boardIndex: -1
   tileName: District 31
   tileType: 1
   cornerType: 0
@@ -60993,6 +61137,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerAvatarHoverTooltip
   targetPlayer: {fileID: 1518181851}
   expectedPlayerName: 
+  slotIndex: -1
   avatarImage: {fileID: 0}
   tooltipPanel: {fileID: 0}
   tooltipText: {fileID: 0}
@@ -61236,6 +61381,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 2
+  boardIndex: -1
   tileName: District 2
   tileType: 1
   cornerType: 0
@@ -61891,6 +62037,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 37
+  boardIndex: -1
   tileName: District 37
   tileType: 1
   cornerType: 0
@@ -66127,6 +66274,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 10
+  boardIndex: -1
   tileName: Heritage Inspection
   tileType: 0
   cornerType: 2
@@ -66734,6 +66882,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerAvatarHoverTooltip
   targetPlayer: {fileID: 1658562860}
   expectedPlayerName: 
+  slotIndex: -1
   avatarImage: {fileID: 0}
   tooltipPanel: {fileID: 0}
   tooltipText: {fileID: 0}
@@ -67501,6 +67650,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 32
+  boardIndex: -1
   tileName: District 32
   tileType: 1
   cornerType: 0
@@ -75653,6 +75803,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 29
+  boardIndex: -1
   tileName: District 29
   tileType: 1
   cornerType: 0
@@ -81043,6 +81194,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 11
+  boardIndex: -1
   tileName: District 11
   tileType: 1
   cornerType: 0
@@ -81775,6 +81927,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerAvatarHoverTooltip
   targetPlayer: {fileID: 1996469274}
   expectedPlayerName: 
+  slotIndex: -1
   avatarImage: {fileID: 0}
   tooltipPanel: {fileID: 0}
   tooltipText: {fileID: 0}
@@ -82131,6 +82284,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 21
+  boardIndex: -1
   tileName: District 21
   tileType: 1
   cornerType: 0
@@ -82294,6 +82448,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 8
+  boardIndex: -1
   tileName: District 8
   tileType: 1
   cornerType: 0
@@ -90822,6 +90977,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 35
+  boardIndex: -1
   tileName: CHANCE
   tileType: 2
   cornerType: 0
@@ -91094,6 +91250,7 @@ MonoBehaviour:
   currentLandedTile: {fileID: 0}
   skipNextTurn: 0
   getOutOfJailCards: 0
+  isBankrupt: 0
   audioSource: {fileID: 1658562862}
   stepClip: {fileID: 8300000, guid: 4c3175504b401fb47a1f245a5a44b6cb, type: 3}
 --- !u!82 &1518181853
@@ -92390,6 +92547,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 26
+  boardIndex: -1
   tileName: District 26
   tileType: 1
   cornerType: 0
@@ -95531,6 +95689,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 39
+  boardIndex: -1
   tileName: District 39
   tileType: 1
   cornerType: 0
@@ -99894,6 +100053,7 @@ MonoBehaviour:
   currentLandedTile: {fileID: 0}
   skipNextTurn: 0
   getOutOfJailCards: 0
+  isBankrupt: 0
   audioSource: {fileID: 1658562862}
   stepClip: {fileID: 8300000, guid: 4c3175504b401fb47a1f245a5a44b6cb, type: 3}
 --- !u!82 &1658562862
@@ -101845,6 +102005,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 30
+  boardIndex: -1
   tileName: Expedition Retreat
   tileType: 0
   cornerType: 4
@@ -105252,6 +105413,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 34
+  boardIndex: -1
   tileName: District 34
   tileType: 1
   cornerType: 0
@@ -106005,6 +106167,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 25
+  boardIndex: -1
   tileName: CHANCE
   tileType: 2
   cornerType: 0
@@ -106720,6 +106883,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 17
+  boardIndex: -1
   tileName: District 17
   tileType: 1
   cornerType: 0
@@ -117978,6 +118142,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 22
+  boardIndex: -1
   tileName: District 22
   tileType: 1
   cornerType: 0
@@ -121223,6 +121388,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 33
+  boardIndex: -1
   tileName: District 33
   tileType: 1
   cornerType: 0
@@ -121811,6 +121977,7 @@ MonoBehaviour:
   currentLandedTile: {fileID: 0}
   skipNextTurn: 0
   getOutOfJailCards: 0
+  isBankrupt: 0
   audioSource: {fileID: 1658562862}
   stepClip: {fileID: 8300000, guid: 4c3175504b401fb47a1f245a5a44b6cb, type: 3}
 --- !u!82 &1996469276
@@ -127922,6 +128089,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 5
+  boardIndex: -1
   tileName: CHANCE
   tileType: 2
   cornerType: 0
@@ -128438,6 +128606,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 12
+  boardIndex: -1
   tileName: District 12
   tileType: 1
   cornerType: 0
@@ -130893,3 +131062,5 @@ SceneRoots:
   - {fileID: 1200544319}
   - {fileID: 741413065}
   - {fileID: 80019249}
+  - {fileID: 647810985}
+  - {fileID: 622461688}

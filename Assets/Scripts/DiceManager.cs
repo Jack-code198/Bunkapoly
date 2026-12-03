@@ -3,8 +3,15 @@ using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using System.Collections;
 
+/// <summary>
+/// Local presentation of the turn flow. The server (NetworkGameState) owns turn order, timers,
+/// movement and rules. The player whose turn it is rolls the physics dice locally and reports the
+/// two values; every client shows the result sprites and follows the moving piece.
+/// </summary>
 public class DiceManager : MonoBehaviour
 {
+    public static DiceManager Instance { get; private set; }
+
     [Header("Dice References")]
     public Rigidbody[] diceRigidbodies;
     public Transform spawnPoint;
@@ -15,9 +22,8 @@ public class DiceManager : MonoBehaviour
     [Header("Action UI To Hide Outside Main Camera")]
     public PlayerActionsAndTabUI playerActionsAndTabUI;
 
-    [Header("Players")]
+    [Header("Players (auto-filled by seat, kept for inspector compatibility)")]
     public PlayerController[] allPlayers;
-    private int currentPlayerIndex = 0;
 
     [Header("Audio")]
     public AudioClip diceRollSound;
@@ -27,46 +33,68 @@ public class DiceManager : MonoBehaviour
     public float dropHeight = 15f;
     public float dropDownForce = 25f;
 
-    [Header("Roll Dice Timer")]
+    [Header("Roll Dice Timer (display only; server enforces the limit)")]
     public TimeScript rollTime;
     public float rollTimeLimit = 60f;
 
     [Header("Dice Result Sprite Display")]
-    public Sprite[] diceFaceSprites; // 0: Face 1, 1: Face 2, 2: Face 3, 3: Face 4, 4: Face 5, 5: Face 6
-    public Image[] diceResultImages; // Assign in inspector, should have 2 images(result) for 2 dice
+    public Sprite[] diceFaceSprites;
+    public Image[] diceResultImages;
 
-    private bool isWaitingForInput = true;
     private bool isRolling = false;
-    private bool isProcessingResult = false;
+    private bool resultSent = false;
     private float diceRollElapsed = 0f;
-    private Coroutine activeTurnRoutine;
+    private int lastTimerTurn = -1;
+    private Coroutine rollRoutine;
+    private Coroutine resultRoutine;
 
     [HideInInspector] public PlayerController playerController;
 
-    void Start()
-    {
-        if (cameraController == null)
-        {
-            cameraController = GetComponent<BoardCameraController>();
-        }
+    private struct FaceMap { public Vector3 dir; public int val; }
 
-        if (playerActionsAndTabUI == null)
-        {
-            playerActionsAndTabUI = Object.FindAnyObjectByType<PlayerActionsAndTabUI>();
-        }
+    private void Awake()
+    {
+        Instance = this;
+    }
+
+    private void OnEnable()
+    {
+        NetworkGameState.OnTurnStateChanged += HandleTurnState;
+        NetworkGameState.OnRollStarted += HandleRollStarted;
+        NetworkGameState.OnDiceRolled += HandleDiceRolled;
+        NetworkGameState.OnMoveStarted += HandleMoveStarted;
+        NetworkGameState.OnGameFinished += HandleGameFinished;
+    }
+
+    private void OnDisable()
+    {
+        NetworkGameState.OnTurnStateChanged -= HandleTurnState;
+        NetworkGameState.OnRollStarted -= HandleRollStarted;
+        NetworkGameState.OnDiceRolled -= HandleDiceRolled;
+        NetworkGameState.OnMoveStarted -= HandleMoveStarted;
+        NetworkGameState.OnGameFinished -= HandleGameFinished;
+    }
+
+    private void OnDestroy()
+    {
+        if (Instance == this) Instance = null;
+    }
+
+    private void Start()
+    {
+        if (cameraController == null) cameraController = GetComponent<BoardCameraController>();
+        if (playerActionsAndTabUI == null) playerActionsAndTabUI = Object.FindAnyObjectByType<PlayerActionsAndTabUI>();
 
         audioSource = GetComponent<AudioSource>();
         if (audioSource == null) audioSource = gameObject.AddComponent<AudioSource>();
 
-        if (diceRigidbodies != null && diceRigidbodies.Length > 0)
+        if (diceRigidbodies != null)
         {
             for (int i = 0; i < diceRigidbodies.Length; i++)
             {
-                if (diceRigidbodies[i] != null)
-                {
-                    diceRigidbodies[i].isKinematic = true;
-                    diceRigidbodies[i].collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
-                }
+                if (diceRigidbodies[i] == null) continue;
+                diceRigidbodies[i].isKinematic = true;
+                diceRigidbodies[i].collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
             }
         }
 
@@ -74,36 +102,24 @@ public class DiceManager : MonoBehaviour
         {
             GameUIManager.Instance.rollDiceButton.onClick.RemoveAllListeners();
             GameUIManager.Instance.rollDiceButton.onClick.AddListener(OnRollDiceButtonClicked);
+            GameUIManager.Instance.rollDiceButton.gameObject.SetActive(false);
         }
 
-        if (rollTime != null)
-        {
-            rollTime.OnTimeOut -= HandleRollTimeOut;
-            rollTime.OnTimeOut += HandleRollTimeOut;
-        }
-
-        if (allPlayers != null && allPlayers.Length > 0)
-        {
-            currentPlayerIndex = 0;
-            if (GameUIManager.Instance != null && allPlayers[0] != null)
-            {
-                GameUIManager.Instance.UpdateMyHUD(allPlayers[0].playerName, allPlayers[0].currentIP);
-            }
-            StartTurn();
-        }
+        if (rollTime != null) rollTime.HideTimer();
+        HideDiceResults();
     }
 
-    void Update()
+    private void Update()
     {
-        if (playerController == null) return;
+        NetworkGameState gs = NetworkGameState.Instance;
+        if (gs == null) return;
 
-        if (isWaitingForInput && !isProcessingResult && !playerController.isBot && Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame)
+        if (Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame && CanLocalRoll())
         {
-            if (playerController.IsMoving) return;
-            StartTurnRoutine(RollSequence());
+            BeginLocalRoll();
         }
 
-        if (isRolling)
+        if (isRolling && !resultSent)
         {
             diceRollElapsed += Time.deltaTime;
             bool allStopped = true;
@@ -119,277 +135,91 @@ public class DiceManager : MonoBehaviour
             if (allStopped || diceRollElapsed > 5f)
             {
                 isRolling = false;
-                isProcessingResult = true;
-                StartTurnRoutine(ProcessResultsAndMoveSequence());
+                resultSent = true;
+                StartCoroutine(ReadAndSubmitResult());
             }
         }
     }
 
-    private void StartTurnRoutine(IEnumerator routine)
+    // ------------------------------------------------------------------
+    //  Local rolling
+    // ------------------------------------------------------------------
+    private bool CanLocalRoll()
     {
-        if (activeTurnRoutine != null)
-        {
-            StopCoroutine(activeTurnRoutine);
-            activeTurnRoutine = null;
-        }
-        activeTurnRoutine = StartCoroutine(routine);
-    }
-
-    public void StartTurn()
-    {
-        if (allPlayers == null || allPlayers.Length == 0) return;
-
-        isRolling = false;
-        isProcessingResult = false;
-        diceRollElapsed = 0f;
-
-        playerController = allPlayers[currentPlayerIndex];
-        if (playerController == null)
-        {
-            ReadyForNextTurn();
-            return;
-        }
-
-        if (playerController.skipNextTurn)
-        {
-            playerController.skipNextTurn = false;
-            if (GameUIManager.Instance != null)
-                GameUIManager.Instance.ShowNotification($"{playerController.playerName} skips a turn.");
-
-            Invoke(nameof(ReadyForNextTurn), 1.5f);
-            return;
-        }
-
-        if (GameUIManager.Instance != null)
-        {
-            SetRollButtonVisible(!playerController.isBot);
-        }
-
-        isWaitingForInput = true;
-        ApplyTurnStartCameraAndUI();
-
-        if (rollTime != null && playerController != null && !playerController.isBot)
-        {
-            rollTime.StartTimer(rollTimeLimit);
-        }
-        else if (rollTime != null)
-        {
-            rollTime.HideTimer();
-        }
-    }
-
-    private void ApplyCameraModeAndUI(string mode)
-    {
-        if (cameraController != null)
-        {
-            cameraController.SetCameraMode(mode, currentPlayerIndex);
-        }
-
-        bool isMainCamera = mode == "Main";
-        bool showPlayerActionButtons = isMainCamera && playerController != null && !playerController.isBot;
-
-        SetActionButtonsVisible(showPlayerActionButtons);
-
-        if (GameUIManager.Instance != null)
-        {
-            GameUIManager.Instance.SetMainCameraMode(isMainCamera);
-
-            if (isMainCamera && playerController != null)
-            {
-                if (playerController.isBot)
-                {
-                    GameUIManager.Instance.SetCenterTurnMessage($"Turn: {playerController.playerName} (AI)");
-                }
-                else
-                {
-                    GameUIManager.Instance.SetCenterTurnMessage($"Your Turn ({playerController.playerName})");
-                }
-                GameUIManager.Instance.ShowOtherPlayersIPPanel(allPlayers);
-            }
-            else
-            {
-                GameUIManager.Instance.HideCenterTurnMessage();
-                GameUIManager.Instance.HideOtherPlayersIPPanel();
-                GameUIManager.Instance.HideEventCard();
-                GameUIManager.Instance.HideUpgradePanel();
-            }
-        }
-    }
-
-    private void SetActionButtonsVisible(bool visible)
-    {
-        if (playerActionsAndTabUI == null)
-        {
-            playerActionsAndTabUI = Object.FindAnyObjectByType<PlayerActionsAndTabUI>();
-        }
-
-        if (playerActionsAndTabUI == null) return;
-
-        if (playerActionsAndTabUI.propertiesButton != null)
-        {
-            playerActionsAndTabUI.propertiesButton.gameObject.SetActive(visible);
-        }
-
-        if (playerActionsAndTabUI.tradeButton != null)
-        {
-            playerActionsAndTabUI.tradeButton.gameObject.SetActive(visible);
-        }
-
-        if (!visible)
-        {
-            if (playerActionsAndTabUI.myPropertiesPanel != null)
-            {
-                playerActionsAndTabUI.myPropertiesPanel.SetActive(false);
-            }
-
-            if (playerActionsAndTabUI.tradePanel != null)
-            {
-                playerActionsAndTabUI.tradePanel.SetActive(false);
-            }
-        }
-    }
-
-    private void ApplyTurnStartCameraAndUI()
-    {
-        ApplyCameraModeAndUI("Main");
-
-        if (playerController != null && playerController.isBot)
-        {
-            StartTurnRoutine(BotAutoPlayRoutine());
-        }
-    }
-
-    private IEnumerator BotAutoPlayRoutine()
-    {
-        yield return new WaitForSeconds(1.5f);
-        if (playerController != null && playerController.isBot && isWaitingForInput && !isProcessingResult)
-        {
-            StartTurnRoutine(RollSequence());
-        }
+        NetworkGameState gs = NetworkGameState.Instance;
+        if (gs == null || gs.GameEnded) return false;
+        if (!gs.IsMyTurn || gs.Phase != NetworkGameState.PhaseWaitRoll) return false;
+        if (isRolling || resultSent) return false;
+        PlayerController pc = PlayerController.Local;
+        return pc != null && !pc.IsMoving && !pc.isBot;
     }
 
     public void OnRollDiceButtonClicked()
     {
-        if (isWaitingForInput && !isProcessingResult && playerController != null && !playerController.isBot)
-        {
-            if (playerController.IsMoving) return;
-            StartTurnRoutine(RollSequence());
-        }
+        if (CanLocalRoll()) BeginLocalRoll();
+    }
+
+    private void BeginLocalRoll()
+    {
+        NetworkGameState gs = NetworkGameState.Instance;
+        if (gs == null) return;
+
+        resultSent = false;
+        isRolling = false;
+        diceRollElapsed = 0f;
+
+        gs.RequestRollStart();
+        SetRollButtonVisible(false);
+        if (rollTime != null) rollTime.HideTimer();
+
+        if (rollRoutine != null) StopCoroutine(rollRoutine);
+        rollRoutine = StartCoroutine(RollSequence());
     }
 
     private IEnumerator RollSequence()
     {
-        isWaitingForInput = false;
-        isRolling = false;
-        isProcessingResult = false;
-        diceRollElapsed = 0f;
-
-        if (rollTime != null)
-        {
-            rollTime.HideTimer();
-        }
-
-        SetRollButtonVisible(false);
         ApplyCameraModeAndUI("Dice");
-
         yield return null;
 
         for (int i = 0; i < diceRigidbodies.Length; i++)
         {
-            if (diceRigidbodies[i] != null)
-            {
-                diceRigidbodies[i].isKinematic = true;
+            if (diceRigidbodies[i] == null) continue;
 
-                float xOffset = i == 0 ? -0.8f : 0.8f;
-                Vector3 targetSpawnPos = (spawnPoint != null)
-                    ? new Vector3(spawnPoint.position.x + xOffset, dropHeight, spawnPoint.position.z)
-                    : new Vector3(xOffset, dropHeight, 0);
+            diceRigidbodies[i].isKinematic = true;
 
-                diceRigidbodies[i].transform.position = targetSpawnPos;
-                diceRigidbodies[i].transform.rotation = Random.rotation;
+            float xOffset = i == 0 ? -0.8f : 0.8f;
+            Vector3 targetSpawnPos = (spawnPoint != null)
+                ? new Vector3(spawnPoint.position.x + xOffset, dropHeight, spawnPoint.position.z)
+                : new Vector3(xOffset, dropHeight, 0);
 
-                diceRigidbodies[i].isKinematic = false;
-                diceRigidbodies[i].linearVelocity = Vector3.down * dropDownForce;
-                diceRigidbodies[i].angularVelocity = Vector3.zero;
+            diceRigidbodies[i].transform.position = targetSpawnPos;
+            diceRigidbodies[i].transform.rotation = Random.rotation;
 
-                diceRigidbodies[i].AddTorque(new Vector3(Random.Range(-10f, 10f), Random.Range(-10f, 10f), Random.Range(-10f, 10f)), ForceMode.Impulse);
-            }
+            diceRigidbodies[i].isKinematic = false;
+            diceRigidbodies[i].linearVelocity = Vector3.down * dropDownForce;
+            diceRigidbodies[i].angularVelocity = Vector3.zero;
+            diceRigidbodies[i].AddTorque(new Vector3(Random.Range(-10f, 10f), Random.Range(-10f, 10f), Random.Range(-10f, 10f)), ForceMode.Impulse);
         }
 
         if (audioSource != null && diceRollSound != null) audioSource.PlayOneShot(diceRollSound);
 
         yield return new WaitForSeconds(0.5f);
         isRolling = true;
+        rollRoutine = null;
     }
 
-    private IEnumerator ProcessResultsAndMoveSequence()
+    private IEnumerator ReadAndSubmitResult()
     {
         yield return new WaitForSeconds(0.5f);
 
-        int diceCount = diceRigidbodies != null ? diceRigidbodies.Length : 0;
-        int[] rolledValues = new int[diceCount];
-        int totalStepCount = 0;
-
-        for (int i = 0; i < diceCount; i++)
+        int[] values = new int[2] { 1, 1 };
+        for (int i = 0; i < 2 && diceRigidbodies != null && i < diceRigidbodies.Length; i++)
         {
-            if (diceRigidbodies[i] != null)
-            {
-                int val = GetDiceValue(diceRigidbodies[i].transform);
-                rolledValues[i] = val;
-                totalStepCount += val;
-            }
+            if (diceRigidbodies[i] != null) values[i] = GetDiceValue(diceRigidbodies[i].transform);
         }
 
-        DisplayDiceResults(rolledValues);
-        yield return new WaitForSeconds(1.2f);
-        HideDiceResults();
-
-        ApplyCameraModeAndUI("PlayerFollow");
-
-        yield return null;
-
-        if (playerController != null)
-        {
-            playerController.MoveSteps(totalStepCount);
-            while (playerController.IsMoving) yield return null;
-        }
-
-        yield return new WaitForSeconds(0.2f);
-        isProcessingResult = false;
-    }
-
-    private void HideDiceResults()
-    {
-        if (diceResultImages == null) return;
-
-        for (int i = 0; i < diceResultImages.Length; i++)
-        {
-            if (diceResultImages[i] != null)
-            {
-                diceResultImages[i].gameObject.SetActive(false);
-            }
-        }
-    }
-
-    public void ReadyForNextTurn()
-    {
-        CancelInvoke(nameof(ReadyForNextTurn));
-        if (activeTurnRoutine != null)
-        {
-            StopCoroutine(activeTurnRoutine);
-            activeTurnRoutine = null;
-        }
-        currentPlayerIndex = (currentPlayerIndex + 1) % allPlayers.Length;
-        StartTurn();
-    }
-
-    private void SetRollButtonVisible(bool visible)
-    {
-        if (GameUIManager.Instance != null && GameUIManager.Instance.rollDiceButton != null)
-        {
-            GameUIManager.Instance.rollDiceButton.gameObject.SetActive(visible);
-            GameUIManager.Instance.SetRollButtonInteractable(visible);
-        }
+        NetworkGameState gs = NetworkGameState.Instance;
+        if (gs != null) gs.SubmitRoll(values[0], values[1]);
     }
 
     private int GetDiceValue(Transform diceTransform)
@@ -411,48 +241,159 @@ public class DiceManager : MonoBehaviour
         return bestValue;
     }
 
-    // Ensure to unsubscribe from events when the object is destroyed
-    void OnDestroy()
+    // ------------------------------------------------------------------
+    //  Server-driven events (run on every peer)
+    // ------------------------------------------------------------------
+    private void HandleTurnState(int seat, int phase)
     {
-        if (rollTime != null)
+        NetworkGameState gs = NetworkGameState.Instance;
+        if (gs == null) return;
+
+        playerController = gs.GetPlayer(seat);
+        SyncAllPlayersArray(gs);
+
+        if (phase == NetworkGameState.PhaseWaitRoll)
         {
-            rollTime.OnTimeOut -= HandleRollTimeOut;
+            isRolling = false;
+            resultSent = false;
+            diceRollElapsed = 0f;
+            if (rollRoutine != null) { StopCoroutine(rollRoutine); rollRoutine = null; }
+
+            ApplyCameraModeAndUI("Main");
+            SetRollButtonVisible(gs.IsMyTurn);
+
+            if (rollTime != null)
+            {
+                if (lastTimerTurn != gs.TurnCounter)
+                {
+                    lastTimerTurn = gs.TurnCounter;
+                    if (playerController != null && !playerController.isBot)
+                        rollTime.StartTimer(gs.RollLimit > 0 ? gs.RollLimit : rollTimeLimit);
+                    else
+                        rollTime.HideTimer();
+                }
+            }
+        }
+        else
+        {
+            SetRollButtonVisible(false);
+            if (rollTime != null) rollTime.HideTimer();
         }
     }
 
-    private void HandleRollTimeOut()
+    private void SyncAllPlayersArray(NetworkGameState gs)
     {
-        if (!isWaitingForInput || isRolling || isProcessingResult) return;
-        if (playerController == null || playerController.isBot) return;
+        if (allPlayers == null || allPlayers.Length != NetworkGameState.MaxSeats)
+            allPlayers = new PlayerController[NetworkGameState.MaxSeats];
+        for (int i = 0; i < NetworkGameState.MaxSeats; i++) allPlayers[i] = gs.GetPlayer(i);
+    }
 
-        isWaitingForInput = false;
-        SetRollButtonVisible(false);
-        SetActionButtonsVisible(false);
+    private void HandleRollStarted(int seat)
+    {
+        NetworkGameState gs = NetworkGameState.Instance;
+        if (gs == null || gs.IsMyTurn) return;
 
         if (GameUIManager.Instance != null)
-        {
-            GameUIManager.Instance.ShowNotification($"{playerController.playerName} ran out of time! Turn passed.");
-        }
-
-        StartTurnRoutine(TimeOutPassTurnRoutine());
+            GameUIManager.Instance.SetCenterTurnMessage($"{gs.GetSeatName(seat)} is rolling...");
     }
 
-    private IEnumerator TimeOutPassTurnRoutine()
+    private void HandleDiceRolled(int seat, int d1, int d2)
     {
-        yield return new WaitForSeconds(1.5f);
-        ReadyForNextTurn();
+        isRolling = false;
+        if (resultRoutine != null) StopCoroutine(resultRoutine);
+        resultRoutine = StartCoroutine(ShowDiceResultsRoutine(d1, d2));
+    }
+
+    private IEnumerator ShowDiceResultsRoutine(int d1, int d2)
+    {
+        DisplayDiceResults(new int[] { d1, d2 });
+        yield return new WaitForSeconds(1.2f);
+        HideDiceResults();
+        resultRoutine = null;
+    }
+
+    private void HandleMoveStarted(int seat, int steps)
+    {
+        ApplyCameraModeAndUI("PlayerFollow", seat);
+    }
+
+    private void HandleGameFinished(int winner, string reason)
+    {
+        SetRollButtonVisible(false);
+        if (rollTime != null) rollTime.HideTimer();
+    }
+
+    // ------------------------------------------------------------------
+    //  Camera + UI
+    // ------------------------------------------------------------------
+    private void ApplyCameraModeAndUI(string mode, int followSeat = -1)
+    {
+        NetworkGameState gs = NetworkGameState.Instance;
+        int seat = followSeat >= 0 ? followSeat : (gs != null ? gs.CurrentSeat : 0);
+        if (seat < 0) seat = 0;
+
+        if (cameraController != null) cameraController.SetCameraMode(mode, seat);
+
+        bool isMainCamera = mode == "Main";
+        PlayerController local = PlayerController.Local;
+        bool showButtons = isMainCamera && local != null && !local.isBot && !local.isBankrupt;
+        SetActionButtonsVisible(showButtons);
+
+        if (GameUIManager.Instance == null) return;
+        GameUIManager.Instance.SetMainCameraMode(isMainCamera);
+
+        if (isMainCamera && gs != null && playerController != null)
+        {
+            string label = gs.IsMyTurn
+                ? $"Your Turn ({playerController.playerName})"
+                : (playerController.isBot ? $"Turn: {playerController.playerName} (AI)" : $"Turn: {playerController.playerName}");
+            GameUIManager.Instance.SetCenterTurnMessage(label);
+            GameUIManager.Instance.ShowOtherPlayersIPPanel(allPlayers);
+        }
+        else if (!isMainCamera)
+        {
+            GameUIManager.Instance.HideCenterTurnMessage();
+            GameUIManager.Instance.HideOtherPlayersIPPanel();
+            GameUIManager.Instance.HideUpgradePanel();
+        }
+    }
+
+    private void SetActionButtonsVisible(bool visible)
+    {
+        if (playerActionsAndTabUI == null) playerActionsAndTabUI = Object.FindAnyObjectByType<PlayerActionsAndTabUI>();
+        if (playerActionsAndTabUI == null) return;
+
+        if (playerActionsAndTabUI.propertiesButton != null)
+            playerActionsAndTabUI.propertiesButton.gameObject.SetActive(visible);
+        if (playerActionsAndTabUI.tradeButton != null)
+            playerActionsAndTabUI.tradeButton.gameObject.SetActive(visible);
+
+        if (!visible)
+        {
+            if (playerActionsAndTabUI.myPropertiesPanel != null) playerActionsAndTabUI.myPropertiesPanel.SetActive(false);
+            if (playerActionsAndTabUI.tradePanel != null) playerActionsAndTabUI.tradePanel.SetActive(false);
+        }
+    }
+
+    private void SetRollButtonVisible(bool visible)
+    {
+        if (GameUIManager.Instance != null && GameUIManager.Instance.rollDiceButton != null)
+        {
+            GameUIManager.Instance.rollDiceButton.gameObject.SetActive(visible);
+            GameUIManager.Instance.SetRollButtonInteractable(visible);
+        }
     }
 
     private void DisplayDiceResults(int[] diceValues)
     {
         if (diceResultImages == null || diceFaceSprites == null || diceFaceSprites.Length < 6) return;
 
-        for (int i = 0; i < diceResultImages.Length && i < diceValues.Length; i++)
+        for (int i = 0; i < diceResultImages.Length; i++)
         {
-            int value = diceValues[i];
-            if (diceResultImages[i] != null && value >= 1 && value <= 6)
+            if (diceResultImages[i] == null) continue;
+            if (i < diceValues.Length && diceValues[i] >= 1 && diceValues[i] <= 6)
             {
-                diceResultImages[i].sprite = diceFaceSprites[value - 1];
+                diceResultImages[i].sprite = diceFaceSprites[diceValues[i] - 1];
                 diceResultImages[i].gameObject.SetActive(true);
             }
             else
@@ -462,5 +403,16 @@ public class DiceManager : MonoBehaviour
         }
     }
 
-    private struct FaceMap { public Vector3 dir; public int val; }
+    private void HideDiceResults()
+    {
+        if (diceResultImages == null) return;
+        for (int i = 0; i < diceResultImages.Length; i++)
+            if (diceResultImages[i] != null) diceResultImages[i].gameObject.SetActive(false);
+    }
+
+    /// <summary>Compatibility: turn order is server-driven now. Does nothing on clients.</summary>
+    public void ReadyForNextTurn() { }
+
+    /// <summary>Compatibility with old call sites.</summary>
+    public void StartTurn() { }
 }

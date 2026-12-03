@@ -4,6 +4,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.EventSystems;
 using TMPro;
 
+/// <summary>Click a tile on the board to see info / build or upgrade. All changes are server requests.</summary>
 public class TileClickUpgradeUI : MonoBehaviour
 {
     public static TileClickUpgradeUI Instance { get; private set; }
@@ -34,13 +35,9 @@ public class TileClickUpgradeUI : MonoBehaviour
             Destroy(gameObject);
             return;
         }
-
         Instance = this;
 
-        if (upgradePanel != null)
-        {
-            upgradePanel.SetActive(false);
-        }
+        if (upgradePanel != null) upgradePanel.SetActive(false);
 
         if (upgradeButton != null)
         {
@@ -55,6 +52,15 @@ public class TileClickUpgradeUI : MonoBehaviour
         }
     }
 
+    private void OnEnable() { NetworkGameState.OnStateChanged += HandleStateChanged; }
+    private void OnDisable() { NetworkGameState.OnStateChanged -= HandleStateChanged; }
+    private void OnDestroy() { if (Instance == this) Instance = null; }
+
+    private void HandleStateChanged()
+    {
+        if (upgradePanel != null && upgradePanel.activeSelf && selectedTile != null) RefreshUI();
+    }
+
     private void Update()
     {
         if ((upgradePanel != null && upgradePanel.activeSelf) ||
@@ -65,28 +71,15 @@ public class TileClickUpgradeUI : MonoBehaviour
         }
 
         Mouse mouse = Mouse.current ?? InputSystem.GetDevice<Mouse>();
-        if (mouse == null || !mouse.leftButton.wasPressedThisFrame)
-        {
-            return;
-        }
-
-        if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
-        {
-            return;
-        }
+        if (mouse == null || !mouse.leftButton.wasPressedThisFrame) return;
+        if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
 
         Camera cam = ResolveCamera();
-        if (cam == null)
-        {
-            return;
-        }
+        if (cam == null) return;
 
         Ray ray = cam.ScreenPointToRay(mouse.position.ReadValue());
         RaycastHit[] hits = Physics.RaycastAll(ray, 500f);
-        if (hits == null || hits.Length == 0)
-        {
-            return;
-        }
+        if (hits == null || hits.Length == 0) return;
 
         System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
 
@@ -106,12 +99,8 @@ public class TileClickUpgradeUI : MonoBehaviour
         bool unowned = string.IsNullOrEmpty(clickedTile.ownerName);
         if (unowned && TileBuyUI.Instance != null && TileBuyUI.Instance.buyPanel != null)
         {
-            PlayerController buyer = TileBuyUI.Instance.ResolveBuyerForTile(clickedTile);
-            TileBuyUI.Instance.OpenForTile(clickedTile, buyer);
-            if (TileBuyUI.Instance.buyPanel.activeSelf)
-            {
-                return;
-            }
+            TileBuyUI.Instance.OpenForTile(clickedTile, PlayerController.Local);
+            if (TileBuyUI.Instance.buyPanel.activeSelf) return;
         }
 
         OpenForTile(clickedTile);
@@ -119,130 +108,37 @@ public class TileClickUpgradeUI : MonoBehaviour
 
     private Camera ResolveCamera()
     {
-        if (targetCamera != null && targetCamera.isActiveAndEnabled)
-        {
-            return targetCamera;
-        }
-
-        if (Camera.main != null && Camera.main.isActiveAndEnabled)
-        {
-            return Camera.main;
-        }
+        if (targetCamera != null && targetCamera.isActiveAndEnabled) return targetCamera;
+        if (Camera.main != null && Camera.main.isActiveAndEnabled) return Camera.main;
 
         Camera[] cams = Camera.allCameras;
-        if (cams != null && cams.Length > 0)
-        {
-            return cams[0];
-        }
-
-        return null;
+        return (cams != null && cams.Length > 0) ? cams[0] : null;
     }
 
-    private PlayerController ResolveActivePlayer()
+    private bool OwnsCompletedZone(TileData tile)
     {
-        if (selectedTile != null && !string.IsNullOrEmpty(selectedTile.ownerName))
-        {
-            PlayerController[] all = Object.FindObjectsByType<PlayerController>();
-            foreach (PlayerController p in all)
-            {
-                if (p != null && p.playerName == selectedTile.ownerName)
-                {
-                    return p;
-                }
-            }
-        }
-
-        DiceManager diceManager = Object.FindAnyObjectByType<DiceManager>();
-        if (diceManager != null && diceManager.playerController != null && !diceManager.playerController.isBot)
-        {
-            return diceManager.playerController;
-        }
-
-        PlayerController[] players = Object.FindObjectsByType<PlayerController>();
-        if (players != null)
-        {
-            foreach (PlayerController p in players)
-            {
-                if (p != null && p.playerName == "Me")
-                {
-                    return p;
-                }
-            }
-            if (players.Length > 0)
-            {
-                return players[0];
-            }
-        }
-
-        return null;
-    }
-
-    private bool OwnsCompletedZone(PlayerController player, TileData tile)
-    {
-        if (tile == null) return false;
-
-        if (!string.IsNullOrEmpty(tile.ownerName) && tile.IsDistrictCompletedByOwner(tile.ownerName))
-        {
-            return true;
-        }
-
-        if (player == null) return false;
-
-        string zoneKey = tile.GetDistrictKey();
-        if (string.IsNullOrEmpty(zoneKey)) return false;
-
-        if (!string.IsNullOrEmpty(tile.colorGroup) && player.PlayerHasMonopoly(tile.colorGroup))
-        {
-            return true;
-        }
-
-        TileData[] allTiles = Object.FindObjectsByType<TileData>();
-        bool foundAnyInZone = false;
-
-        foreach (TileData t in allTiles)
-        {
-            if (t == null || t.tileType != TileType.CulturalBuilding) continue;
-            if (t.GetDistrictKey() == zoneKey)
-            {
-                foundAnyInZone = true;
-                if (t.ownerName != player.playerName)
-                {
-                    return false;
-                }
-            }
-        }
-
-        return foundAnyInZone;
+        NetworkGameState gs = NetworkGameState.Instance;
+        if (gs == null || tile == null) return false;
+        int me = gs.LocalSeat;
+        return me >= 0 && gs.OwnerSeatOf(tile.boardIndex) == me && gs.ZoneCompletedBySeat(me, tile);
     }
 
     public void OpenForTile(TileData tile)
     {
-        if (tile == null || tile.tileType != TileType.CulturalBuilding)
-        {
-            return;
-        }
+        if (tile == null || tile.tileType != TileType.CulturalBuilding) return;
 
         selectedTile = tile;
-        activePlayer = ResolveActivePlayer();
+        activePlayer = PlayerController.Local;
 
-        if (TileBuyUI.Instance != null && TileBuyUI.Instance.buyPanel != null)
-        {
-            TileBuyUI.Instance.buyPanel.SetActive(false);
-        }
+        if (TileBuyUI.Instance != null && TileBuyUI.Instance.buyPanel != null) TileBuyUI.Instance.buyPanel.SetActive(false);
 
         if (GameUIManager.Instance != null)
         {
             GameUIManager.Instance.HideEventCard();
-            if (GameUIManager.Instance.buyPanel != null)
-            {
-                GameUIManager.Instance.buyPanel.SetActive(false);
-            }
+            if (GameUIManager.Instance.buyPanel != null) GameUIManager.Instance.buyPanel.SetActive(false);
         }
 
-        if (CardEventUI.Instance != null)
-        {
-            CardEventUI.Instance.Dismiss();
-        }
+        if (CardEventUI.Instance != null) CardEventUI.Instance.Dismiss();
 
         if (upgradePanel != null)
         {
@@ -256,34 +152,26 @@ public class TileClickUpgradeUI : MonoBehaviour
     public void HidePanel()
     {
         selectedTile = null;
-
-        if (upgradePanel != null)
-        {
-            upgradePanel.SetActive(false);
-        }
+        if (upgradePanel != null) upgradePanel.SetActive(false);
     }
 
     private void RefreshUI()
     {
-        if (selectedTile == null)
-        {
-            return;
-        }
+        if (selectedTile == null) return;
+        NetworkGameState gs = NetworkGameState.Instance;
 
         int nextCost = selectedTile.GetNextUpgradeCost();
         int cost = nextCost > 0 ? nextCost : 150;
         bool isMaxLevel = selectedTile.buildingLevel >= 3;
+        bool mine = activePlayer != null && selectedTile.ownerName == activePlayer.playerName;
         bool hasEnoughIP = activePlayer != null && activePlayer.currentIP >= cost;
-        bool zoneOk = !requireCompletedDistrictToUpgrade || OwnsCompletedZone(activePlayer, selectedTile);
+        bool zoneOk = !requireCompletedDistrictToUpgrade || OwnsCompletedZone(selectedTile);
         bool hasBuilding = selectedTile.buildingLevel >= 1;
+        bool movingNow = gs != null && gs.IsMyTurn && (gs.Phase == NetworkGameState.PhaseMoving || gs.Phase == NetworkGameState.PhaseLanding);
         string zoneLabel = selectedTile.GetDistrictKey();
 
         if (titleText != null)
-        {
-            titleText.text = string.IsNullOrEmpty(selectedTile.tileName)
-                ? $"Tile {selectedTile.tileIndex} ({zoneLabel})"
-                : selectedTile.tileName;
-        }
+            titleText.text = string.IsNullOrEmpty(selectedTile.tileName) ? $"Tile {selectedTile.tileIndex} ({zoneLabel})" : selectedTile.tileName;
 
         if (infoText != null)
         {
@@ -293,87 +181,23 @@ public class TileClickUpgradeUI : MonoBehaviour
         }
 
         if (upgradeButton != null)
-        {
-            upgradeButton.interactable = !isMaxLevel && hasEnoughIP && zoneOk;
-        }
+            upgradeButton.interactable = mine && !isMaxLevel && hasEnoughIP && zoneOk && !movingNow;
 
         if (upgradeButtonText != null)
         {
-            if (!zoneOk)
-            {
-                upgradeButtonText.text = "Need Full Zone";
-            }
-            else if (isMaxLevel)
-            {
-                upgradeButtonText.text = "Max Level (Lv.3)";
-            }
-            else if (!hasEnoughIP)
-            {
-                upgradeButtonText.text = $"Need {cost} IP";
-            }
-            else if (!hasBuilding)
-            {
-                upgradeButtonText.text = $"Buy Lv.1 ({cost} IP)";
-            }
-            else
-            {
-                upgradeButtonText.text = $"Upgrade ({cost} IP)";
-            }
+            if (!mine) upgradeButtonText.text = "Not your property";
+            else if (!zoneOk) upgradeButtonText.text = "Need Full Zone";
+            else if (isMaxLevel) upgradeButtonText.text = "Max Level (Lv.3)";
+            else if (movingNow) upgradeButtonText.text = "Finish your move first";
+            else if (!hasEnoughIP) upgradeButtonText.text = $"Need {cost} IP";
+            else if (!hasBuilding) upgradeButtonText.text = $"Buy Lv.1 ({cost} IP)";
+            else upgradeButtonText.text = $"Upgrade ({cost} IP)";
         }
     }
 
     private void OnClickUpgradeOrBuyBuilding()
     {
-        if (selectedTile == null)
-        {
-            return;
-        }
-
-        if (activePlayer == null)
-        {
-            activePlayer = ResolveActivePlayer();
-        }
-
-        if (activePlayer == null || selectedTile.buildingLevel >= 3)
-        {
-            return;
-        }
-
-        if (requireCompletedDistrictToUpgrade && !OwnsCompletedZone(activePlayer, selectedTile))
-        {
-            return;
-        }
-
-        int nextCost = selectedTile.GetNextUpgradeCost();
-        int cost = nextCost > 0 ? nextCost : 150;
-        if (activePlayer.currentIP < cost)
-        {
-            return;
-        }
-
-        activePlayer.currentIP -= cost;
-
-        if (string.IsNullOrEmpty(selectedTile.ownerName))
-        {
-            selectedTile.ownerName = activePlayer.playerName;
-        }
-
-        if (selectedTile.buildingLevel <= 0)
-        {
-            selectedTile.buildingLevel = 1;
-            selectedTile.SpawnOwnBuildingForCurrentLevel();
-            selectedTile.RefreshTileUI();
-        }
-        else
-        {
-            selectedTile.UpgradeBuilding(activePlayer.playerColor);
-        }
-
-        if (GameUIManager.Instance != null)
-        {
-            GameUIManager.Instance.UpdatePlayerHUD(activePlayer.playerName, activePlayer.currentIP);
-        }
-
-        RefreshUI();
+        if (selectedTile == null || NetworkGameState.Instance == null) return;
+        NetworkGameState.Instance.RequestBuild(selectedTile);
     }
 }
