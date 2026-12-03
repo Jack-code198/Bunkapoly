@@ -108,6 +108,62 @@ public class PlayerActionsAndTabUI : MonoBehaviour
         }
     }
 
+    private void OnEnable()
+    {
+        NetworkGameState.OnGameFinished += HandleNetGameFinished;
+        NetworkGameState.OnSeatEliminated += HandleNetSeatEliminated;
+        NetworkGameState.OnStateChanged += HandleNetStateChanged;
+    }
+
+    private void OnDisable()
+    {
+        NetworkGameState.OnGameFinished -= HandleNetGameFinished;
+        NetworkGameState.OnSeatEliminated -= HandleNetSeatEliminated;
+        NetworkGameState.OnStateChanged -= HandleNetStateChanged;
+    }
+
+    private void OnDestroy()
+    {
+        if (Instance == this) Instance = null;
+    }
+
+    private void HandleNetStateChanged()
+    {
+        if (pendingTradesPanel != null && pendingTradesPanel.activeSelf) RefreshPendingTradesList();
+        RefreshPendingTradesButtonLabel();
+    }
+
+    private void HandleNetSeatEliminated(int seat, string reason)
+    {
+        NetworkGameState gs = NetworkGameState.Instance;
+        if (gs == null || gameEnded) return;
+        if (seat == gs.LocalSeat && !gs.GameEnded)
+        {
+            // I'm out, the others keep playing.
+            TriggerDefeat(reason, false);
+        }
+        RefreshTabPanel();
+    }
+
+    private void HandleNetGameFinished(int winnerSeat, string reason)
+    {
+        NetworkGameState gs = NetworkGameState.Instance;
+        if (gs == null) return;
+
+        int me = gs.LocalSeat;
+        if (winnerSeat >= 0 && winnerSeat == me)
+        {
+            gameEnded = false; // allow upgrade from "eliminated" card (cannot happen) / first card
+            TriggerVictory(gs.GetPlayer(me), reason);
+        }
+        else
+        {
+            string who = winnerSeat >= 0 ? $"{gs.GetSeatName(winnerSeat)} wins: {reason}" : reason;
+            gameEnded = false; // always show the final result card, even if I was eliminated earlier
+            TriggerDefeat(who, true);
+        }
+    }
+
     private void Awake()
     {
         if (Instance != null && Instance != this)
@@ -929,83 +985,17 @@ public class PlayerActionsAndTabUI : MonoBehaviour
         }
     }
 
+    /// <summary>Win/lose is decided on the server. Kept so old call sites compile; this only refreshes the UI.</summary>
     public void CheckGameWinLoseConditions()
     {
-        if (gameEnded) return;
-
-        ResolvePlayers();
-        PlayerController me = currentPlayer;
-        if (me == null) return;
-
-        if (me.currentIP <= loseAtOrBelowIP)
-        {
-            HandlePlayerBankrupt(me);
-            TriggerDefeat($"Bankrupt ({me.currentIP} IP <= {loseAtOrBelowIP} IP)");
-            return;
-        }
-
-        int districtsCount = CountCompletedDistricts(me);
-        int lv3Count = CountLv3Buildings(me);
-
-        List<string> metReasons = new List<string>();
-        if (me.currentIP >= targetWinIP)
-            metReasons.Add($"Reached {me.currentIP:N0} IP (Goal: {targetWinIP:N0})");
-        if (districtsCount >= targetWinDistricts)
-            metReasons.Add($"Full Zones {districtsCount}/{targetWinDistricts}");
-        if (lv3Count >= targetWinMaxLevelBuildings)
-            metReasons.Add($"Lv.3 Buildings {lv3Count}/{targetWinMaxLevelBuildings}");
-
-        if (metReasons.Count > 0)
-        {
-            TriggerVictory(me, string.Join(" | ", metReasons));
-            return;
-        }
-
-        foreach (PlayerController bot in otherPlayers)
-        {
-            if (bot == null) continue;
-            int botDistricts = CountCompletedDistricts(bot);
-            int botLv3 = CountLv3Buildings(bot);
-            if (bot.currentIP >= targetWinIP || botDistricts >= targetWinDistricts || botLv3 >= targetWinMaxLevelBuildings)
-            {
-                TriggerDefeat($"{bot.playerName} achieved a Win Condition first.");
-                return;
-            }
-        }
+        RefreshTabPanel();
     }
 
     public void SurrenderPlayer(PlayerController player)
     {
-        if (player == null || gameEnded) return;
-        Debug.Log($"[Game Mechanics] Player {player.playerName} has surrendered!");
-
-        HandlePlayerBankrupt(player);
-        if (!player.isBot || player == currentPlayer)
-        {
-            TriggerDefeat($"{player.playerName} surrendered.");
-        }
-        else
-        {
-            RefreshTabPanel();
-        }
-    }
-
-    private void HandlePlayerBankrupt(PlayerController player)
-    {
-        if (player == null) return;
-
-        TileData[] allTiles = UnityEngine.Object.FindObjectsByType<TileData>();
-        foreach (TileData tile in allTiles)
-        {
-            if (tile != null && tile.ownerName == player.playerName)
-            {
-                tile.SetPropertyOwner("", Color.white);
-                tile.buildingLevel = 0;
-                tile.ClearOwnBuilding();
-            }
-        }
-
-        Debug.Log($"[Game Mechanics] Player {player.playerName} is Bankrupt / Eliminated.");
+        NetworkGameState gs = NetworkGameState.Instance;
+        if (gs == null || player == null || player != PlayerController.Local) return;
+        gs.RequestSurrender();
     }
 
     private void TriggerVictory(PlayerController winner, string reason)
@@ -1013,28 +1003,19 @@ public class PlayerActionsAndTabUI : MonoBehaviour
         if (gameEnded) return;
         gameEnded = true;
 
-        if (objectiveText != null)
-        {
-            objectiveText.text = $"YOU WIN! {reason}";
-        }
-
+        if (objectiveText != null) objectiveText.text = $"YOU WIN! {reason}";
         ShowEndGameCard(true, "YOU WIN", reason, winner);
-        Time.timeScale = 0f;
     }
 
-    private void TriggerDefeat(string reason)
+    private void TriggerDefeat(string reason, bool matchOver = true)
     {
         if (gameEnded) return;
         gameEnded = true;
 
-        if (objectiveText != null)
-        {
-            objectiveText.text = $"YOU LOSE! {reason}";
-        }
+        if (objectiveText != null) objectiveText.text = $"YOU LOSE! {reason}";
 
         ResolvePlayers();
         ShowEndGameCard(false, "YOU LOSE", reason, currentPlayer);
-        Time.timeScale = 0f;
     }
 
     private void ShowEndGameCard(bool win, string title, string reason, PlayerController statsPlayer)
@@ -1272,11 +1253,8 @@ public class PlayerActionsAndTabUI : MonoBehaviour
     public void BackToMapMenu()
     {
         StopAllCoroutines();
-        Time.timeScale = 1f;
         gameEnded = false;
-
-        string targetScene = string.IsNullOrWhiteSpace(mapSelectionSceneName) ? "MapSelection" : mapSelectionSceneName.Trim();
-        SceneManager.LoadScene(targetScene);
+        NetworkGameState.LeaveMatchToMenu(mapSelectionSceneName);
     }
 
     public void RestartMatch()
@@ -1286,37 +1264,14 @@ public class PlayerActionsAndTabUI : MonoBehaviour
 
     public int CountCompletedDistricts(PlayerController owner)
     {
-        if (owner == null) return 0;
-        HashSet<string> completedDistricts = new HashSet<string>();
-        TileData[] allTiles = UnityEngine.Object.FindObjectsByType<TileData>();
-
-        foreach (TileData t in allTiles)
-        {
-            if (t != null && t.tileType == TileType.CulturalBuilding && !string.IsNullOrEmpty(t.ownerName))
-            {
-                if (t.ownerName == owner.playerName && t.IsDistrictCompletedByOwner(owner.playerName))
-                {
-                    string districtKey = t.GetDistrictKey();
-                    if (!string.IsNullOrEmpty(districtKey)) completedDistricts.Add(districtKey);
-                }
-            }
-        }
-        return completedDistricts.Count;
+        NetworkGameState gs = NetworkGameState.Instance;
+        return (gs == null || owner == null) ? 0 : gs.CountCompletedZones(owner.playerID);
     }
 
     public int CountLv3Buildings(PlayerController owner)
     {
-        if (owner == null) return 0;
-        int count = 0;
-        TileData[] allTiles = UnityEngine.Object.FindObjectsByType<TileData>();
-        foreach (TileData t in allTiles)
-        {
-            if (t != null && t.tileType == TileType.CulturalBuilding && t.ownerName == owner.playerName && t.buildingLevel >= 3)
-            {
-                count++;
-            }
-        }
-        return count;
+        NetworkGameState gs = NetworkGameState.Instance;
+        return (gs == null || owner == null) ? 0 : gs.CountLevel3(owner.playerID);
     }
 
     public void SetBuyPanelVisible(bool visible)
@@ -1338,19 +1293,17 @@ public class PlayerActionsAndTabUI : MonoBehaviour
 
     private void ResolvePlayers()
     {
-        PlayerController[] allPlayers = UnityEngine.Object.FindObjectsByType<PlayerController>();
         otherPlayers.Clear();
-        currentPlayer = null;
-        if (allPlayers == null || allPlayers.Length == 0) return;
+        currentPlayer = PlayerController.Local;
 
-        foreach (PlayerController p in allPlayers)
-        {
-            if (p != null && p.playerName == "Me") { currentPlayer = p; break; }
-        }
-        if (currentPlayer == null) currentPlayer = allPlayers[0];
+        NetworkGameState gs = NetworkGameState.Instance;
+        if (gs == null) return;
 
-        foreach (PlayerController p in allPlayers)
+        if (currentPlayer == null && gs.LocalSeat >= 0) currentPlayer = gs.GetPlayer(gs.LocalSeat);
+
+        for (int s = 0; s < gs.SeatCount; s++)
         {
+            PlayerController p = gs.GetPlayer(s);
             if (p != null && p != currentPlayer) otherPlayers.Add(p);
         }
     }
@@ -1359,7 +1312,7 @@ public class PlayerActionsAndTabUI : MonoBehaviour
     {
         List<TileData> result = new List<TileData>();
         if (owner == null) return result;
-        TileData[] allTiles = UnityEngine.Object.FindObjectsByType<TileData>();
+        TileData[] allTiles = TileData.All.ToArray();
         if (allTiles == null) return result;
 
         foreach (TileData t in allTiles)
@@ -1486,7 +1439,7 @@ public class PlayerActionsAndTabUI : MonoBehaviour
     {
         ResolvePlayers();
         PlayerController target = GetSelectedTargetPlayer();
-        if (currentPlayer == null || target == null)
+        if (currentPlayer == null || target == null || TradeManager.Instance == null)
         {
             if (tradeStatusText != null) tradeStatusText.text = "No valid target player.";
             return;
@@ -1514,71 +1467,18 @@ public class PlayerActionsAndTabUI : MonoBehaviour
             return;
         }
 
-        if (ipDelta > 0 && currentPlayer.currentIP < ipDelta)
-        {
-            if (tradeStatusText != null) tradeStatusText.text = "Not enough IP.";
-            return;
-        }
+        // ipDelta > 0: I pay; ipDelta < 0: I ask for IP.
+        int giveIP = ipDelta > 0 ? ipDelta : 0;
+        int askIP = ipDelta < 0 ? -ipDelta : 0;
 
-        if (ipDelta < 0 && target.currentIP < Mathf.Abs(ipDelta))
-        {
-            if (tradeStatusText != null) tradeStatusText.text = $"{target.playerName} lacks IP.";
-            return;
-        }
+        bool sent = TradeManager.Instance.SendCounterOffer(
+            currentPlayer, target, giveIP, askIP,
+            myOfferTile != null ? new List<TileData> { myOfferTile } : null,
+            targetOfferTile != null ? new List<TileData> { targetOfferTile } : null,
+            0, out string msg);
 
-        bool anySuccess = false;
-
-        if (myOfferTile != null && TradeManager.Instance != null)
-        {
-            if (TradeManager.Instance.ExecutePropertyTrade(currentPlayer, target, myOfferTile, 0))
-            {
-                anySuccess = true;
-            }
-        }
-
-        if (targetOfferTile != null && TradeManager.Instance != null)
-        {
-            if (TradeManager.Instance.ExecutePropertyTrade(target, currentPlayer, targetOfferTile, 0))
-            {
-                anySuccess = true;
-            }
-        }
-
-        if (ipDelta != 0)
-        {
-            if (ipDelta > 0)
-            {
-                currentPlayer.currentIP -= ipDelta;
-                target.currentIP += ipDelta;
-            }
-            else
-            {
-                int absIp = Mathf.Abs(ipDelta);
-                target.currentIP -= absIp;
-                currentPlayer.currentIP += absIp;
-            }
-            anySuccess = true;
-        }
-
-        if (anySuccess)
-        {
-            if (GameUIManager.Instance != null)
-            {
-                GameUIManager.Instance.UpdatePlayerHUD(currentPlayer.playerName, currentPlayer.currentIP);
-                GameUIManager.Instance.UpdatePlayerHUD(target.playerName, target.currentIP);
-            }
-
-            RefreshMyPropertiesPanel();
-            RefreshTabPanel();
-            CheckGameWinLoseConditions();
-
-            if (tradeStatusText != null) tradeStatusText.text = "Trade completed!";
-            SetupTradeOptions();
-        }
-        else if (tradeStatusText != null)
-        {
-            tradeStatusText.text = "Trade failed.";
-        }
+        if (tradeStatusText != null) tradeStatusText.text = msg;
+        if (sent) SetupTradeOptions();
     }
 
     [ContextMenu("Test: Add a Pending Trade")]
@@ -1608,6 +1508,6 @@ public class PlayerActionsAndTabUI : MonoBehaviour
     {
         gameEnded = false;
         ResolvePlayers();
-        TriggerDefeat("Bankrupt (0 IP <= 0 IP)");
+        TriggerDefeat("Bankrupt (0 IP <= 0 IP)", true);
     }
 }

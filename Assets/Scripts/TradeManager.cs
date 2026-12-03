@@ -5,8 +5,9 @@ using UnityEngine.UI;
 using TMPro;
 
 /// <summary>
-/// Handles trade execution, property transfers, IP settlements, status events,
-/// player/property queries, selective player profile avatars, and bot-initiated trade requests.
+/// Client-side trade facade + avatar lookup. Trades are validated and executed ONLY on the server
+/// (NetworkGameState). This class sends the requests, exposes player / property queries and
+/// resolves avatars (local profile, synced custom avatars of remote players, inspector avatars for bots).
 /// </summary>
 public class TradeManager : MonoBehaviour
 {
@@ -19,7 +20,7 @@ public class TradeManager : MonoBehaviour
         public Sprite avatarSprite;
     }
 
-    [Header("Player Profile Avatars (Other Players Only; 'Me' is auto-synced)")]
+    [Header("Avatars for Bots / names without a synced photo (e.g. 'Bot 1')")]
     public List<PlayerAvatarProfile> playerProfileAvatars = new List<PlayerAvatarProfile>();
 
     private readonly Dictionary<string, Sprite> runtimeAvatarLookup =
@@ -37,100 +38,43 @@ public class TradeManager : MonoBehaviour
             return;
         }
         Instance = this;
-
         RebuildAvatarLookupFromInspector();
-        SyncLocalProfileAvatarFromSession();
-    }
-
-    private void Start()
-    {
-        SyncConfiguredAvatarsToHUDAndTrade();
     }
 
     private void OnEnable()
     {
-        MatchSessionData.OnProfileUpdated += HandleSessionProfileUpdated;
-        SyncLocalProfileAvatarFromSession();
+        MatchSessionData.OnProfileUpdated += HandleAvatarSourcesChanged;
+        RoomPlayerState.OnAnyPlayerStateUpdated += HandleAvatarSourcesChanged;
     }
 
     private void OnDisable()
     {
-        MatchSessionData.OnProfileUpdated -= HandleSessionProfileUpdated;
+        MatchSessionData.OnProfileUpdated -= HandleAvatarSourcesChanged;
+        RoomPlayerState.OnAnyPlayerStateUpdated -= HandleAvatarSourcesChanged;
     }
 
-    private void HandleSessionProfileUpdated()
+    private void OnDestroy()
     {
-        SyncLocalProfileAvatarFromSession();
+        if (Instance == this) Instance = null;
     }
 
-    private static bool IsLocalPlayerName(string name)
+    private void HandleAvatarSourcesChanged()
     {
-        if (string.IsNullOrWhiteSpace(name)) return false;
-        string clean = name.Trim();
-        if (string.Equals(clean, "Me", StringComparison.OrdinalIgnoreCase)) return true;
+        if (GameUIManager.Instance != null) GameUIManager.Instance.RefreshAllPlayerHUDs();
+        if (TradePanelUI.Instance != null) TradePanelUI.Instance.RefreshAllPlayerAvatars();
 
-        string sessionName = MatchSessionData.PlayerName;
-        return !string.IsNullOrWhiteSpace(sessionName) &&
-               string.Equals(clean, sessionName.Trim(), StringComparison.OrdinalIgnoreCase);
-    }
-
-    public void SyncLocalProfileAvatarFromSession()
-    {
-        Sprite sessionSprite = MatchSessionData.GetAvatarSprite();
-        if (sessionSprite == null) return;
-
-        string savedName = MatchSessionData.PlayerName;
-        runtimeAvatarLookup["Me"] = sessionSprite;
-        if (!string.IsNullOrWhiteSpace(savedName))
+        NetworkGameState gs = NetworkGameState.Instance;
+        if (gs == null) return;
+        for (int s = 0; s < gs.SeatCount; s++)
         {
-            runtimeAvatarLookup[savedName.Trim()] = sessionSprite;
-        }
-
-        SyncLocalAvatarToUI(sessionSprite, savedName);
-    }
-
-    private void SyncLocalAvatarToUI(Sprite sessionSprite, string savedName)
-    {
-        if (sessionSprite == null) return;
-
-        PlayerAvatarHoverTooltip[] tooltips = FindObjectsByType<PlayerAvatarHoverTooltip>(FindObjectsInactive.Include);
-        foreach (PlayerAvatarHoverTooltip tip in tooltips)
-        {
-            if (tip == null) continue;
-            string tipName = tip.InferExpectedPlayerName();
-            bool isLocal = IsLocalPlayerName(tipName) ||
-                           (tip.targetPlayer != null && (!tip.targetPlayer.isBot || IsLocalPlayerName(tip.targetPlayer.playerName)));
-
-            if (isLocal)
-            {
-                Image img = tip.avatarImage != null ? tip.avatarImage : tip.GetComponent<Image>();
-                if (img != null)
-                {
-                    img.sprite = sessionSprite;
-                    img.color = Color.white;
-                    img.type = Image.Type.Simple;
-                    img.preserveAspect = true;
-                }
-            }
-        }
-
-        if (GameUIManager.Instance != null)
-        {
-            GameUIManager.Instance.RefreshAllPlayerHUDs();
-        }
-
-        if (TradePanelUI.Instance != null)
-        {
-            TradePanelUI.Instance.RefreshAllPlayerAvatars();
-        }
-
-        OnPlayerAvatarChanged?.Invoke("Me", sessionSprite);
-        if (!string.IsNullOrWhiteSpace(savedName))
-        {
-            OnPlayerAvatarChanged?.Invoke(savedName.Trim(), sessionSprite);
+            Sprite sp = gs.GetSeatAvatar(s);
+            if (sp != null) OnPlayerAvatarChanged?.Invoke(gs.GetSeatName(s), sp);
         }
     }
 
+    // ------------------------------------------------------------------
+    //  Avatars
+    // ------------------------------------------------------------------
     private void RebuildAvatarLookupFromInspector()
     {
         runtimeAvatarLookup.Clear();
@@ -138,147 +82,36 @@ public class TradeManager : MonoBehaviour
 
         foreach (PlayerAvatarProfile profile in playerProfileAvatars)
         {
-            if (profile == null) continue;
-            if (string.IsNullOrWhiteSpace(profile.playerName)) continue;
-
-            string key = profile.playerName.Trim();
-            if (IsLocalPlayerName(key)) continue;
-
-            if (profile.avatarSprite != null)
-            {
-                runtimeAvatarLookup[key] = profile.avatarSprite;
-            }
+            if (profile == null || string.IsNullOrWhiteSpace(profile.playerName) || profile.avatarSprite == null) continue;
+            runtimeAvatarLookup[profile.playerName.Trim()] = profile.avatarSprite;
         }
     }
 
-    /// <summary>
-    /// Only syncs entries that have a non-empty Player Name (excluding Me) and a valid Avatar Sprite.
-    /// Players without a configured entry/sprite are left untouched.
-    /// </summary>
-    public void SyncConfiguredAvatarsToHUDAndTrade()
-    {
-        RebuildAvatarLookupFromInspector();
-
-        foreach (KeyValuePair<string, Sprite> kv in runtimeAvatarLookup)
-        {
-            string targetName = kv.Key;
-            Sprite sp = kv.Value;
-            if (string.IsNullOrWhiteSpace(targetName) || sp == null || IsLocalPlayerName(targetName)) continue;
-
-            ApplySpriteToMatchingTooltips(targetName, sp);
-            ApplySpriteToMatchingNameRows(targetName, sp);
-        }
-
-        if (GameUIManager.Instance != null)
-        {
-            GameUIManager.Instance.RefreshAllPlayerHUDs();
-        }
-
-        if (TradePanelUI.Instance != null)
-        {
-            TradePanelUI.Instance.RefreshAllPlayerAvatars();
-        }
-    }
-
-    private void ApplySpriteToMatchingTooltips(string targetName, Sprite sp)
-    {
-        PlayerAvatarHoverTooltip[] tooltips = FindObjectsByType<PlayerAvatarHoverTooltip>(FindObjectsInactive.Include);
-        foreach (PlayerAvatarHoverTooltip tip in tooltips)
-        {
-            if (tip == null) continue;
-
-            string inferred = tip.InferExpectedPlayerName();
-            string ctrlName = tip.targetPlayer != null ? tip.targetPlayer.playerName : "";
-
-            bool matched = (!string.IsNullOrWhiteSpace(inferred) && string.Equals(inferred.Trim(), targetName, StringComparison.OrdinalIgnoreCase)) ||
-                           (!string.IsNullOrWhiteSpace(ctrlName) && string.Equals(ctrlName.Trim(), targetName, StringComparison.OrdinalIgnoreCase));
-
-            if (!matched) continue;
-
-            Image img = tip.avatarImage != null ? tip.avatarImage : tip.GetComponent<Image>();
-            if (img != null)
-            {
-                img.sprite = sp;
-                img.color = Color.white;
-                img.type = Image.Type.Simple;
-                img.preserveAspect = true;
-            }
-        }
-    }
-
-    private void ApplySpriteToMatchingNameRows(string targetName, Sprite sp)
-    {
-        TMP_Text[] allTexts = FindObjectsByType<TMP_Text>(FindObjectsInactive.Include);
-        foreach (TMP_Text tmp in allTexts)
-        {
-            if (tmp == null || string.IsNullOrWhiteSpace(tmp.text)) continue;
-
-            string raw = tmp.text.Trim();
-            int colonIdx = raw.IndexOf(':');
-            string prefix = colonIdx > 0 ? raw.Substring(0, colonIdx).Trim() : raw;
-
-            if (!string.Equals(prefix, targetName, StringComparison.OrdinalIgnoreCase) &&
-                !string.Equals(raw, targetName, StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            Transform row = tmp.transform.parent;
-            if (row == null) continue;
-
-            Image[] rowImages = row.GetComponentsInChildren<Image>(true);
-            foreach (Image rImg in rowImages)
-            {
-                if (rImg == null || rImg.gameObject == tmp.gameObject) continue;
-                if (rImg.GetComponent<TMP_Text>() != null) continue;
-
-                rImg.sprite = sp;
-                rImg.color = Color.white;
-                rImg.type = Image.Type.Simple;
-                rImg.preserveAspect = true;
-                break;
-            }
-        }
-    }
+    public void SyncLocalProfileAvatarFromSession() { HandleAvatarSourcesChanged(); }
+    public void SyncConfiguredAvatarsToHUDAndTrade() { RebuildAvatarLookupFromInspector(); HandleAvatarSourcesChanged(); }
 
     public void SetPlayerAvatar(string playerName, Sprite avatarSprite)
     {
         if (string.IsNullOrWhiteSpace(playerName) || avatarSprite == null) return;
         string key = playerName.Trim();
-        if (IsLocalPlayerName(key)) return;
-
         runtimeAvatarLookup[key] = avatarSprite;
-
-        bool foundInList = false;
-        if (playerProfileAvatars != null)
-        {
-            foreach (PlayerAvatarProfile profile in playerProfileAvatars)
-            {
-                if (profile != null && string.Equals(profile.playerName?.Trim(), key, StringComparison.OrdinalIgnoreCase))
-                {
-                    profile.avatarSprite = avatarSprite;
-                    foundInList = true;
-                    break;
-                }
-            }
-            if (!foundInList)
-            {
-                playerProfileAvatars.Add(new PlayerAvatarProfile
-                {
-                    playerName = key,
-                    avatarSprite = avatarSprite
-                });
-            }
-        }
-
-        ApplySpriteToMatchingTooltips(key, avatarSprite);
-        ApplySpriteToMatchingNameRows(key, avatarSprite);
         OnPlayerAvatarChanged?.Invoke(key, avatarSprite);
+        if (TradePanelUI.Instance != null) TradePanelUI.Instance.RefreshAllPlayerAvatars();
+    }
 
-        if (TradePanelUI.Instance != null)
+    public Sprite GetPlayerAvatar(PlayerController player)
+    {
+        if (player == null) return null;
+
+        NetworkGameState gs = NetworkGameState.Instance;
+        if (gs != null && !player.isBot)
         {
-            TradePanelUI.Instance.RefreshAllPlayerAvatars();
+            Sprite seatSprite = gs.GetSeatAvatar(player.playerID);
+            if (seatSprite != null) return seatSprite;
         }
+
+        if (!string.IsNullOrWhiteSpace(player.playerName)) return GetPlayerAvatar(player.playerName.Trim());
+        return null;
     }
 
     public Sprite GetPlayerAvatar(string playerName)
@@ -286,96 +119,52 @@ public class TradeManager : MonoBehaviour
         if (string.IsNullOrWhiteSpace(playerName)) return null;
         string key = playerName.Trim();
 
-        if (IsLocalPlayerName(key))
+        NetworkGameState gs = NetworkGameState.Instance;
+        if (gs != null)
         {
-            Sprite sessionSprite = MatchSessionData.GetAvatarSprite();
-            if (sessionSprite != null) return sessionSprite;
-        }
-
-        if (runtimeAvatarLookup.TryGetValue(key, out Sprite cached) && cached != null)
-        {
-            return cached;
-        }
-
-        if (playerProfileAvatars != null)
-        {
-            foreach (PlayerAvatarProfile profile in playerProfileAvatars)
+            int seat = gs.SeatByName(key);
+            if (seat >= 0 && !gs.IsBot(seat))
             {
-                if (profile != null && !string.IsNullOrWhiteSpace(profile.playerName) &&
-                    profile.avatarSprite != null &&
-                    string.Equals(profile.playerName.Trim(), key, StringComparison.OrdinalIgnoreCase))
-                {
-                    runtimeAvatarLookup[key] = profile.avatarSprite;
-                    return profile.avatarSprite;
-                }
+                Sprite s = gs.GetSeatAvatar(seat);
+                if (s != null) return s;
             }
         }
 
+        if (runtimeAvatarLookup.TryGetValue(key, out Sprite cached) && cached != null) return cached;
         return null;
     }
 
-    public Sprite GetPlayerAvatar(PlayerController player)
-    {
-        if (player == null) return null;
-
-        if (!player.isBot || IsLocalPlayerName(player.playerName))
-        {
-            Sprite sessionSprite = MatchSessionData.GetAvatarSprite();
-            if (sessionSprite != null) return sessionSprite;
-        }
-
-        if (!string.IsNullOrWhiteSpace(player.playerName))
-        {
-            Sprite byName = GetPlayerAvatar(player.playerName.Trim());
-            if (byName != null) return byName;
-        }
-
-        return null;
-    }
-
+    // ------------------------------------------------------------------
+    //  Status events
+    // ------------------------------------------------------------------
     public void NotifyTradeStatus(string message, bool accepted = true)
     {
         if (string.IsNullOrWhiteSpace(message)) return;
         OnTradeStatus?.Invoke(message, accepted);
     }
 
-    private void RaiseTradeCompleted()
+    /// <summary>Called by NetworkGameState on every peer when a trade went through.</summary>
+    public void RaiseTradeCompletedFromNetwork(string message)
     {
         OnTradeCompleted?.Invoke();
+        if (GameUIManager.Instance != null) GameUIManager.Instance.RefreshAllPlayerHUDs();
     }
 
-    public PlayerController GetLocalPlayer()
-    {
-        PlayerController[] allPlayers = FindObjectsByType<PlayerController>(FindObjectsSortMode.None);
-        if (allPlayers == null || allPlayers.Length == 0) return null;
-
-        foreach (PlayerController p in allPlayers)
-        {
-            if (p != null && IsLocalPlayerName(p.playerName))
-                return p;
-        }
-
-        foreach (PlayerController p in allPlayers)
-        {
-            if (p != null && !p.isBot)
-                return p;
-        }
-
-        return allPlayers[0];
-    }
+    // ------------------------------------------------------------------
+    //  Queries
+    // ------------------------------------------------------------------
+    public PlayerController GetLocalPlayer() => PlayerController.Local;
 
     public List<PlayerController> GetOtherPlayers(PlayerController excludePlayer)
     {
         List<PlayerController> result = new List<PlayerController>();
-        PlayerController[] allPlayers = FindObjectsByType<PlayerController>(FindObjectsSortMode.None);
-        if (allPlayers == null) return result;
+        NetworkGameState gs = NetworkGameState.Instance;
+        if (gs == null) return result;
 
-        foreach (PlayerController p in allPlayers)
+        for (int s = 0; s < gs.SeatCount; s++)
         {
-            if (p != null && p != excludePlayer)
-            {
-                result.Add(p);
-            }
+            PlayerController p = gs.GetPlayer(s);
+            if (p != null && p != excludePlayer && !p.isBankrupt) result.Add(p);
         }
         return result;
     }
@@ -385,310 +174,100 @@ public class TradeManager : MonoBehaviour
         List<TileData> result = new List<TileData>();
         if (owner == null) return result;
 
-        TileData[] allTiles = FindObjectsByType<TileData>(FindObjectsSortMode.None);
-        if (allTiles == null) return result;
-
-        string ownerLabel = string.IsNullOrWhiteSpace(owner.playerName) ? owner.gameObject.name : owner.playerName;
-
-        foreach (TileData t in allTiles)
+        foreach (TileData t in TileData.All)
         {
-            if (t == null) continue;
-            if (t.ownerName == owner.playerName || (!string.IsNullOrEmpty(ownerLabel) && t.ownerName == ownerLabel))
-            {
+            if (t != null && t.tileType == TileType.CulturalBuilding && !string.IsNullOrEmpty(t.ownerName) && t.ownerName == owner.playerName)
                 result.Add(t);
-            }
         }
 
         result.Sort((a, b) =>
         {
             int zoneCmp = a.zoneID.CompareTo(b.zoneID);
-            if (zoneCmp != 0) return zoneCmp;
-            return a.tileIndex.CompareTo(b.tileIndex);
+            return zoneCmp != 0 ? zoneCmp : a.tileIndex.CompareTo(b.tileIndex);
         });
-
         return result;
     }
 
-    public bool ExecutePropertyTrade(PlayerController seller, PlayerController buyer, TileData tile, int priceIP)
-    {
-        if (seller == null || buyer == null || tile == null)
-        {
-            Debug.LogWarning("[TradeManager] Invalid trade parameters: null reference detected.");
-            return false;
-        }
-
-        if (tile.ownerName != seller.playerName)
-        {
-            Debug.LogWarning($"[TradeManager] {seller.playerName} does not own {tile.tileName}.");
-            return false;
-        }
-
-        if (priceIP < 0)
-        {
-            Debug.LogWarning("[TradeManager] Trade price cannot be negative.");
-            return false;
-        }
-
-        if (priceIP > 0 && buyer.currentIP < priceIP)
-        {
-            Debug.LogWarning($"[TradeManager] {buyer.playerName} lacks IP ({buyer.currentIP}) to buy {tile.tileName} for {priceIP} IP.");
-            return false;
-        }
-
-        if (priceIP > 0)
-        {
-            buyer.currentIP -= priceIP;
-            seller.currentIP += priceIP;
-        }
-
-        tile.SetPropertyOwner(buyer.playerName, buyer.playerColor);
-
-        SyncPlayerHUD(seller, buyer);
-
-        string msg = $"Transferred {tile.tileName} from {seller.playerName} to {buyer.playerName} for {priceIP} IP.";
-        Debug.Log($"[TradeManager] {msg}");
-        NotifyTradeStatus(msg, true);
-        RaiseTradeCompleted();
-
-        return true;
-    }
-
-    public bool SubmitBundleTrade(
-        PlayerController initiator,
-        PlayerController target,
-        int giveIP,
-        int askIP,
-        List<TileData> giveTiles,
-        List<TileData> askTiles,
-        out string message)
+    // ------------------------------------------------------------------
+    //  Trade requests (all go to the server)
+    // ------------------------------------------------------------------
+    private bool SendProposal(PlayerController initiator, PlayerController target, int giveIP, int askIP,
+                              List<TileData> giveTiles, List<TileData> askTiles, int replaceOfferId, out string message)
     {
         message = string.Empty;
+        NetworkGameState gs = NetworkGameState.Instance;
 
-        if (initiator == null || target == null || initiator == target)
-        {
-            message = "Invalid trade participants.";
-            NotifyTradeStatus(message, false);
-            return false;
-        }
+        if (gs == null) { message = "Not connected to a match."; NotifyTradeStatus(message, false); return false; }
+        if (initiator == null || target == null || initiator == target) { message = "Invalid trade participants."; NotifyTradeStatus(message, false); return false; }
+        if (initiator != PlayerController.Local) { message = "You can only trade for yourself."; NotifyTradeStatus(message, false); return false; }
 
         giveIP = Mathf.Max(0, giveIP);
         askIP = Mathf.Max(0, askIP);
 
-        List<TileData> validGiveTiles = new List<TileData>();
-        if (giveTiles != null)
-        {
-            foreach (TileData t in giveTiles)
-            {
-                if (t != null && !validGiveTiles.Contains(t))
-                    validGiveTiles.Add(t);
-            }
-        }
-
-        List<TileData> validAskTiles = new List<TileData>();
-        if (askTiles != null)
-        {
-            foreach (TileData t in askTiles)
-            {
-                if (t != null && !validAskTiles.Contains(t))
-                    validAskTiles.Add(t);
-            }
-        }
-
-        if (giveIP == 0 && askIP == 0 && validGiveTiles.Count == 0 && validAskTiles.Count == 0)
+        if (giveIP == 0 && askIP == 0 && (giveTiles == null || giveTiles.Count == 0) && (askTiles == null || askTiles.Count == 0))
         {
             message = "Please select at least one property or IP amount to trade.";
             NotifyTradeStatus(message, false);
             return false;
         }
 
-        if (initiator.currentIP < giveIP)
-        {
-            message = $"{initiator.playerName} does not have enough IP ({giveIP}).";
-            NotifyTradeStatus(message, false);
-            return false;
-        }
-
-        if (target.currentIP < askIP)
-        {
-            message = $"{target.playerName} does not have enough IP ({askIP}).";
-            NotifyTradeStatus(message, false);
-            return false;
-        }
-
-        foreach (TileData t in validGiveTiles)
-        {
-            if (t.ownerName != initiator.playerName)
-            {
-                message = $"{initiator.playerName} no longer owns {t.tileName}.";
-                NotifyTradeStatus(message, false);
-                return false;
-            }
-        }
-
-        foreach (TileData t in validAskTiles)
-        {
-            if (t.ownerName != target.playerName)
-            {
-                message = $"{target.playerName} no longer owns {t.tileName}.";
-                NotifyTradeStatus(message, false);
-                return false;
-            }
-        }
-
-        if (giveIP > 0)
-        {
-            initiator.currentIP -= giveIP;
-            target.currentIP += giveIP;
-        }
-
-        if (askIP > 0)
-        {
-            target.currentIP -= askIP;
-            initiator.currentIP += askIP;
-        }
-
-        foreach (TileData t in validGiveTiles)
-        {
-            t.SetPropertyOwner(target.playerName, target.playerColor);
-        }
-
-        foreach (TileData t in validAskTiles)
-        {
-            t.SetPropertyOwner(initiator.playerName, initiator.playerColor);
-        }
-
-        SyncPlayerHUD(initiator, target);
-
-        message = $"Trade completed between {initiator.playerName} and {target.playerName}.";
-        Debug.Log($"[TradeManager] {message}");
-        NotifyTradeStatus(message, true);
-        RaiseTradeCompleted();
+        gs.RequestPropose(target.playerID, giveIP, askIP, giveTiles, askTiles, replaceOfferId);
+        message = $"Trade request sent to {target.playerName}...";
         return true;
     }
 
-    public bool EvaluateAndExecuteTrade(
-        PlayerController initiator,
-        PlayerController target,
-        int giveIP,
-        int askIP,
-        List<TileData> giveTiles,
-        List<TileData> askTiles,
-        out string message)
+    /// <summary>Sends an offer. The real result (accepted by a bot, saved as pending, rejected) arrives via OnTradeStatus.</summary>
+    public bool EvaluateAndExecuteTrade(PlayerController initiator, PlayerController target, int giveIP, int askIP,
+                                        List<TileData> giveTiles, List<TileData> askTiles, out string message)
     {
-        message = string.Empty;
-        if (initiator == null || target == null)
-        {
-            message = "Invalid players.";
+        return SendProposal(initiator, target, giveIP, askIP, giveTiles, askTiles, 0, out message);
+    }
+
+    public bool SubmitBundleTrade(PlayerController initiator, PlayerController target, int giveIP, int askIP,
+                                  List<TileData> giveTiles, List<TileData> askTiles, out string message)
+    {
+        return SendProposal(initiator, target, giveIP, askIP, giveTiles, askTiles, 0, out message);
+    }
+
+    public bool SendCounterOffer(PlayerController initiator, PlayerController target, int giveIP, int askIP,
+                                 List<TileData> giveTiles, List<TileData> askTiles, int replaceOfferId, out string message)
+    {
+        return SendProposal(initiator, target, giveIP, askIP, giveTiles, askTiles, replaceOfferId, out message);
+    }
+
+    /// <summary>Accept an incoming offer (by network offer id).</summary>
+    public void AcceptOffer(int offerId)
+    {
+        if (NetworkGameState.Instance != null) NetworkGameState.Instance.RequestAcceptOffer(offerId);
+    }
+
+    public void CancelOffer(int offerId)
+    {
+        if (NetworkGameState.Instance != null) NetworkGameState.Instance.RequestCancelOffer(offerId);
+    }
+
+    /// <summary>Old API: a direct one-property transfer. Sent as a normal offer to the other player.</summary>
+    public bool ExecutePropertyTrade(PlayerController seller, PlayerController buyer, TileData tile, int priceIP)
+    {
+        if (seller == null || buyer == null || tile == null) return false;
+        NetworkGameState gs = NetworkGameState.Instance;
+        if (gs == null) return false;
+
+        if (seller == PlayerController.Local)
+            gs.RequestPropose(buyer.playerID, 0, Mathf.Max(0, priceIP), new List<TileData> { tile }, null);
+        else if (buyer == PlayerController.Local)
+            gs.RequestPropose(seller.playerID, Mathf.Max(0, priceIP), 0, null, new List<TileData> { tile });
+        else
             return false;
-        }
-
-        bool botAccepts = true;
-        if (target.isBot)
-        {
-            int offeredValue = giveIP + (giveTiles != null ? giveTiles.Count * 150 : 0);
-            int askedValue = askIP + (askTiles != null ? askTiles.Count * 150 : 0);
-            if (askedValue > 0 && offeredValue < askedValue)
-            {
-                botAccepts = false;
-            }
-        }
-
-        if (!botAccepts)
-        {
-            message = $"{target.playerName} wants to review/counter this offer.";
-            NotifyTradeStatus(message, false);
-            return false;
-        }
-
-        return SubmitBundleTrade(initiator, target, giveIP, askIP, giveTiles, askTiles, out message);
-    }
-
-    public bool ExecuteDirectOffer(
-        PlayerController sender,
-        PlayerController receiver,
-        int senderGivesIP,
-        int senderAsksIP,
-        List<TileData> senderGivesTiles,
-        List<TileData> senderAsksTiles,
-        out string message)
-    {
-        return SubmitBundleTrade(sender, receiver, senderGivesIP, senderAsksIP, senderGivesTiles, senderAsksTiles, out message);
-    }
-
-    private void SyncPlayerHUD(PlayerController a, PlayerController b)
-    {
-        if (GameUIManager.Instance == null) return;
-        if (a != null) GameUIManager.Instance.UpdatePlayerHUD(a.playerName, a.currentIP);
-        if (b != null) GameUIManager.Instance.UpdatePlayerHUD(b.playerName, b.currentIP);
-    }
-
-    public bool TryBotInitiateTrade(PlayerController bot)
-    {
-        if (bot == null || !bot.isBot) return false;
-
-        PlayerController[] allPlayers = FindObjectsByType<PlayerController>(FindObjectsSortMode.None);
-        PlayerController target = null;
-
-        foreach (PlayerController p in allPlayers)
-        {
-            if (p != null && p != bot && (IsLocalPlayerName(p.playerName) || !p.isBot))
-            {
-                target = p;
-                break;
-            }
-        }
-
-        if (target == null)
-        {
-            foreach (PlayerController p in allPlayers)
-            {
-                if (p != null && p != bot)
-                {
-                    target = p;
-                    break;
-                }
-            }
-        }
-
-        if (target == null) return false;
-
-        TileData[] allTiles = FindObjectsByType<TileData>(FindObjectsSortMode.None);
-        List<TileData> targetBuildings = new List<TileData>();
-        List<TileData> botBuildings = new List<TileData>();
-
-        foreach (TileData t in allTiles)
-        {
-            if (t == null || t.tileType != TileType.CulturalBuilding) continue;
-            if (t.ownerName == target.playerName) targetBuildings.Add(t);
-            else if (t.ownerName == bot.playerName) botBuildings.Add(t);
-        }
-
-        if (targetBuildings.Count == 0) return false;
-
-        TileData wantedTile = targetBuildings[UnityEngine.Random.Range(0, targetBuildings.Count)];
-        List<TileData> offeredTiles = new List<TileData>();
-        if (botBuildings.Count > 0 && UnityEngine.Random.value < 0.35f)
-        {
-            offeredTiles.Add(botBuildings[UnityEngine.Random.Range(0, botBuildings.Count)]);
-        }
-
-        int offerIP = Mathf.Min(bot.currentIP / 4, 150);
-        int askIP = 0;
-
-        if (TradePanelUI.Instance != null)
-        {
-            TradePanelUI.Instance.ReceiveIncomingTrade(
-                bot,
-                offerIP,
-                askIP,
-                offeredTiles,
-                new List<TileData> { wantedTile },
-                $"Bot trade offer to {target.playerName}"
-            );
-        }
-
-        string status = $"{bot.playerName} sent a trade offer to {target.playerName} for {wantedTile.tileName}.";
-        NotifyTradeStatus(status, true);
         return true;
     }
+
+    public bool ExecuteDirectOffer(PlayerController sender, PlayerController receiver, int senderGivesIP, int senderAsksIP,
+                                   List<TileData> senderGivesTiles, List<TileData> senderAsksTiles, out string message)
+    {
+        return SendProposal(sender, receiver, senderGivesIP, senderAsksIP, senderGivesTiles, senderAsksTiles, 0, out message);
+    }
+
+    /// <summary>Bots now start their own offers on the server at the end of their turn.</summary>
+    public bool TryBotInitiateTrade(PlayerController bot) { return false; }
 }

@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 
+/// <summary>Buy-tile / build panel. Only sends requests; the server validates and applies them.</summary>
 public class TileBuyUI : MonoBehaviour
 {
     public static TileBuyUI Instance { get; private set; }
@@ -25,18 +26,10 @@ public class TileBuyUI : MonoBehaviour
             Destroy(gameObject);
             return;
         }
-
         Instance = this;
 
-        if (buyPanel == null)
-        {
-            buyPanel = gameObject;
-        }
-
-        if (buyPanel != null)
-        {
-            buyPanel.SetActive(false);
-        }
+        if (buyPanel == null) buyPanel = gameObject;
+        if (buyPanel != null) buyPanel.SetActive(false);
 
         if (buyButton != null)
         {
@@ -51,95 +44,55 @@ public class TileBuyUI : MonoBehaviour
         }
     }
 
+    private void OnEnable() { NetworkGameState.OnStateChanged += HandleStateChanged; }
+    private void OnDisable() { NetworkGameState.OnStateChanged -= HandleStateChanged; }
+    private void OnDestroy() { if (Instance == this) Instance = null; }
+
+    private void HandleStateChanged()
+    {
+        if (buyPanel != null && buyPanel.activeSelf && targetTile != null)
+        {
+            // Tile got bought/built by someone else (or by us): close or refresh.
+            bool unowned = string.IsNullOrEmpty(targetTile.ownerName);
+            if (!buildingPurchaseMode && !unowned) { HidePanel(); return; }
+            RefreshUI();
+        }
+    }
+
+    /// <summary>The buyer is always the local human player.</summary>
     public PlayerController ResolveBuyerForTile(TileData tile)
     {
-        if (tile != null && !string.IsNullOrEmpty(tile.ownerName))
-        {
-            PlayerController[] all = Object.FindObjectsByType<PlayerController>();
-            foreach (PlayerController p in all)
-            {
-                if (p != null && p.playerName == tile.ownerName)
-                {
-                    return p;
-                }
-            }
-        }
-
-        DiceManager diceManager = Object.FindAnyObjectByType<DiceManager>();
-        if (diceManager != null && diceManager.playerController != null && !diceManager.playerController.isBot)
-        {
-            return diceManager.playerController;
-        }
-
-        PlayerController[] players = Object.FindObjectsByType<PlayerController>();
-        if (players != null)
-        {
-            foreach (PlayerController p in players)
-            {
-                if (p != null && p.playerName == "Me")
-                {
-                    return p;
-                }
-            }
-            foreach (PlayerController p in players)
-            {
-                if (p != null && !p.isBot)
-                {
-                    return p;
-                }
-            }
-            if (players.Length > 0)
-            {
-                return players[0];
-            }
-        }
-
-        return null;
+        return PlayerController.Local;
     }
 
     public void OpenForTile(TileData tile, PlayerController buyer = null)
     {
-        if (tile == null || tile.tileType != TileType.CulturalBuilding)
-        {
-            return;
-        }
+        if (tile == null || tile.tileType != TileType.CulturalBuilding) return;
 
-        activePlayer = buyer != null ? buyer : ResolveBuyerForTile(tile);
-        if (activePlayer == null)
-        {
-            return;
-        }
+        NetworkGameState gs = NetworkGameState.Instance;
+        activePlayer = PlayerController.Local;
+        if (gs == null || activePlayer == null) return;
 
         bool isUnownedTile = string.IsNullOrEmpty(tile.ownerName);
-        string checkerOwner = !string.IsNullOrEmpty(tile.ownerName) ? tile.ownerName : activePlayer.playerName;
-        bool zoneDone = tile.IsDistrictCompletedByOwner(checkerOwner);
+        bool ownedByMe = !isUnownedTile && tile.ownerName == activePlayer.playerName;
+        bool zoneDone = ownedByMe && gs.ZoneCompletedBySeat(gs.LocalSeat, tile);
 
-        if (!isUnownedTile && !(zoneDone && tile.buildingLevel <= 0))
-        {
-            return;
-        }
+        // Only: unowned tile (buy), or my own tile in a completed zone with no building yet.
+        if (!isUnownedTile && !(zoneDone && tile.buildingLevel <= 0)) return;
 
         targetTile = tile;
-        buildingPurchaseMode = !isUnownedTile && zoneDone && tile.buildingLevel <= 0;
+        buildingPurchaseMode = !isUnownedTile;
 
         if (GameUIManager.Instance != null)
         {
             GameUIManager.Instance.HideEventCard();
-            if (GameUIManager.Instance.upgradePanel != null)
-            {
-                GameUIManager.Instance.upgradePanel.SetActive(false);
-            }
+            if (GameUIManager.Instance.upgradePanel != null) GameUIManager.Instance.upgradePanel.SetActive(false);
         }
 
-        if (CardEventUI.Instance != null)
-        {
-            CardEventUI.Instance.Dismiss();
-        }
+        if (CardEventUI.Instance != null) CardEventUI.Instance.Dismiss();
 
         if (TileClickUpgradeUI.Instance != null && TileClickUpgradeUI.Instance.upgradePanel != null)
-        {
             TileClickUpgradeUI.Instance.upgradePanel.SetActive(false);
-        }
 
         if (buyPanel != null)
         {
@@ -154,16 +107,13 @@ public class TileBuyUI : MonoBehaviour
     {
         targetTile = null;
         buildingPurchaseMode = false;
-
-        if (buyPanel != null)
-        {
-            buyPanel.SetActive(false);
-        }
+        if (buyPanel != null) buyPanel.SetActive(false);
     }
 
     private void RefreshUI()
     {
         if (targetTile == null) return;
+        NetworkGameState gs = NetworkGameState.Instance;
 
         int nextUpgradeCost = targetTile.GetNextUpgradeCost();
         int cost = buildingPurchaseMode
@@ -171,85 +121,41 @@ public class TileBuyUI : MonoBehaviour
             : (targetTile.purchaseCost > 0 ? targetTile.purchaseCost : 200);
 
         bool hasEnoughIP = activePlayer != null && activePlayer.currentIP >= cost;
+        bool myTurnOk = gs != null && (buildingPurchaseMode || gs.CanActAsBuyerNow);
         string zoneKey = targetTile.GetDistrictKey();
 
         if (titleText != null)
         {
             titleText.gameObject.SetActive(true);
-            titleText.text = string.IsNullOrEmpty(targetTile.tileName)
-                ? $"Tile {targetTile.tileIndex}"
-                : targetTile.tileName;
+            titleText.text = string.IsNullOrEmpty(targetTile.tileName) ? $"Tile {targetTile.tileIndex}" : targetTile.tileName;
         }
 
         if (infoText != null)
         {
             infoText.gameObject.SetActive(true);
             if (buildingPurchaseMode)
-            {
                 infoText.text = $"Owner: {targetTile.ownerName}\nZone: {zoneKey} (Completed)\nBuilding Cost: {cost} IP\nClick Buy to build Lv.1";
-            }
             else
-            {
-                infoText.text = $"Zone: {zoneKey}\nTile Cost: {cost} IP\nBase Rent: {targetTile.baseRent} IP\nNo building until built";
-            }
+                infoText.text = $"Zone: {zoneKey}\nTile Cost: {cost} IP\nBase Rent: {targetTile.baseRent} IP\nNo building until built" +
+                                (myTurnOk ? "" : "\n(You can buy on your own turn, before rolling)");
         }
 
-        if (buyButton != null)
-        {
-            buyButton.interactable = activePlayer != null && hasEnoughIP;
-        }
+        if (buyButton != null) buyButton.interactable = hasEnoughIP && myTurnOk;
 
         if (buyButtonText != null)
         {
             string actionLabel = buildingPurchaseMode ? "Buy Building" : "Buy Tile";
-            buyButtonText.text = hasEnoughIP ? $"{actionLabel} ({cost} IP)" : $"Need {cost} IP";
+            if (!myTurnOk) buyButtonText.text = "Not your turn";
+            else buyButtonText.text = hasEnoughIP ? $"{actionLabel} ({cost} IP)" : $"Need {cost} IP";
         }
     }
 
     private void OnClickBuy()
     {
-        if (targetTile == null) return;
+        if (targetTile == null || NetworkGameState.Instance == null) return;
 
-        if (activePlayer == null)
-        {
-            activePlayer = ResolveBuyerForTile(targetTile);
-        }
-        if (activePlayer == null) return;
-
-        if (buildingPurchaseMode)
-        {
-            int nextUpgradeCost = targetTile.GetNextUpgradeCost();
-            int buildCost = nextUpgradeCost > 0 ? nextUpgradeCost : 150;
-            if (activePlayer.currentIP < buildCost) return;
-
-            activePlayer.currentIP -= buildCost;
-
-            if (string.IsNullOrEmpty(targetTile.ownerName))
-            {
-                targetTile.ownerName = activePlayer.playerName;
-            }
-
-            targetTile.buildingLevel = 1;
-            targetTile.SpawnOwnBuildingForCurrentLevel();
-            targetTile.RefreshTileUI();
-            Debug.Log($"[TileBuyUI] Built Lv.1 building on {targetTile.tileName} ({targetTile.GetDistrictKey()}) for {activePlayer.playerName}");
-        }
-        else
-        {
-            if (!string.IsNullOrEmpty(targetTile.ownerName)) return;
-
-            int tileCost = targetTile.purchaseCost > 0 ? targetTile.purchaseCost : 200;
-            if (activePlayer.currentIP < tileCost) return;
-
-            activePlayer.currentIP -= tileCost;
-            targetTile.SetPropertyOwner(activePlayer.playerName, activePlayer.playerColor, 0);
-            Debug.Log($"[TileBuyUI] Bought tile {targetTile.tileName} (Lv.0, no building) for {activePlayer.playerName}");
-        }
-
-        if (GameUIManager.Instance != null)
-        {
-            GameUIManager.Instance.UpdatePlayerHUD(activePlayer.playerName, activePlayer.currentIP);
-        }
+        if (buildingPurchaseMode) NetworkGameState.Instance.RequestBuild(targetTile);
+        else NetworkGameState.Instance.RequestBuy(targetTile);
 
         HidePanel();
     }

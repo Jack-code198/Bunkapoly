@@ -1,255 +1,125 @@
-MindMap_Revision_v2.html
-100%
-<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Midterm Mind Map</title>
-<style>
-:root{--bg:#05060f;--panel:#0d1126;--fg:#f2f5ff;--mut:#8f98c4;--line:#2a3160;
---c1:#FFE14D;--c2:#FF5C8A;--c3:#2DFFC4;--c4:#b388ff;--c5:#4DA3FF;--c6:#D58BFF;color-scheme:dark}
-*{box-sizing:border-box}html,body{height:100%}
-body{margin:0;color:var(--fg);font:14px/1.4 Inter,system-ui,sans-serif;overflow:hidden;background:
- radial-gradient(60% 50% at 20% 15%,rgba(120,60,255,.28),transparent 70%),radial-gradient(55% 50% at 85% 85%,rgba(0,220,255,.20),transparent 70%),
- radial-gradient(40% 40% at 80% 10%,rgba(255,60,140,.18),transparent 70%),#05060f}
-body:before{content:"";position:fixed;inset:0;background-image:linear-gradient(rgba(120,140,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(120,140,255,.07) 1px,transparent 1px);background-size:46px 46px;
- -webkit-mask:radial-gradient(circle at 50% 50%,#000 30%,transparent 80%);mask:radial-gradient(circle at 50% 50%,#000 30%,transparent 80%);pointer-events:none}
-#app{display:flex;flex-direction:column;height:100%}
-main{position:relative;flex:1;min-height:0}
-svg{width:100%;height:100%;display:block;cursor:grab;touch-action:none;position:relative}svg:active{cursor:grabbing}
-.flow{animation:fl 1.6s linear infinite}@keyframes fl{to{stroke-dashoffset:-36}}
-.pulse{animation:pu 2.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}@keyframes pu{50%{transform:scale(1.08)}}
-.spin{animation:sp 24s linear infinite;transform-box:fill-box;transform-origin:center}@keyframes sp{to{transform:rotate(360deg)}}
-.lbl{font:600 15.5px "Space Grotesk",Inter,sans-serif;fill:#e3e8ff}.lbl.grp{font:700 18px "Space Grotesk",Inter,sans-serif;fill:#fff}
-.lbl.done{fill:#fff;font-weight:700}
-.node{cursor:pointer}.node:hover .lbl{fill:#fff}.node:hover circle.dot{filter:brightness(1.5)}
-.tp .sm{font:700 11px Inter;letter-spacing:.22em;fill:var(--mut)}.tp .tt{font:700 18px "Space Grotesk",Inter,sans-serif;fill:#fff}.tp .ic{font-size:30px}
-.rt{font:700 24px "Space Grotesk",Inter,sans-serif;fill:#fff;letter-spacing:.5px}
-.plus{font:800 12px sans-serif;fill:#05060f}
-#card{position:absolute;right:16px;bottom:16px;width:min(360px,calc(100% - 32px));background:rgba(13,17,38,.92);border:2px solid var(--cc,#6c7bff);border-radius:16px;padding:14px 16px;box-shadow:0 0 28px var(--cc,#6c7bff);backdrop-filter:blur(6px);max-height:46%;overflow:auto}
-#card h2{font:700 19px "Space Grotesk",Inter,sans-serif;margin:0 0 2px}#card .tag{font:700 11.5px Inter;letter-spacing:.14em;text-transform:uppercase}
-#card p{margin:6px 0 0;font-size:15px}
-#card button.x{position:absolute;right:6px;top:4px;border:none;background:none;font-size:22px;color:#fff;cursor:pointer}
-#xp{position:absolute;left:16px;bottom:14px;width:min(250px,50%);font:700 12px Inter;letter-spacing:.12em;color:var(--mut)}
-#xp .bar{height:12px;border-radius:9px;background:#151a38;border:1px solid var(--line);margin-top:5px;overflow:hidden}
-#xp .fill{height:100%;width:0;background:linear-gradient(90deg,#2DFFC4,#4DA3FF,#D58BFF,#FF5C8A);transition:width .4s}
-@media(max-width:640px){#card{max-height:40%}}
-</style></head><body>
-<div id="app">
-<main><svg id="svg" role="img" aria-label="Mind map of topics 001 to 006"><g id="vp"></g></svg>
-<div id="xp"><span id="xpt">XP 0 / 0</span><div class="bar"><div class="fill" id="xpf"></div></div></div>
-<div id="card" hidden></div></main></div>
-<script>
-const TOPICS=[
-{id:1,short:"001",t:"Overview of Game Design",n:"What a game is, and the building blocks every game has.",c:[
- {t:"What is a game?",n:"An activity done for amusement. It is usually organised and competitive, and played by rules.",c:[
-  {t:"For amusement",n:"Play is done for fun."},
-  {t:"Organised + competitive",n:"There are rules and a way to compete or win."}]},
- {t:"Classic elements",n:"Every classic game is rule-based, goal-oriented and feedback-driven.",c:[
-  {t:"Rule-based",n:"Rules limit what players can do, are shared by all players, and are binding. Example: chess pieces can only move in set ways."},
-  {t:"Goal-oriented",n:"A goal makes a game different from a toy. A toy has no goal.",q:[1]},
-  {t:"Outcome",n:"The win/lose state of play."},
-  {t:"Feedback",n:"Shows players how they are doing against the goal.",q:[1,2]}]},
- {t:"E-game elements",n:"Computer games add four more elements.",c:[
-  {t:"Interaction",n:"Player with computer, and player with player. Types: single-player, two-player competitive, co-operative, team-based."},
-  {t:"Challenge",n:"Obstacles the player must overcome to progress."},
-  {t:"Representation",n:"How the game world is shown with pictures and sound."}]}
-]},
-{id:2,short:"002",t:"Psychological Design",n:"How rewards, punishment and player types shape behaviour.",c:[
- {t:"Operant conditioning",n:"Learning from the result of a behaviour (Skinner). Reinforcement makes a behaviour more likely. Punishment makes it less likely.",c:[
-  {t:"Positive reinforcement",n:"ADD something good. Example: level up, new sword."},
-  {t:"Negative reinforcement",n:"REMOVE something bad. Example: warning sound stops."},
-  {t:"Positive punishment",n:"ADD something bad. Example: penalty points."},
-  {t:"Negative punishment",n:"REMOVE something good. Example: lose chat rights."}]},
- {t:"Rewards & penalties",n:"Tools to teach and train player behaviour.",c:[
-  {t:"Rewards",n:"Loot, social interaction, rank and recognition, unlocks."},
-  {t:"Punishments",n:"Death, durability and resource drain, cooldowns, lost opportunity."},
-  {t:"Design factors",n:"Think about target audience, monetization model and fairness."}]},
- {t:"Bartle player types",n:"Four types by what motivates them.",q:[3],c:[
-  {t:"Explorer",n:"Interacts with the game world. Finds hidden areas, secrets, lore. Needs an open world.",q:[3]},
-  {t:"Achiever",n:"Acts on the game world. Collects medals, trophies, levels up, wants leaderboard rank.",q:[3]},
-  {t:"Socializer",n:"Interacts with other players. Joins groups, shares information, helps newcomers.",q:[3]},
-  {t:"Killer",n:"Acts on other players. Likes PvP, competition and dominance."}]},
- {t:"Bring players back",n:"Use social and media tools to keep players returning.",c:[
-  {t:"Clans",n:"Community and bonds."},
-  {t:"Events",n:"Regular in-game challenges."},
-  {t:"Notifications",n:"Remind players of events and offers."},
-  {t:"Advertisements",n:"Targeted ads to win players back."}]}
-]},
-{id:3,short:"003",t:"Spatial Design",n:"How game space is built, shown and controlled.",c:[
- {t:"Gameplay space",n:"The area where the player can move, act and play. It follows maths, grids and coordinates.",c:[
-  {t:"Abstract space",n:"Simple shapes and colours. Helps players focus on rules and movement."},
-  {t:"Mathematical space",n:"Grids, coordinates and collisions. Example: tilemap, NavMesh."}]},
- {t:"Types of space",n:"Midterm Web and Nested space suit a city game game.",q:[6],c:[
-  {t:"Linear",n:"One path forward (and maybe back). Controls pacing and story."},
-  {t:"Grid",n:"Squares, hexagons or triangles. Easy to understand."},
-  {t:"Web",n:"Places joined by paths. Players choose routes and explore freely.",q:[6]},
-  {t:"Points",n:"Separate places joined by fast travel or menus."},
-  {t:"Divided space",n:"World split into zones. Control difficulty per zone."},
-  {t:"Space combination",n:"Mix more than one type of space."},
-  {t:"Nested space",n:"A small space inside a bigger one.",q:[6]},
-  {t:"Zero dimension",n:"One fixed point, no movement. Example: quiz game, Beat Saber."}]},
- {t:"Game interface",n:"Anything the player uses to control and see the game.",c:[
-  {t:"Physical interface",n:"Keyboard and mouse, controller, dance mat."},
-  {t:"Virtual interface",n:"On-screen menus, buttons and HUD. Bad design = a wall between player and world."}]},
- {t:"Prioritise information",n:"Decide what to show, when, and how important it is.",c:[
-  {t:"Tier 1: must know",n:"Always shown. Example: health bar, ammo."},
-  {t:"Tier 2: sometimes",n:"Example: number of keys or treasures."},
-  {t:"Tier 3: occasional",n:"Example: full inventory, quest list."}]}
-]},
-{id:5,short:"005",t:"Puzzle Design",n:"A puzzle is a game with a dominant strategy.",q:[4,5],c:[
- {t:"Puzzles in games",n:"Used to get an item, to gather information, or both. Good puzzles are challenging but not too hard, attractive and enjoyable."},
- {t:"Scott Kim's 8 steps",n:"Steps 1-4 set the rules. Steps 5-8 build the puzzle and game.",c:[
-  {t:"1 Inspiration",n:"Find an idea."},
-  {t:"2 Simplify",n:"Start with one simple rule."},
-  {t:"3 Construction set",n:"List the parts you can use."},
-  {t:"4 Define rules",n:"Say what is allowed."},
-  {t:"5 Construct puzzles",n:"Build the puzzles."},
-  {t:"6 Test",n:"Playtest and watch players.",q:[5]},
-  {t:"7 Devise a sequence",n:"Order puzzles from easy to hard.",q:[5]},
-  {t:"8 Presentation",n:"Look, sound and story."}]},
- {t:"What computers bring",n:"Eight things a computer does for puzzles.",c:[
-  {t:"Enforce the rules",n:"Blocks illegal moves.",q:[4]},
-  {t:"Undo & record moves",n:"Players reverse moves and try again.",q:[4]},
-  {t:"Structure experience",n:"New mechanics arrive in a controlled order.",q:[5]},
-  {t:"Teach",n:"Early levels train the player."},
-  {t:"Computation",n:"Checks complex puzzles automatically."},
-  {t:"Awkward moves",n:"Impossible-in-real-life moves, like portals."},
-  {t:"Bells & whistles",n:"Animation and sound make it fun."},
-  {t:"Online play",n:"Play with friends or strangers."}]},
- {t:"10 good-puzzle principles",n:"Make the goal clear, easy to start, show progress, show it is solvable, increase difficulty gradually, parallelism, pyramid structure, hints, give the answer, perceptual shifts are double-edged.",q:[1,5],c:[
-  {t:"Clear goal",n:"Players must know what to do.",q:[1]},
-  {t:"Sense of progress",n:"Show how far the player has come.",q:[1]},
-  {t:"Increase difficulty gradually",n:"simple first, then harder.",q:[5]},
-  {t:"Hints & answer",n:"Hints extend interest. Giving the answer keeps players from quitting."}]}
-]},
-{id:6,short:"006",t:"Feedback Design",n:"Information the game returns to players.",q:[1,2],c:[
- {t:"What is feedback?",n:"Information returned to the player. Good design = clear goals + achievable challenges + accurate feedback.",q:[1,2]},
- {t:"Formative vs summative",n:"Formative = DURING play, shows progress. Summative = AFTER the game, shows win/lose.",q:[1,2],c:[
-  {t:"Formative",n:"Example: timer counting, 'three more targets'.",q:[1]},
-  {t:"Summative",n:"Example: final result screen, stopped clock."}]},
- {t:"Types of feedback",n:"Reinforcement, judgment, reward, challenge, instruction.",c:[
-  {t:"Reinforcement",n:"Fixed ratio, fixed interval, variable ratio, variable interval (slot machine)."},
-  {t:"Judgment",n:"Punishment adds a bad stimulus. Penalty removes something."},
-  {t:"Rewards",n:"Glory, sustenance, access, facility."},
-  {t:"Risk & reward",n:"High risk = high reward. Let the player choose the risk."}]},
- {t:"Challenge & success",n:"Raise difficulty with each success. Choices = desires means a happy player."},
- {t:"Feedback elements",n:"add visual feedback (e.g. switch changes colour) and sound or messages to show right or wrong.",q:[2],c:[
-  {t:"Indicators",n:"Numeric: digits, power bar, gauge. Symbolic: lights, icons.",q:[2]},
-  {t:"Text",n:"Messages and advice.",q:[2]},
-  {t:"Sound & visual cues",n:"Colour change, sound effect. Helps players learn from actions.",q:[2]},
-  {t:"Mini map",n:"Shows the world, helps orientation and warns of enemies."}]}
-]}
-];
-const QS=[
- {n:1,m:2,t:"Track progress and understand the goal",a:"Progress feedback (1m) + clear objective (1m)."},
- {n:2,m:5,t:"Fix a puzzle with no feedback",a:"Weakness: no clear feedback (1m). Add visual feedback (2m). Add sound or messages (2m)."},
- {n:3,m:9,t:"Three Bartle player types",a:"Explorer, Achiever, Socializer. 1m name + 2m justification each."},
- {n:4,m:4,t:"Puzzle game computer help",a:"Any 2: prevent illegal moves, Undo, clear feedback (2m each)."},
- {n:5,m:4,t:"Fix level order",a:"Rearrange sequence (single laser first) (2m) + playtesting (2m)."},
- {n:6,m:6,t:"City game spatial design",a:"Web space (3m) + Nested space (3m)."}
-];
-
-const NS="http://www.w3.org/2000/svg";
-const svg=document.getElementById('svg'),vp=document.getElementById('vp');
-const root={t:"Computer Game Design",n:"Revision: topics 001, 002, 003, 005 and 006. Click a branch to open it.",c:TOPICS,d:0};
-let nid=0;
-(function ini(n,d,top,par){n.id=nid++;n.d=d;n.par=par;n.top=top;n.open=false;(n.c||[]).forEach(c=>ini(c,d+1,d==0?c:top,n))})(root,0,null,null);
-(function o(n){n.open=true;(n.c||[]).forEach(o)})(root);
-// derive q on ancestors
-function qs(n){let s=new Set(n.q||[]);(n.c||[]).forEach(c=>qs(c).forEach(x=>s.add(x)));n.qa=[...s].sort();return s}
-qs(root);
-const tcol=n=>n.top?`var(--c${parseInt(n.top.short)})`:'var(--fg)';
-let focus=null,examOn=false,query='',sel=null;
-const R=[0,320,530,750];
-function vis(n){return n.d==0||(n.par.open&&vis(n.par))}
-function weight(n){if(!n.open||!n.c)return n.d==2?1.5:1.3;return n.c.reduce((a,c)=>a+weight(c),0)}
-function layout(){const nodes=[];
- (function go(n,a0,a1){n.a=(a0+a1)/2;n.r=R[n.d];nodes.push(n);
-  if(n.open&&n.c){const tw=n.c.reduce((a,c)=>a+weight(c),0);let a=a0;n.c.forEach(c=>{const w=weight(c)/tw*(a1-a0);go(c,a,a+w);a+=w})}})(root,-Math.PI/2,Math.PI*1.5);
- return nodes}
-const P=(r,a)=>[r*Math.cos(a),r*Math.sin(a)];
-function el(tag,at,par){const e=document.createElementNS(NS,tag);for(const k in at)e.setAttribute(k,at[k]);par&&par.appendChild(e);return e}
-function matches(n){
- if(focus&&!n.qa.includes(focus))return false;
- if(!focus&&examOn&&!n.qa.length)return false;
- if(query){const q=query.toLowerCase();const hit=m=>(m.t+' '+(m.n||'')).toLowerCase().includes(q)||(m.c||[]).some(hit);return hit(n)}
- return true}
-const learned=new Set();try{JSON.parse(localStorage.getItem('mmL')||'[]').forEach(x=>learned.add(x))}catch(e){}
-const key=n=>n.top?n.top.short+'|'+n.t:'root';
-function leaves(n){return(n.c&&n.c.length)?n.c.flatMap(leaves):[n]}
-function isDone(n){return leaves(n).every(l=>learned.has(key(l)))}
-function xp(){const L=leaves(root);const d=L.filter(l=>learned.has(key(l))).length;
- document.getElementById('xpt').textContent=d==L.length?'MAX LEVEL 🔥  '+d+' / '+L.length:'XP '+d+' / '+L.length;document.getElementById('xpf').style.width=(d/L.length*100)+'%'}
-function draw(){
- vp.textContent='';const nodes=layout();
- const defs=el('defs',{},vp);
- const gl=el('filter',{id:'glow',x:'-60%',y:'-60%',width:'220%',height:'220%'},defs);
- el('feGaussianBlur',{stdDeviation:'5',result:'b'},gl);const mg=el('feMerge',{},gl);el('feMergeNode',{in:'b'},mg);el('feMergeNode',{in:'SourceGraphic'},mg);
- [R[1],R[2],R[3]].forEach((r,i)=>el('circle',{cx:0,cy:0,r:r,fill:'none',stroke:'#7d8cff','stroke-opacity':.16,'stroke-dasharray':'3 10','stroke-width':1.5},vp));
- const gE=el('g',{},vp),gN=el('g',{},vp);
- nodes.forEach(n=>{if(!n.par)return;const [x0,y0]=P(n.par.r,n.par.a),[x1,y1]=P(n.r,n.a);const rm=(n.par.r+n.r)/2;
-  const [cx0,cy0]=P(rm,n.par.a),[cx1,cy1]=P(rm,n.a);const d=`M${x0},${y0}C${cx0},${cy0} ${cx1},${cy1} ${x1},${y1}`;
-  el('path',{d,fill:'none',stroke:tcol(n),'stroke-linecap':'round','stroke-width':[0,9,4,2.2][n.d],'stroke-opacity':[0,.55,.5,.45][n.d],filter:n.d<3?'url(#glow)':''},gE);
-  if(n.d<3)el('path',{d,class:'flow',fill:'none',stroke:'#fff','stroke-width':[0,2.4,1.6,0][n.d],'stroke-dasharray':'3 15','stroke-linecap':'round','stroke-opacity':.9},gE)});
- const icons={1:'🎮',2:'🧠',3:'🗺️',5:'🧩',6:'💬'};
- nodes.forEach(n=>{
-  const [x,y]=P(n.r,n.a);
-  const g=el('g',{class:'node',tabindex:0,role:'button','aria-label':n.t},gN);
-  g.onclick=e=>{e.stopPropagation();click(n)};g.onkeydown=e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();click(n)}};
-  if(n.d==0){
-   const rg=el('g',{class:'spin'},g);
-   [1,2,3,5,6].forEach((c,i)=>{const a0=i/5*2*Math.PI+.14,a1=(i+1)/5*2*Math.PI-.14;
-    el('path',{d:`M${104*Math.cos(a0)},${104*Math.sin(a0)}A104,104 0 0 1 ${104*Math.cos(a1)},${104*Math.sin(a1)}`,fill:'none',stroke:`var(--c${c})`,'stroke-width':8,'stroke-linecap':'round',filter:'url(#glow)'},rg)});
-   el('circle',{cx:x,cy:y,r:122,fill:'none',stroke:'#7d8cff','stroke-opacity':.25,'stroke-dasharray':'2 8'},g);
-   el('circle',{class:'pulse',cx:x,cy:y,r:84,fill:'#02030a',stroke:'#fff','stroke-opacity':.85,'stroke-width':2.5,filter:'url(#glow)'},g);
-   ['Computer','Game','Design'].forEach((s,i)=>{const t=el('text',{x:x,y:y+(i-1)*27+8,'text-anchor':'middle',class:'rt'},g);t.textContent=s});return}
-  if(n.d==1){const w=300,h=70,gg=el('g',{class:'tp'},g);const done=isDone(n);
-   el('rect',{x:x-w/2,y:y-h/2,width:w,height:h,rx:22,fill:done?tcol(n):'#0a0e22',stroke:tcol(n),'stroke-width':3.5,filter:'url(#glow)'},gg);
-   el('circle',{cx:x-w/2+38,cy:y,r:26,fill:done?'#05060f':'#151a3a',stroke:tcol(n),'stroke-width':2},gg);
-   const ic=el('text',{x:x-w/2+38,y:y+10,'text-anchor':'middle',class:'ic'},gg);ic.textContent=icons[parseInt(n.short)];
-   const a=el('text',{x:x+26,y:y-9,'text-anchor':'middle',class:'sm'},gg);a.textContent='ZONE '+n.short;if(done)a.style.fill='#05060f';
-   const t=el('text',{x:x+26,y:y+15,'text-anchor':'middle',class:'tt'},gg);t.textContent=n.t;if(done)t.style.fill='#05060f';return}
-  const deg=n.a*180/Math.PI;const flip=Math.cos(n.a)<0;
-  const gg=el('g',{transform:`translate(${x},${y}) rotate(${flip?deg+180:deg})`},g);
-  const has=n.c&&n.c.length;const g2=n.d==2;const done=isDone(n);const pad=g2?18:13;
-  const t=el('text',{class:(g2?'lbl grp':'lbl')+(done?' done':''),x:flip?-pad:pad,y:5.5,'text-anchor':flip?'end':'start'},gg);t.textContent=n.t;
-  if(g2){const tl=t.getComputedTextLength()||n.t.length*9;
-   const r=el('rect',{x:flip?-pad-tl-10:pad-10,y:-15,width:tl+20,height:30,rx:15,fill:tcol(n),'fill-opacity':done?.45:.16,stroke:tcol(n),'stroke-width':1.6,filter:done?'url(#glow)':''},gg);gg.insertBefore(r,t)}
-  const dot=el('circle',{class:'dot',r:g2?10:7,cx:0,cy:0,fill:(done||g2)?tcol(n):'#0a0e22',stroke:tcol(n),'stroke-width':2.5,filter:done?'url(#glow)':''},gg);
-  if(done&&!g2){el('circle',{r:12,fill:'none',stroke:tcol(n),'stroke-width':1.5,'stroke-opacity':.6},gg)}
-  if(has&&!n.open){const p=el('text',{x:0,y:4.2,'text-anchor':'middle',class:'plus'},gg);p.textContent='+'}
- });
- xp()}
-TOPICS.forEach((t,i)=>{t.id0=t.short;});
-function click(n){
- if(n.c&&n.c.length&&n.d>0){n.open=!n.open}
- else if(n.d>0){const k=key(n);learned.has(k)?learned.delete(k):learned.add(k);try{localStorage.setItem('mmL',JSON.stringify([...learned]))}catch(e){}}
- sel=n;draw();show(n)}
-function show(n){
- const c=document.getElementById('card');c.hidden=false;c.textContent='';
- const col=tcol(n);c.style.setProperty('--cc',n.d?col:'#6c7bff');
- const mk=(tag,txt,cls)=>{const e=document.createElement(tag);e.textContent=txt;if(cls)e.className=cls;c.appendChild(e);return e};
- const x=mk('button','×','x');x.setAttribute('aria-label','Close');x.onclick=()=>{c.hidden=true};
- const tg=mk('div',n.d==0?'Overview':((n.d==1?'Zone ':'Zone ')+n.top.short+(n.d>1?' · '+(n.d==2?'Quest':'Click to collect XP'):'')),'tag');tg.style.color=col;
- mk('h2',n.t);mk('p',n.n||'');
- const ql=[];if(ql.length){const d=document.createElement('div');d.className='ex';
-  d.innerHTML='<b>In the midterm:</b><br>'+ql.map(q=>{const Q=QS[q-1];return `<b>Q${q}</b> (${Q.m}m) ${Q.t}<br><span style="color:var(--mut)">${Q.a}</span>`}).join('<br>');c.appendChild(d)}
-}
-function setAll(v){(function f(n){if(n.d>0&&n.c)n.open=v;if(n.d==0)n.open=true;(n.c||[]).forEach(f)})(root)}
-// pan/zoom
-let V={x:0,y:0,k:1};const apply=()=>vp.setAttribute('transform',`translate(${V.x},${V.y}) scale(${V.k})`);
-function fit(){const r=svg.getBoundingClientRect();let ext=0;layoutExtent();function layoutExtent(){(function f(n){if(vis(n)){const rr=n.r||0;ext=Math.max(ext,rr+(n.d==3?250:n.d==2?230:190));(n.c||[]).forEach(f)}})(root)}
- const k=Math.min(r.width,r.height)/(2*ext)*1.0;V={k,x:r.width/2,y:r.height/2};apply()}
-window.fit=fit;
-svg.addEventListener('wheel',e=>{e.preventDefault();const r=svg.getBoundingClientRect();const mx=e.clientX-r.left,my=e.clientY-r.top;const f=Math.exp(-e.deltaY*0.0015);zoomAt(mx,my,f)},{passive:false});
-function zoomAt(mx,my,f){const nk=Math.max(.2,Math.min(4,V.k*f));f=nk/V.k;V.x=mx-(mx-V.x)*f;V.y=my-(my-V.y)*f;V.k=nk;apply()}
-const pts=new Map();let pd=0,moved=0;
-svg.addEventListener('pointerdown',e=>{pts.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=0;if(pts.size==2){const [a,b]=[...pts.values()];pd=Math.hypot(a.x-b.x,a.y-b.y)}});
-svg.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;const p=pts.get(e.pointerId);
- if(pts.size==1){V.x+=e.clientX-p.x;V.y+=e.clientY-p.y;moved+=Math.abs(e.clientX-p.x)+Math.abs(e.clientY-p.y);apply()}
- pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
- if(pts.size==2){const [a,b]=[...pts.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);const r=svg.getBoundingClientRect();if(pd)zoomAt((a.x+b.x)/2-r.left,(a.y+b.y)/2-r.top,d/pd);pd=d}});
-['pointerup','pointercancel','pointerleave'].forEach(t=>svg.addEventListener(t,e=>{pts.delete(e.pointerId);pd=0}));
-window.addEventListener('resize',fit);
-draw();fit();
-</script></body></html>
-Displaying MindMap_Revision_v2.html.
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!29 &1
+OcclusionCullingSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_OcclusionBakeSettings:
+    smallestOccluder: 5
+    smallestHole: 0.25
+    backfaceThreshold: 100
+  m_SceneGUID: 00000000000000000000000000000000
+  m_OcclusionCullingData: {fileID: 0}
+--- !u!104 &2
+RenderSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 10
+  m_Fog: 0
+  m_FogColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+  m_FogMode: 3
+  m_FogDensity: 0.01
+  m_LinearFogStart: 0
+  m_LinearFogEnd: 300
+  m_AmbientSkyColor: {r: 0.212, g: 0.227, b: 0.259, a: 1}
+  m_AmbientEquatorColor: {r: 0.114, g: 0.125, b: 0.133, a: 1}
+  m_AmbientGroundColor: {r: 0.047, g: 0.043, b: 0.035, a: 1}
+  m_AmbientIntensity: 1
+  m_AmbientMode: 0
+  m_SubtractiveShadowColor: {r: 0.42, g: 0.478, b: 0.627, a: 1}
+  m_SkyboxMaterial: {fileID: 10304, guid: 0000000000000000f000000000000000, type: 0}
+  m_HaloStrength: 0.5
+  m_FlareStrength: 1
+  m_FlareFadeSpeed: 3
+  m_HaloTexture: {fileID: 0}
+  m_SpotCookie: {fileID: 10001, guid: 0000000000000000e000000000000000, type: 0}
+  m_DefaultReflectionMode: 0
+  m_DefaultReflectionResolution: 128
+  m_ReflectionBounces: 1
+  m_ReflectionIntensity: 1
+  m_CustomReflection: {fileID: 0}
+  m_Sun: {fileID: 0}
+  m_UseRadianceAmbientProbe: 0
+--- !u!157 &3
+LightmapSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 13
+  m_BakeOnSceneLoad: 0
+  m_GISettings:
+    serializedVersion: 2
+    m_BounceScale: 1
+    m_IndirectOutputScale: 1
+    m_AlbedoBoost: 1
+    m_EnvironmentLightingMode: 0
+    m_EnableBakedLightmaps: 1
+    m_EnableRealtimeLightmaps: 0
+  m_LightmapEditorSettings:
+    serializedVersion: 12
+    m_Resolution: 2
+    m_BakeResolution: 40
+    m_AtlasSize: 1024
+    m_AO: 0
+    m_AOMaxDistance: 1
+    m_CompAOExponent: 1
+    m_CompAOExponentDirect: 0
+    m_ExtractAmbientOcclusion: 0
+    m_Padding: 2
+    m_LightmapParameters: {fileID: 0}
+    m_LightmapsBakeMode: 1
+    m_TextureCompression: 1
+    m_ReflectionCompression: 2
+    m_MixedBakeMode: 2
+    m_BakeBackend: 2
+    m_PVRSampling: 1
+    m_PVRDirectSampleCount: 32
+    m_PVRSampleCount: 512
+    m_PVRBounces: 2
+    m_PVREnvironmentSampleCount: 256
+    m_PVREnvironmentReferencePointCount: 2048
+    m_PVRFilteringMode: 1
+    m_PVRDenoiserTypeDirect: 2
+    m_PVRDenoiserTypeIndirect: 2
+    m_PVRDenoiserTypeAO: 2
+    m_PVRFilterTypeDirect: 0
+    m_PVRFilterTypeIndirect: 0
+    m_PVRFilterTypeAO: 0
+    m_PVREnvironmentMIS: 1
+    m_PVRCulling: 1
+    m_PVRFilteringGaussRadiusDirect: 1
+    m_PVRFilteringGaussRadiusIndirect: 1
+    m_PVRFilteringGaussRadiusAO: 1
+    m_PVRFilteringAtrousPositionSigmaDirect: 0.5
+    m_PVRFilteringAtrousPositionSigmaIndirect: 2
+    m_PVRFilteringAtrousPositionSigmaAO: 1
+    m_ExportTrainingData: 0
+    m_TrainingDataDestination: TrainingData
+    m_LightProbeSampleCountMultiplier: 4
+  m_LightingDataAsset: {fileID: 20201, guid: 0000000000000000f000000000000000, type: 0}
+  m_LightingSettings: {fileID: 0}
+--- !u!196 &4
+NavMeshSettings:
+  serializedVersion: 2
+  m_ObjectHideFlags: 0
+  m_BuildSettings:
+    serializedVersion: 3
+    agentTypeID: 0
+    agentRadius: 0.5
+    agentHeight: 2
+    agentSlope: 45
+    agentClimb: 0.4
+    ledgeDropHeight: 0
+    maxJumpAcrossDistance: 0
+    minRegionArea: 2
+    manualCellSize: 0
+    cellSize: 0.16666667
+    manualTileSize: 0
+    tileSize: 256
+    buildHeightMesh: 0
+    maxJobWorkers: 0
+    preserveTilesOutsideBounds: 0
+    debug:
+      m_Flags: 0
+  m_NavMeshData: {fileID: 0}
+--- !u!1660057539 &9223372036854775807
+SceneRoots:
+  m_ObjectHideFlags: 0
+  m_Roots: []
