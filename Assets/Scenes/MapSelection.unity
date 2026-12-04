@@ -191,6 +191,7 @@ MonoBehaviour:
   humanCountDropdown: {fileID: 1856153412}
   closeHostButton: {fileID: 677152907}
   playerListText: {fileID: 0}
+  nameMaxWidth: 700
 --- !u!1 &67608854
 GameObject:
   m_ObjectHideFlags: 0
@@ -1719,7 +1720,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.08, g: 0.1, b: 0.16, a: 1}
+  m_Color: {r: 0.11764706, g: 0.14117648, b: 0.19607843, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -2421,6 +2422,21 @@ MonoBehaviour:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 0
+  NetworkRoomBots:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  NetworkRoomHumans:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 4
+  avatarAckBytes:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: -1
 --- !u!1 &278820015
 GameObject:
   m_ObjectHideFlags: 0
@@ -4097,7 +4113,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 0.392}
+  m_Color: {r: 0.11764706, g: 0.14117648, b: 0.19607843, a: 0.9607843}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -9355,7 +9371,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 0.11764706, g: 0.14117648, b: 0.19607843, a: 0.9607843}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -12238,10 +12254,12 @@ MonoBehaviour:
   - {fileID: 1709186943}
   - {fileID: 105356857}
   emptyAvatarSprite: {fileID: 0}
+  botAvatarSprite: {fileID: 0}
   emptySlotLabel: Waiting...
   requireAllReady: 1
   menuSceneName: MapSelection
   defaultMapScene: MainGame
+  joinWaitSeconds: 600
   approvalPanel: {fileID: 486064366}
   approvalMessageText: {fileID: 147150589}
   approveButton: {fileID: 973860115}

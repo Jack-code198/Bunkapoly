@@ -22,6 +22,10 @@ public class OfflineMatchBootstrap : MonoBehaviour
 
         if (nm.IsListening) return;
 
+        // A host migration is in progress (the players are choosing / joining a new host): never start a local solo host here,
+        // it would block the real host / join and the "Restoring the match..." message would never go away.
+        if (HostMigrationManager.Migrating || NetworkGameState.PendingRestore != null || HostMigrationManager.IsMigrationSession) return;
+
         nm.NetworkConfig.ConnectionApproval = false;
         if (!nm.StartHost())
             Debug.LogError("[OfflineMatchBootstrap] StartHost failed.");

@@ -246,21 +246,44 @@ public class GameUIManager : MonoBehaviour
         else ApplyTurnMessageVisibility(false);
     }
 
+    [Header("Notifications")]
+    [Tooltip("A notification replaces the turn message for this many seconds, then the turn message comes back. Keeps long texts from covering the Roll Dice button.")]
+    public float notificationSeconds = 2.5f;
+
+    private string baseCenterMessage = "";
+    private Coroutine notifyRoutine;
+
     public void ShowNotification(string message)
     {
+        Debug.Log($"[GameUIManager] {message}");
         if (turnMessageText != null) turnMessageText.text = message;
         ApplyTurnMessageVisibility(!string.IsNullOrEmpty(message));
-        Debug.Log($"[GameUIManager] {message}");
+
+        if (notifyRoutine != null) StopCoroutine(notifyRoutine);
+        if (!string.IsNullOrEmpty(message) && isActiveAndEnabled)
+            notifyRoutine = StartCoroutine(RestoreTurnMessageAfter(notificationSeconds));
+    }
+
+    private System.Collections.IEnumerator RestoreTurnMessageAfter(float seconds)
+    {
+        yield return new WaitForSecondsRealtime(Mathf.Max(0.5f, seconds));
+        notifyRoutine = null;
+        if (turnMessageText != null) turnMessageText.text = baseCenterMessage;
+        ApplyTurnMessageVisibility(!string.IsNullOrEmpty(baseCenterMessage));
     }
 
     public void SetCenterTurnMessage(string message)
     {
+        baseCenterMessage = message ?? "";
+        if (notifyRoutine != null) { StopCoroutine(notifyRoutine); notifyRoutine = null; }
         if (turnMessageText != null) turnMessageText.text = message;
         ApplyTurnMessageVisibility(!string.IsNullOrEmpty(message));
     }
 
     public void HideCenterTurnMessage()
     {
+        baseCenterMessage = "";
+        if (notifyRoutine != null) { StopCoroutine(notifyRoutine); notifyRoutine = null; }
         ApplyTurnMessageVisibility(false);
     }
 

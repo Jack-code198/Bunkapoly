@@ -115,6 +115,48 @@ public class NetworkGameState : NetworkBehaviour
 {
     public static NetworkGameState Instance { get; private set; }
 
+    /// <summary>Everything needed to continue the match under a new host. Each peer keeps the latest copy.</summary>
+    public class MatchSnapshot
+    {
+        public SeatInfo[] seats;
+        public SeatDyn[] dyn;
+        public TileDyn[] tiles;
+        public int currentSeat;
+        public int turnCounter;
+        public int rollLimit;
+        public bool gameEnded;
+        public ulong localClientId;
+        public int localSeat;
+        public string sceneName;
+    }
+
+    public static MatchSnapshot LastSnapshot;
+    /// <summary>Set on the new host by HostMigrationManager right before StartHost(); consumed in ServerBootstrap.</summary>
+    public static MatchSnapshot PendingRestore;
+
+    private void CaptureSnapshot()
+    {
+        if (seats == null || seatDyn == null || tileDyn == null || seats.Count == 0 || seatDyn.Count != seats.Count) return;
+        MatchSnapshot m = new MatchSnapshot();
+        m.seats = new SeatInfo[seats.Count];
+        m.dyn = new SeatDyn[seatDyn.Count];
+        m.tiles = new TileDyn[tileDyn.Count];
+        for (int i = 0; i < seats.Count; i++) m.seats[i] = seats[i];
+        for (int i = 0; i < seatDyn.Count; i++) m.dyn[i] = seatDyn[i];
+        for (int i = 0; i < tileDyn.Count; i++) m.tiles[i] = tileDyn[i];
+        m.currentSeat = currentSeat.Value;
+        m.turnCounter = turnCounter.Value;
+        m.rollLimit = rollLimit.Value;
+        m.gameEnded = gameEnded.Value;
+        m.localClientId = NetworkManager != null ? NetworkManager.LocalClientId : 0;
+        m.localSeat = LocalSeat;
+        m.sceneName = gameObject.scene.IsValid() ? gameObject.scene.name : SceneManager.GetActiveScene().name;
+        LastSnapshot = m;
+    }
+
+    /// <summary>Message to show on the menu after the match was left because the host disappeared.</summary>
+    public static string PendingMenuMessage = "";
+
     public const int MaxSeats = 4;
     public const int PhaseInit = 0;
     public const int PhaseWaitRoll = 1;
@@ -129,6 +171,8 @@ public class NetworkGameState : NetworkBehaviour
     public static event Action<int, int> OnTurnStateChanged;     // currentSeat, phase
     public static event Action<int> OnRollStarted;               // seat
     public static event Action<int, int, int> OnDiceRolled;      // seat, d1, d2
+    public static event Action<int, int, int, int> OnRollAnimation; // seat, d1, d2, seed (every peer plays the same dice animation)
+    public const float DiceAnimSeconds = 2.6f;
     public static event Action<int, int> OnMoveStarted;          // seat, steps
     public static event Action OnOffersChanged;
     public static event Action<int, string> OnSeatEliminated;    // seat, reason
@@ -179,6 +223,18 @@ public class NetworkGameState : NetworkBehaviour
     private Coroutine watchdogRoutine;
     private int offerIdCounter;
 
+    // ---- doubles (Monopoly rule): same number on both dice = roll again; the third double in a row = Heritage Inspection ----
+    [Header("Doubles Rule")]
+    public bool doublesRollAgain = true;
+    public int doublesLimit = 3;                 // this many doubles in a row send you to the inspection tile
+    public int doublesPenaltyTile = 10;
+    [Header("Go-to-START cards")]
+    [Tooltip("A card that moves you to START teleports you there instead of walking round the whole board.")]
+    public bool teleportToStartCards = true;
+    [Tooltip("Pay the START salary when teleported to START by a card (the walk used to pass START and pay it).")]
+    public bool teleportToStartPaysSalary = true;          // board index of the Heritage Inspection corner
+    private int doublesStreak;
+
     private bool promptOpen;
     private int promptSeat = -1;
     private int promptChoice;
@@ -216,6 +272,9 @@ public class NetworkGameState : NetworkBehaviour
         ApplyAll();
         turnDirty = true;
 
+        if (!IsServer && NetworkManager != null)
+            NetworkManager.OnClientDisconnectCallback += OnLostHost;
+
         if (IsServer)
         {
             NetworkManager.OnClientDisconnectCallback += OnClientGone;
@@ -234,6 +293,9 @@ public class NetworkGameState : NetworkBehaviour
         currentSeat.OnValueChanged -= OnTurnVarChanged;
         phase.OnValueChanged -= OnTurnVarChanged;
         turnCounter.OnValueChanged -= OnTurnVarChanged;
+
+        if (!IsServer && NetworkManager != null)
+            NetworkManager.OnClientDisconnectCallback -= OnLostHost;
 
         if (IsServer && NetworkManager != null)
         {
@@ -266,6 +328,30 @@ public class NetworkGameState : NetworkBehaviour
             uiDirty = false;
             RefreshUI();
         }
+    }
+
+    /// <summary>Guest side: the host closed the game / left / connection died. Nobody can host on, so go back to the menu.</summary>
+    private void OnLostHost(ulong clientId)
+    {
+        if (NetworkManager == null) return;
+        if (clientId != NetworkManager.LocalClientId && clientId != NetworkManager.ServerClientId) return;
+        if (Time.realtimeSinceStartup - lastLeaveTime < 1f) return; // I left on purpose
+        if (HostMigrationManager.Migrating) return;
+
+        // Somebody else takes over as host and the match continues from the last replicated state.
+        HostMigrationManager hm = HostMigrationManager.Instance;
+        if (hm != null && hm.CanMigrate(LastSnapshot))
+        {
+            hm.StartMigration(LastSnapshot);
+            return;
+        }
+
+        string why = hm != null ? hm.WhyNotMigrate(LastSnapshot) : "no migration manager";
+        Debug.LogWarning("[HostMigration] Cannot migrate: " + why);
+        string reason = NetworkManager.DisconnectReason;
+        PendingMenuMessage = (string.IsNullOrEmpty(reason) ? "The host left. The room was closed." : reason)
+                             + "\n(Host migration unavailable: " + why + ")";
+        LeaveMatchToMenu("MapSelection");
     }
 
     private void OnSceneLoadCompleted(string sceneName, LoadSceneMode mode, List<ulong> ok, List<ulong> timedOut)
@@ -449,10 +535,25 @@ public class NetworkGameState : NetworkBehaviour
     public void RequestAcceptOffer(int offerId) => AcceptTradeRpc(offerId);
     public void RequestCancelOffer(int offerId) => CancelTradeRpc(offerId);
 
+    private static float lastLeaveTime = -10f;
+    public static bool LeavingNow => Time.realtimeSinceStartup - lastLeaveTime < 1f;
+
+    /// <summary>Menu exit that ignores the "already leaving" guard (used when a migration failed).</summary>
+    public static void ForceLeaveToMenu(string menuSceneName)
+    {
+        lastLeaveTime = -10f;
+        LeaveMatchToMenu(menuSceneName);
+    }
+
     public static void LeaveMatchToMenu(string menuSceneName)
     {
+        if (Time.realtimeSinceStartup - lastLeaveTime < 1f) return; // already leaving
+        lastLeaveTime = Time.realtimeSinceStartup;
+        HostMigrationManager.NotifyLeavingMatch();   // lobby: leave (host with others still playing: they will elect a new host)
+        LastSnapshot = null;
         var nm = NetworkManager.Singleton;
         if (nm != null && nm.IsListening) nm.Shutdown();
+        RoomPlayerState.ClearAllCaches();
         Time.timeScale = 1f;
         SceneManager.LoadScene(string.IsNullOrWhiteSpace(menuSceneName) ? "MapSelection" : menuSceneName.Trim());
     }
@@ -583,9 +684,56 @@ public class NetworkGameState : NetworkBehaviour
         }
 
         boardLength = arr.Length;
+        RepairZoneIds();
         tilesRegistered = true;
         if (boardLength > 64) Debug.LogError("[NetworkGameState] Board has more than 64 tiles; trade bit masks only support 64.");
         return true;
+    }
+
+    /// <summary>Default 40-tile district layout (same as TileDistrictAndOutlineSetup).</summary>
+    private static int DefaultZoneForIndex(int i)
+    {
+        if (i >= 1 && i <= 4) return 1;
+        if (i >= 6 && i <= 9) return 2;
+        if (i >= 11 && i <= 12) return 3;
+        if (i >= 13 && i <= 14) return 4;
+        if (i >= 16 && i <= 19) return 5;
+        if (i >= 21 && i <= 22) return 6;
+        if (i >= 23 && i <= 24) return 7;
+        if (i >= 26 && i <= 27) return 8;
+        if (i >= 28 && i <= 29) return 9;
+        if (i >= 31 && i <= 34) return 10;
+        if (i >= 36 && i <= 39) return 11;
+        return 0;
+    }
+
+    /// <summary>
+    /// If the scene's tiles never got their zone numbers (every tile is still Zone 1), nobody can ever own a
+    /// full district, so no building is possible. Detect that and assign the default 1-11 layout on every peer.
+    /// </summary>
+    private void RepairZoneIds()
+    {
+        if (tilesByIndex == null || tilesByIndex.Length != 40) return;
+
+        HashSet<int> distinct = new HashSet<int>();
+        for (int i = 0; i < tilesByIndex.Length; i++)
+        {
+            TileData t = tilesByIndex[i];
+            if (t == null || t.tileType != TileType.CulturalBuilding) continue;
+            distinct.Add(t.zoneID);
+        }
+        if (distinct.Count >= 5) return; // looks configured
+
+        for (int i = 0; i < tilesByIndex.Length; i++)
+        {
+            TileData t = tilesByIndex[i];
+            if (t == null || t.tileType != TileType.CulturalBuilding) continue;
+            int z = DefaultZoneForIndex(i);
+            if (z <= 0) continue;
+            t.zoneID = z;
+            t.colorGroup = "Zone_" + z;
+        }
+        Debug.LogWarning("[NetworkGameState] Tile zone IDs were not set in the scene; applied the default 11-district layout.");
     }
 
     private void RebuildTileIndexMap()
@@ -615,6 +763,7 @@ public class NetworkGameState : NetworkBehaviour
 
     private void RefreshUI()
     {
+        CaptureSnapshot();
         OnStateChanged?.Invoke();
 
         if (GameUIManager.Instance != null) GameUIManager.Instance.RefreshAllPlayerHUDs();
@@ -632,6 +781,12 @@ public class NetworkGameState : NetworkBehaviour
     // =================================================================
     private IEnumerator ServerBootstrap()
     {
+        if (PendingRestore != null)
+        {
+            yield return ServerRestoreRoutine();
+            yield break;
+        }
+
         float t = 0f;
         while (!sceneLoadDone && t < 10f) { t += Time.unscaledDeltaTime; yield return null; }
 
@@ -649,6 +804,82 @@ public class NetworkGameState : NetworkBehaviour
 
         yield return new WaitForSeconds(0.8f);
         ServerBeginTurn(0);
+    }
+
+    /// <summary>New host after a host migration: rebuild seats / money / tiles from the last snapshot and go on.</summary>
+    private IEnumerator ServerRestoreRoutine()
+    {
+        MatchSnapshot snap = PendingRestore;
+        PendingRestore = null;
+
+        float t = 0f;
+        while (!EnsureTiles() && t < 15f) { t += Time.unscaledDeltaTime; yield return null; }
+        if (!tilesRegistered) { Debug.LogError("[NetworkGameState] Restore: board tiles not found."); yield break; }
+
+        // Wait for the other humans to reconnect (names come from the connection payload = their old seat name).
+        t = 0f;
+        while (t < 30f)
+        {
+            bool allBack = true;
+            foreach (SeatInfo si in snap.seats)
+            {
+                if (si.isBot || si.clientId == NetworkManager.ServerClientId) continue;
+                if (FindClientByName(si.name.ToString()) == ulong.MaxValue) { allBack = false; break; }
+            }
+            if (allBack) break;
+            t += Time.unscaledDeltaTime;
+            yield return null;
+        }
+
+        tileDyn.Clear();
+        foreach (TileDyn td in snap.tiles) tileDyn.Add(td);
+        RebuildTileIndexMap();
+
+        seats.Clear();
+        seatDyn.Clear();
+        for (int s = 0; s < snap.seats.Length; s++)
+        {
+            SeatInfo si = snap.seats[s];
+            string nm = si.name.ToString();
+
+            if (!si.isBot)
+            {
+                ulong cid = (si.clientId == NetworkManager.ServerClientId) ? ulong.MaxValue : FindClientByName(nm);
+                if (cid == ulong.MaxValue)
+                {
+                    // The old host (or somebody who never came back): a bot continues with everything they owned.
+                    si.isBot = true;
+                    si.clientId = ulong.MaxValue;
+                    si.name = NetText.ToFS64(nm.EndsWith(" (AI)") ? nm : nm + " (AI)");
+                }
+                else si.clientId = cid;
+            }
+
+            seats.Add(si);
+            seatDyn.Add(snap.dyn[s]);
+        }
+
+        NetworkPlayerState[] pstates = FindObjectsByType<NetworkPlayerState>(FindObjectsSortMode.None);
+        foreach (NetworkPlayerState st in pstates)
+        {
+            if (st == null || !st.IsSpawned) continue;
+            int seat = SeatOfClient(st.OwnerClientId);
+            if (seat >= 0) st.ServerAssignSeat(seat);
+        }
+
+        rollLimit.Value = Mathf.Max(10, snap.rollLimit);
+        turnCounter.Value = snap.turnCounter;
+        NotifyAllRpc("A new host took over. The match continues!");
+
+        yield return new WaitForSeconds(1.0f);
+        ServerBeginTurn(Mathf.Clamp(snap.currentSeat, 0, Mathf.Max(0, seats.Count - 1)));
+    }
+
+    private ulong FindClientByName(string seatName)
+    {
+        foreach (ulong cid in NetworkManager.ConnectedClientsIds)
+            if (string.Equals(HostMigrationManager.NameOfClient(cid), seatName, StringComparison.OrdinalIgnoreCase)) return cid;
+        return ulong.MaxValue;
     }
 
     private void BuildTileDyn()
@@ -669,11 +900,13 @@ public class NetworkGameState : NetworkBehaviour
         humans.Sort();
         if (humans.Count > MaxSeats) humans.RemoveRange(MaxSeats, humans.Count - MaxSeats);
 
+        int targetHumans = Mathf.Clamp(MatchSessionData.TargetHumanCount, 1, MaxSeats);
         int botCount = Mathf.Clamp(MatchSessionData.BotCount, 0, 3);
-        int total = Mathf.Clamp(humans.Count + botCount, 1, MaxSeats);
+        // Humans the host expected but who never joined are replaced by bots, so the board always has the chosen seat count.
+        int total = Mathf.Clamp(Mathf.Max(humans.Count, targetHumans) + botCount, 1, MaxSeats);
         botCount = total - humans.Count;
 
-        RoomPlayerState[] rooms = FindObjectsByType<RoomPlayerState>(FindObjectsSortMode.None);
+        RoomPlayerState[] rooms = FindObjectsByType<RoomPlayerState>(FindObjectsInactive.Include, FindObjectsSortMode.None);
         HashSet<string> used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         seats.Clear();
@@ -695,6 +928,9 @@ public class NetworkGameState : NetworkBehaviour
                     break;
                 }
             }
+            // Fallbacks: the static name table (filled in the lobby), then my own local name if I am this client.
+            if (string.IsNullOrWhiteSpace(n) || n.Trim() == "Player") n = RoomPlayerState.GetKnownName(cid);
+            if (string.IsNullOrWhiteSpace(n) && NetworkManager != null && cid == NetworkManager.LocalClientId) n = MatchSessionData.PlayerName;
             if (string.IsNullOrWhiteSpace(n)) n = $"Player {i + 1}";
             n = MakeUnique(n.Trim(), used);
 
@@ -732,7 +968,37 @@ public class NetworkGameState : NetworkBehaviour
     {
         if (!IsServer || gameEnded.Value) return;
         int seat = SeatOfClient(clientId);
-        if (seat >= 0 && !IsBankrupt(seat)) ServerEliminate(seat, $"{GetSeatName(seat)} disconnected.");
+        if (seat < 0 || IsBankrupt(seat)) return;
+
+        // Is any other human still playing?
+        bool humanLeft = false;
+        for (int s = 0; s < seats.Count; s++)
+            if (s != seat && !seats[s].isBot && !seatDyn[s].bankrupt) { humanLeft = true; break; }
+
+        if (!humanLeft)
+        {
+            ServerEliminate(seat, $"{GetSeatName(seat)} disconnected.");
+            return;
+        }
+
+        // A bot takes over the seat: money, properties and position stay, the game goes on.
+        SeatInfo old = seats[seat];
+        string oldName = old.name.ToString();
+        string botName = oldName.EndsWith(" (AI)") ? oldName : oldName + " (AI)";
+        seats[seat] = new SeatInfo { seat = old.seat, clientId = ulong.MaxValue, isBot = true, modelIndex = old.modelIndex, name = NetText.ToFS64(botName) };
+
+        NotifyAllRpc($"{oldName} left the game. A bot takes over.");
+        FeedRpc(0, $"{oldName} left. A bot takes over.", "", "", 0, 0);
+
+        if (promptOpen && promptSeat == seat) promptOpen = false;
+        if (cardOpen && cardSeat == seat) cardOpen = false;
+
+        if (seat == currentSeat.Value)
+        {
+            turnToken++;
+            StopTurnRoutines();
+            StartCoroutine(DelayedBeginTurn(seat, 1.0f, turnToken)); // same seat, now played by the bot
+        }
     }
 
     // =================================================================
@@ -809,6 +1075,7 @@ public class NetworkGameState : NetworkBehaviour
         if (!IsServer || seat < 0 || seat >= seatDyn.Count || seatDyn[seat].bankrupt) return;
 
         ServerSetDyn(seat, d => { d.bankrupt = true; d.ip = 0; d.skipNext = false; return d; });
+        if (seat == currentSeat.Value) doublesStreak = 0;
 
         for (int i = 0; i < tileDyn.Count; i++)
             if (tileDyn[i].ownerSeat == seat) ServerSetTile(tileDyn[i].boardIndex, -1, 0);
@@ -919,6 +1186,7 @@ public class NetworkGameState : NetworkBehaviour
     {
         if (!IsServer || gameEnded.Value) return;
 
+        doublesStreak = 0;
         int seat = currentSeat.Value;
         if (seat >= 0 && IsBot(seat) && !IsBankrupt(seat)) ServerBotTrade(seat);
 
@@ -932,7 +1200,28 @@ public class NetworkGameState : NetworkBehaviour
     {
         yield return new WaitForSeconds(1.5f);
         if (token != turnToken || phase.Value != PhaseWaitRoll) yield break;
-        ServerHandleRoll(seat, UnityEngine.Random.Range(1, 7), UnityEngine.Random.Range(1, 7));
+
+        // Same animated roll as for humans, so everybody watches the bot's dice fall and land on the real numbers.
+        int d1 = UnityEngine.Random.Range(1, 7);
+        int d2 = UnityEngine.Random.Range(1, 7);
+        phase.Value = PhaseRolling;
+        RollStartedRpc(seat);
+        RollAnimationRpc(seat, d1, d2, UnityEngine.Random.Range(1, int.MaxValue));
+        yield return new WaitForSeconds(DiceAnimSeconds);
+        if (token != turnToken || gameEnded.Value) yield break;
+        ServerHandleRoll(seat, d1, d2);
+    }
+
+    /// <summary>Human rolled: server picks the numbers now, everybody animates them, then the move starts.</summary>
+    private IEnumerator HumanRollRoutine(int seat, int token)
+    {
+        int d1 = UnityEngine.Random.Range(1, 7);
+        int d2 = UnityEngine.Random.Range(1, 7);
+        RollStartedRpc(seat);
+        RollAnimationRpc(seat, d1, d2, UnityEngine.Random.Range(1, int.MaxValue));
+        yield return new WaitForSeconds(DiceAnimSeconds);
+        if (token != turnToken || gameEnded.Value) yield break;
+        ServerHandleRoll(seat, d1, d2);
     }
 
     private IEnumerator RollWatchdog(int seat, int token)
@@ -977,12 +1266,39 @@ public class NetworkGameState : NetworkBehaviour
 
         if (watchdogRoutine != null) { StopCoroutine(watchdogRoutine); watchdogRoutine = null; }
 
+        bool isDouble = doublesRollAgain && d1 == d2;
+        if (isDouble) doublesStreak++; else doublesStreak = 0;
+
         phase.Value = PhaseMoving;
         DiceRolledRpc(seat, d1, d2);
-        StartTurnRoutine(MoveAndResolveRoutine(seat, d1 + d2, turnToken));
+
+        if (isDouble && doublesStreak >= doublesLimit)
+        {
+            doublesStreak = 0;
+            StartTurnRoutine(TooManyDoublesRoutine(seat, turnToken));
+            return;
+        }
+
+        StartTurnRoutine(MoveAndResolveRoutine(seat, d1 + d2, turnToken, isDouble));
     }
 
-    private IEnumerator MoveAndResolveRoutine(int seat, int steps, int token)
+    /// <summary>Third double in a row: no move, straight to the inspection corner and the turn ends.</summary>
+    private IEnumerator TooManyDoublesRoutine(int seat, int token)
+    {
+        yield return new WaitForSeconds(1.6f);
+        if (token != turnToken || gameEnded.Value) yield break;
+
+        string name = GetSeatName(seat);
+        NotifyAllRpc($"{name} rolled doubles {doublesLimit} times in a row! Sent to Heritage Inspection.");
+        FeedRpc(0, $"{name} rolled doubles {doublesLimit}x in a row and was sent to Heritage Inspection.", "", "", 0, 0);
+        ServerSetSkip(seat, true);
+        ServerTeleport(seat, doublesPenaltyTile);
+        yield return new WaitForSeconds(1.2f);
+
+        if (token == turnToken && !gameEnded.Value) ServerEndTurnNow();
+    }
+
+    private IEnumerator MoveAndResolveRoutine(int seat, int steps, int token, bool wasDouble = false)
     {
         yield return new WaitForSeconds(1.6f); // dice result display time on every client
         yield return ServerMove(seat, steps);
@@ -991,7 +1307,24 @@ public class NetworkGameState : NetworkBehaviour
         if (token == turnToken && !gameEnded.Value)
         {
             ServerCheckStatus();
-            if (token == turnToken && !gameEnded.Value) ServerEndTurnNow();
+            if (token == turnToken && !gameEnded.Value)
+            {
+                // Doubles: the same player rolls again (unless they are out or must skip their next turn).
+                if (wasDouble && !IsBankrupt(seat) && !seatDyn[seat].skipNext)
+                {
+                    NotifyAllRpc($"Doubles! {GetSeatName(seat)} rolls again.");
+                    FeedRpc(0, $"{GetSeatName(seat)} rolled doubles and rolls again.", "", "", 0, 0);
+                    phase.Value = PhaseBetween;
+                    turnToken++;
+                    StopTurnRoutines();
+                    StartCoroutine(DelayedBeginTurn(seat, 1.0f, turnToken));
+                }
+                else
+                {
+                    doublesStreak = 0;
+                    ServerEndTurnNow();
+                }
+            }
         }
     }
 
@@ -1181,14 +1514,26 @@ public class NetworkGameState : NetworkBehaviour
         }
     }
 
+    [Header("Rent")]
+    [Tooltip("Rent = max(tile Base Rent, purchase cost x this) x level multiplier x full-district bonus x global multiplier.")]
+    public float minRentPercentOfCost = 0.15f;
+    [Tooltip("Multiplier for building level 0 (no building), Lv.1, Lv.2, Lv.3.")]
+    public float[] rentLevelMultipliers = new float[] { 1f, 3f, 6f, 10f };
+    [Tooltip("Extra multiplier when the owner holds the whole district.")]
+    public float fullDistrictRentBonus = 2f;
+    public float globalRentMultiplier = 1f;
+
     private int ComputeRent(TileData tile, int ownerSeat, int level)
     {
+        int cost = tile.purchaseCost > 0 ? tile.purchaseCost : 200;
+        float baseRent = Mathf.Max(tile.baseRent, cost * Mathf.Max(0f, minRentPercentOfCost));
+
         float mult = 1f;
-        if (level == 1) mult = 1.5f;
-        else if (level == 2) mult = 3f;
-        else if (level >= 3) mult = 6f;
-        if (ZoneCompletedBySeat(ownerSeat, tile)) mult *= 1.5f;
-        return Mathf.RoundToInt(tile.baseRent * mult);
+        if (rentLevelMultipliers != null && rentLevelMultipliers.Length > 0)
+            mult = rentLevelMultipliers[Mathf.Clamp(level, 0, rentLevelMultipliers.Length - 1)];
+
+        if (ZoneCompletedBySeat(ownerSeat, tile)) mult *= Mathf.Max(1f, fullDistrictRentBonus);
+        return Mathf.Max(1, Mathf.RoundToInt(baseRent * mult * Mathf.Max(0.1f, globalRentMultiplier)));
     }
 
     private bool ServerDoBuy(int seat, TileData tile)
@@ -1409,7 +1754,22 @@ public class NetworkGameState : NetworkBehaviour
             {
                 int cur = seatDyn[seat].tileIndex;
                 int steps = boardLength > 0 ? (moveTarget - cur + boardLength) % boardLength : 0;
-                if (steps != 0)
+
+                if (teleportToStartCards && IsStartTarget(moveTarget, title) && cur != 0)
+                {
+                    // Straight back to START: no walk around the board.
+                    ServerTeleport(seat, 0);
+                    if (teleportToStartPaysSalary)
+                    {
+                        PlayerController p0 = GetPlayer(0);
+                        int salary = p0 != null ? p0.salaryOnPassingStart : 200;
+                        ServerAddIP(seat, salary);
+                        FeedRpc(0, $"{name} returned to START (+{salary} IP)", "", "", 0, 0);
+                    }
+                    yield return new WaitForSeconds(0.6f);
+                    yield return ServerResolveLanding(seat);
+                }
+                else if (steps != 0)
                 {
                     yield return ServerMove(seat, steps);
                     yield return ServerResolveLanding(seat);
@@ -1418,9 +1778,46 @@ public class NetworkGameState : NetworkBehaviour
         }
         else if (moveSteps != 0)
         {
-            yield return ServerMove(seat, moveSteps);
-            yield return ServerResolveLanding(seat);
+            int cur2 = seatDyn[seat].tileIndex;
+            bool endsOnStart = boardLength > 0 && ((cur2 + moveSteps) % boardLength + boardLength) % boardLength == 0;
+            if (teleportToStartCards && moveSteps > 0 && cur2 != 0 && endsOnStart && TitleMentionsStart(title))
+            {
+                ServerTeleport(seat, 0);
+                if (teleportToStartPaysSalary)
+                {
+                    PlayerController p0 = GetPlayer(0);
+                    int salary = p0 != null ? p0.salaryOnPassingStart : 200;
+                    ServerAddIP(seat, salary);
+                    FeedRpc(0, $"{name} returned to START (+{salary} IP)", "", "", 0, 0);
+                }
+                yield return new WaitForSeconds(0.6f);
+                yield return ServerResolveLanding(seat);
+            }
+            else
+            {
+                yield return ServerMove(seat, moveSteps);
+                yield return ServerResolveLanding(seat);
+            }
         }
+    }
+
+    private static bool TitleMentionsStart(string title)
+    {
+        if (string.IsNullOrEmpty(title)) return false;
+        string t = title.ToLowerInvariant();
+        return t.Contains("start") || t.Contains("go ") || t.Contains("advance") || t.Contains("起点");
+    }
+
+    // True when a MoveToTile card target means "go back to START".
+    private bool IsStartTarget(int target, string title)
+    {
+        if (boardLength <= 0) return target == 0;
+        int t = ((target % boardLength) + boardLength) % boardLength;
+        if (t == 0) return true;
+        TileData td = TileAt(t);
+        if (td != null && (td.tileType == TileType.Start || td.cornerType == CornerSpecialType.Start)) return true;
+        if (title != null && title.ToLowerInvariant().Contains("start")) return true;
+        return false;
     }
 
     // =================================================================
@@ -1625,15 +2022,13 @@ public class NetworkGameState : NetworkBehaviour
         if (gameEnded.Value || seat < 0 || seat != currentSeat.Value || phase.Value != PhaseWaitRoll) return;
 
         phase.Value = PhaseRolling;
-        RollStartedRpc(seat);
+        StartTurnRoutine(HumanRollRoutine(seat, turnToken));
     }
 
     [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
     public void SubmitRollRpc(int d1, int d2, RpcParams rpcParams = default)
     {
-        int seat = SeatOfClient(rpcParams.Receive.SenderClientId);
-        if (seat < 0 || seat != currentSeat.Value) return;
-        ServerHandleRoll(seat, Mathf.Clamp(d1, 1, 6), Mathf.Clamp(d2, 1, 6));
+        // Obsolete: the server rolls the dice itself now (so every player sees the same animation). Ignored.
     }
 
     [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
@@ -1734,6 +2129,12 @@ public class NetworkGameState : NetworkBehaviour
     private void RollStartedRpc(int seat)
     {
         OnRollStarted?.Invoke(seat);
+    }
+
+    [Rpc(SendTo.Everyone)]
+    private void RollAnimationRpc(int seat, int d1, int d2, int seed)
+    {
+        OnRollAnimation?.Invoke(seat, d1, d2, seed);
     }
 
     [Rpc(SendTo.Everyone)]
@@ -1871,6 +2272,8 @@ public class NetworkGameState : NetworkBehaviour
     [Rpc(SendTo.Everyone)]
     private void TradeCompletedRpc(string msg)
     {
+        ApplyAllTiles();
+        uiDirty = true;
         if (TradeManager.Instance != null) TradeManager.Instance.RaiseTradeCompletedFromNetwork(msg);
     }
 

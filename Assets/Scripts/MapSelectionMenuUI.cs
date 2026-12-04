@@ -188,13 +188,69 @@ public class MapSelectionMenuUI : MonoBehaviour
 #endif
     }
 
+    [Header("Top-left name box")]
+    [Tooltip("The name box grows to the right for long names, up to this width.")]
+    public float nameMaxWidth = 700f;
+
+    private float nameBaseTextW = -1f;
+    private float nameBaseParentW;
+
+    /// <summary>Keeps the name on ONE line and stretches the grey box to the right when the name is long.</summary>
+    private void FitNameWidth()
+    {
+        TextMeshProUGUI t = topLeftPlayerNameText;
+        if (t == null) return;
+
+        t.textWrappingMode = TextWrappingModes.NoWrap;
+        t.overflowMode = TextOverflowModes.Overflow;
+
+        RectTransform tr = t.rectTransform;
+        RectTransform pr = tr.parent as RectTransform;
+        bool parentIsBox = pr != null && pr.GetComponent<Image>() != null;
+
+        if (nameBaseTextW < 0f)
+        {
+            nameBaseTextW = Mathf.Max(1f, tr.rect.width);
+            nameBaseParentW = pr != null ? pr.rect.width : 0f;
+        }
+
+        float need = t.GetPreferredValues(t.text).x + 8f;
+        float extra = Mathf.Clamp(need - nameBaseTextW, 0f, Mathf.Max(0f, nameMaxWidth - nameBaseTextW));
+
+        bool stretch = !Mathf.Approximately(tr.anchorMin.x, tr.anchorMax.x);
+        if (!stretch)
+        {
+            float wantText = nameBaseTextW + extra;
+            float d = wantText - tr.rect.width;
+            if (Mathf.Abs(d) > 0.5f)
+            {
+                tr.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, wantText);
+                tr.anchoredPosition += new Vector2(d * tr.pivot.x, 0f);
+            }
+        }
+
+        if (parentIsBox)
+        {
+            float wantParent = nameBaseParentW + extra;
+            float pd = wantParent - pr.rect.width;
+            if (Mathf.Abs(pd) > 0.5f)
+            {
+                pr.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, wantParent);
+                pr.anchoredPosition += new Vector2(pd * pr.pivot.x, 0f);
+            }
+        }
+    }
+
     public void RefreshPlayerHeaderAndAvatar()
     {
         string currentName = MatchSessionData.PlayerName;
         Sprite avatar = MatchSessionData.GetAvatarSprite();
 
         if (topLeftPlayerNameText != null)
+        {
             topLeftPlayerNameText.text = currentName;
+            FitNameWidth();
+        }
 
         if (topLeftAvatarImage != null && avatar != null)
         {
