@@ -53,6 +53,8 @@ public class HostSettingManager : MonoBehaviour
     public Image[] lobbySlotAvatarImages;
     public TextMeshProUGUI[] lobbySlotStatusTexts; // HOST / READY / WAITING
     public Sprite emptyAvatarSprite;
+    [Tooltip("Avatar shown for Bot slots in the lobby. Falls back to the default avatar if empty.")]
+    public Sprite botAvatarSprite;
     public string emptySlotLabel = "Waiting...";
 
     [Header("Start Rules")]
@@ -62,6 +64,8 @@ public class HostSettingManager : MonoBehaviour
     public string defaultMapScene = "MainGame";
 
     [Header("Host Approval Popup")]
+    [Tooltip("How long (seconds) a guest may wait for the host to press Approve before the request is dropped. Host and guest builds should use the same value.")]
+    public float joinWaitSeconds = 600f;
     public GameObject approvalPanel;
     public TextMeshProUGUI approvalMessageText;
     public Button approveButton;
@@ -95,6 +99,34 @@ public class HostSettingManager : MonoBehaviour
     private string pendingSceneName = "";
     private Coroutine heartbeatRoutine;
     private bool isBusy = false;
+    private float busySince;
+
+    /// <summary>Never wait forever on a network service call (a hung call used to freeze the Host / Join buttons).</summary>
+    private static async Task WaitForShutdownAsync()
+    {
+        NetworkManager nm = NetworkManager.Singleton;
+        float t = 0f;
+        while (nm != null && (nm.ShutdownInProgress || nm.IsListening) && t < 8f)
+        {
+            if (nm.IsListening && !nm.ShutdownInProgress) nm.Shutdown();
+            await Task.Delay(100);
+            t += 0.1f;
+        }
+    }
+
+    private static async Task<T> WithTimeout<T>(Task<T> task, int ms, string what)
+    {
+        Task done = await Task.WhenAny(task, Task.Delay(ms));
+        if (done != task) throw new TimeoutException(what + " timed out. Check your internet connection and try again.");
+        return await task;
+    }
+
+    private static async Task WithTimeout(Task task, int ms, string what)
+    {
+        Task done = await Task.WhenAny(task, Task.Delay(ms));
+        if (done != task) throw new TimeoutException(what + " timed out. Check your internet connection and try again.");
+        await task;
+    }
     private bool lobbyDirty = false;
     private string lobbyModelSignature = "";
 
@@ -107,17 +139,36 @@ public class HostSettingManager : MonoBehaviour
 
     private void Awake()
     {
-        if (Instance != null && Instance != this)
-        {
-            Destroy(gameObject);
-            return;
-        }
-
+        // NOT DontDestroyOnLoad: every time the menu scene loads (e.g. after a match) it brings its own fresh UI,
+        // and this component must be wired to THAT UI. A surviving old instance used to make the new one destroy
+        // itself, which left the new Start Host / Join buttons dead ("frozen").
         Instance = this;
-        DontDestroyOnLoad(gameObject);
+
+        // Subscribed for the whole lifetime (NOT OnEnable/OnDisable): if this object gets deactivated while the lobby is
+        // open, the lobby would otherwise stop refreshing (guest stays "Waiting...", names / avatars never update).
+        RoomPlayerState.OnAnyPlayerStateUpdated += HandleAnyPlayerStateUpdated;
+        SceneManager.sceneLoaded += HandleSceneLoaded;
+
+        GameObject runnerGo = new GameObject("HostSettingRunner");
+        DontDestroyOnLoad(runnerGo);
+        runner = runnerGo.AddComponent<HostSettingRunner>();
+        runner.owner = this;
 
         StartingIP = MatchSessionData.StartingIP > 0 ? MatchSessionData.StartingIP : defaultStartingIP;
         RollTimeSeconds = MatchSessionData.RollTimeLimit > 0 ? Mathf.RoundToInt(MatchSessionData.RollTimeLimit) : defaultRollTimeSeconds;
+
+        if (approvalPanel == null)
+        {
+            foreach (Transform t in FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (t.name == "Approval_Popup" || t.name == "Approval_Panel" || t.name == "ApprovalPanel")
+                {
+                    approvalPanel = t.gameObject;
+                    Debug.LogWarning("[HostSettingManager] 'Approval Panel' slot was empty; auto-found '" + t.name + "'. Please drag it into the slot.");
+                    break;
+                }
+            }
+        }
 
         if (approvalPanel != null) approvalPanel.SetActive(false);
         if (joinRoomPanel != null) joinRoomPanel.SetActive(false);
@@ -197,32 +248,48 @@ public class HostSettingManager : MonoBehaviour
         }
     }
 
-    private void OnEnable()
-    {
-        RoomPlayerState.OnAnyPlayerStateUpdated += HandleAnyPlayerStateUpdated;
-        SceneManager.sceneLoaded += HandleSceneLoaded;
-    }
-
-    private void OnDisable()
-    {
-        RoomPlayerState.OnAnyPlayerStateUpdated -= HandleAnyPlayerStateUpdated;
-        SceneManager.sceneLoaded -= HandleSceneLoaded;
-    }
+    private HostSettingRunner runner;
+    private float nextLobbyPoll;
+    private string lastRosterLog = "";
 
     // Many network variables can change in one frame; refresh the lobby once per frame at most.
     private void HandleAnyPlayerStateUpdated() { lobbyDirty = true; }
 
-    private void LateUpdate()
+    /// <summary>Driven by HostSettingRunner every frame, even if this GameObject is inactive.</summary>
+    public void RunnerTick()
     {
-        if (!lobbyDirty) return;
-        lobbyDirty = false;
-        RefreshLobbyUI();
-        RefreshLobby3DModels();
-        FindAnyObjectByType<MapSelectionMenuUI>()?.RefreshPlayerListUI();
+        // While the lobby is on screen, also refresh twice a second as a safety net.
+        if (lobbyPanel != null && lobbyPanel.activeInHierarchy && Time.unscaledTime >= nextLobbyPoll)
+        {
+            nextLobbyPoll = Time.unscaledTime + 0.5f;
+            lobbyDirty = true;
+        }
+
+        if (lobbyDirty)
+        {
+            lobbyDirty = false;
+            RefreshLobbyUI();
+            RefreshLobby3DModels();
+            FindAnyObjectByType<MapSelectionMenuUI>()?.RefreshPlayerListUI();
+        }
+
+        // A guest that gave up (or timed out) never answers the pending request. Without this the popup would
+        // stay stuck and every later join request would queue silently behind it.
+        if (isApprovalActive && Time.unscaledTime - approvalShownAt > joinWaitSeconds)
+        {
+            Debug.LogWarning("[HostSettingManager] Approval request timed out; declining it.");
+            RejectCurrentRequest();
+        }
     }
 
     private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
     {
+        if (scene.name == menuSceneName && !string.IsNullOrEmpty(NetworkGameState.PendingMenuMessage))
+        {
+            SetJoinStatus(NetworkGameState.PendingMenuMessage);
+            NetworkGameState.PendingMenuMessage = "";
+        }
+
         // Entering the match scene (host and clients alike): the lobby is over.
         if (scene.name != menuSceneName && scene.name != gameObject.scene.name)
         {
@@ -232,6 +299,9 @@ public class HostSettingManager : MonoBehaviour
         }
     }
 
+    private float approvalShownAt;
+    private bool matchStarted = false;
+
     private void Start()
     {
         ReadAllSettings();
@@ -239,8 +309,17 @@ public class HostSettingManager : MonoBehaviour
         SetStatus("Ready. Enter a custom room code to Host, or click Join Room.");
     }
 
+    private void OnApplicationQuit()
+    {
+        if (!string.IsNullOrEmpty(hostedLobbyId)) _ = DeleteHostedLobbyAsync();
+    }
+
     private void OnDestroy()
     {
+        RoomPlayerState.OnAnyPlayerStateUpdated -= HandleAnyPlayerStateUpdated;
+        SceneManager.sceneLoaded -= HandleSceneLoaded;
+        if (runner != null) Destroy(runner.gameObject);
+        if (!string.IsNullOrEmpty(hostedLobbyId)) _ = DeleteHostedLobbyAsync();
         ClearAllPendingApprovalsOnShutdown();
         ClearLobbyModels();
         UnbindNetworkCallbacks();
@@ -254,10 +333,8 @@ public class HostSettingManager : MonoBehaviour
     /// <summary>Leave the room (client) or close it (host) and go back to the menu state.</summary>
     public async void LeaveRoom()
     {
-        string lobbyToDelete = hostedLobbyId;
-        hostedLobbyId = "";
-        if (heartbeatRoutine != null) { StopCoroutine(heartbeatRoutine); heartbeatRoutine = null; }
-
+        matchStarted = false;
+        pendingSceneName = "";
         var nm = NetworkManager.Singleton;
         if (nm != null && nm.IsListening) nm.Shutdown();
 
@@ -265,13 +342,12 @@ public class HostSettingManager : MonoBehaviour
         activeJoinedCode = "";
         RelayJoinCode = "";
         CustomRoomCode = "";
+        LobbyProfileSync.End();
+        HostMigrationManager.NotifyLeavingMatch();   // a guest also leaves the room's lobby
+        RoomPlayerState.ClearAllCaches();
         SetStatus("Left the room.");
 
-        if (!string.IsNullOrEmpty(lobbyToDelete))
-        {
-            try { await LobbyService.Instance.DeleteLobbyAsync(lobbyToDelete); }
-            catch (Exception e) { Debug.LogWarning($"[HostSettingManager] Delete lobby failed: {e.Message}"); }
-        }
+        await DeleteHostedLobbyAsync();
     }
 
     private void ClearAllPendingApprovalsOnShutdown()
@@ -383,13 +459,16 @@ public class HostSettingManager : MonoBehaviour
 
     public void ToggleLocalReady()
     {
+        // Works even when my player object is missing: the lobby message channel carries the ready flag.
+        LobbyProfileSync.SetLocalReady(!LobbyProfileSync.LocalReady);
+
         RoomPlayerState[] states = FindObjectsByType<RoomPlayerState>(FindObjectsSortMode.None);
         if (states == null) return;
         foreach (var st in states)
         {
             if (st != null && st.IsSpawned && st.IsOwner)
             {
-                st.SetReadyState(!st.NetworkIsReady.Value);
+                st.SetReadyState(LobbyProfileSync.LocalReady);
                 break;
             }
         }
@@ -408,35 +487,91 @@ public class HostSettingManager : MonoBehaviour
 
         if (requireAllReady)
         {
-            foreach (RoomPlayerState st in FindObjectsByType<RoomPlayerState>(FindObjectsSortMode.None))
+            foreach (ulong cid in nm.ConnectedClientsIds)
             {
-                if (st == null || !st.IsSpawned) continue;
-                if (st.OwnerClientId == CurrentHostClientId) continue;
-                if (!st.NetworkIsReady.Value)
+                if (cid == nm.LocalClientId) continue;
+                bool ready = LobbyProfileSync.IsReady(cid);
+                foreach (RoomPlayerState st in FindObjectsByType<RoomPlayerState>(FindObjectsSortMode.None))
+                    if (st != null && st.IsSpawned && st.OwnerClientId == cid && st.NetworkIsReady.Value) ready = true;
+                if (!ready)
                 {
-                    SetStatus($"Waiting for {GetPlayerNameForClient(st.OwnerClientId)} to be ready.");
+                    SetStatus($"Waiting for {GetPlayerNameForClient(cid)} to be ready.");
                     return;
                 }
             }
         }
 
-        string targetScene = !string.IsNullOrWhiteSpace(pendingSceneName)
-            ? pendingSceneName
-            : (FindAnyObjectByType<MapSelectionMenuUI>()?.japanSceneName ?? defaultMapScene);
+        // The host must pick a map first (press Play on a map card). No map = no auto start.
+        if (string.IsNullOrWhiteSpace(pendingSceneName))
+        {
+            HideLobbyView();
+            SetStatus("Choose a map first: press Play on a map card, then press Start Game.");
+            return;
+        }
+        string targetScene = pendingSceneName;
 
         ReadAllSettings();
-        _ = LockLobbyAsync();
+        matchStarted = true;
+        pendingSceneName = "";
+        // The lobby stays alive during the match (members find a new host through it). The persistent
+        // HostMigrationManager takes it over: heartbeat, lock, and removal when the match ends.
+        if (!string.IsNullOrEmpty(hostedLobbyId))
+        {
+            HostMigrationManager.Ensure().AdoptHostedLobby(hostedLobbyId);
+            hostedLobbyId = "";
+        }
         EnterMapScene(targetScene);
     }
 
     private async Task LockLobbyAsync()
     {
-        if (string.IsNullOrEmpty(hostedLobbyId)) return;
+        // The match is starting: close the room entry completely so the custom code is free again next time.
+        await DeleteHostedLobbyAsync();
+    }
+
+    private async Task DeleteHostedLobbyAsync()
+    {
+        string id = hostedLobbyId;
+        hostedLobbyId = "";
+        if (heartbeatRoutine != null) { StopCoroutine(heartbeatRoutine); heartbeatRoutine = null; }
+        if (string.IsNullOrEmpty(id)) return;
+        try { await LobbyService.Instance.DeleteLobbyAsync(id); }
+        catch (Exception e) { Debug.LogWarning($"[HostSettingManager] Delete lobby failed: {e.Message}"); }
+    }
+
+    /// <summary>A lobby with this custom code that belongs to ME (left over from my previous session) is removed.</summary>
+    private async Task<bool> DeleteMyStaleLobbyWithCodeAsync(string customCode)
+    {
         try
         {
-            await LobbyService.Instance.UpdateLobbyAsync(hostedLobbyId, new UpdateLobbyOptions { IsLocked = true });
+            QueryLobbiesOptions q = new QueryLobbiesOptions
+            {
+                Count = 20,
+                Filters = new List<QueryFilter>
+                {
+                    new QueryFilter(QueryFilter.FieldOptions.S1, customCode, QueryFilter.OpOptions.EQ)
+                }
+            };
+            QueryResponse r = await WithTimeout(LobbyService.Instance.QueryLobbiesAsync(q), 12000, "Room lookup");
+            if (r == null || r.Results == null) return false;
+
+            string me = AuthenticationService.Instance.PlayerId;
+            bool deleted = false;
+            foreach (Lobby l in r.Results)
+            {
+                if (l != null && l.HostId == me)
+                {
+                    await LobbyService.Instance.DeleteLobbyAsync(l.Id);
+                    deleted = true;
+                }
+            }
+            return deleted;
         }
-        catch (Exception e) { Debug.LogWarning($"[HostSettingManager] Lock lobby failed: {e.Message}"); }
+        catch (Exception e)
+        {
+            Debug.LogWarning($"[HostSettingManager] Stale lobby cleanup failed: {e.Message}");
+            return false;
+        }
     }
 
     /// <summary>Called by MapSelectionMenuUI when a map card is pressed.</summary>
@@ -479,6 +614,7 @@ public class HostSettingManager : MonoBehaviour
             if (transport != null) transport.SetConnectionData("127.0.0.1", 7777);
 
             if (!nm.StartHost()) { SetStatus("Failed to start local match."); return; }
+            LobbyProfileSync.Begin();
             CurrentHostClientId = nm.LocalClientId;
             await Task.Yield();
             EnterMapScene(sceneName);
@@ -518,16 +654,15 @@ public class HostSettingManager : MonoBehaviour
         {
             int connectedCount = isListening ? nm.ConnectedClientsIds.Count : 0;
             string role = isHost ? "Host" : (isListening ? "Client" : "Connecting");
-            StringBuilder sb = new StringBuilder();
-            sb.AppendLine($"Status: {role} | Players: {connectedCount}/{MaxHumanPlayers}");
-            foreach (var st in activeStates)
-            {
-                string pName = st.NetworkPlayerName.Value.ToString();
-                if (string.IsNullOrWhiteSpace(pName)) pName = GetPlayerNameForClient(st.OwnerClientId);
-                string tag = st.OwnerClientId == CurrentHostClientId ? "[HOST]" : (st.NetworkIsReady.Value ? "[READY]" : "[WAITING]");
-                sb.AppendLine($"• {pName} {tag}");
-            }
-            lobbyInfoText.text = sb.ToString();
+            RoomPlayerState infoHost = activeStates.Find(x => x.OwnerClientId == NetworkManager.ServerClientId);
+            int infoBots = infoHost != null ? infoHost.NetworkRoomBots.Value : BotCount;
+            int infoHumans = infoHost != null ? infoHost.NetworkRoomHumans.Value : MaxHumanPlayers;
+
+            // ONE short line: the slot cards above already show every player and bot.
+            lobbyInfoText.textWrappingMode = TextWrappingModes.NoWrap;
+            lobbyInfoText.overflowMode = TextOverflowModes.Overflow;
+            lobbyInfoText.alignment = TextAlignmentOptions.Center;
+            lobbyInfoText.text = $"{role}  |  Players {connectedCount}/{infoHumans}  |  Bots {infoBots}";
         }
 
         // Slot cards: host first (lowest clientId), others after
@@ -535,39 +670,77 @@ public class HostSettingManager : MonoBehaviour
             lobbySlotRoots != null ? lobbySlotRoots.Length : 0,
             Mathf.Max(lobbySlotNameTexts != null ? lobbySlotNameTexts.Length : 0,
                       lobbySlotAvatarImages != null ? lobbySlotAvatarImages.Length : 0));
+        // Host's rules (replicated through the host's RoomPlayerState so guests see the same bots)
+        RoomPlayerState hostState = null;
+        foreach (var s in activeStates) if (s.OwnerClientId == NetworkManager.ServerClientId) { hostState = s; break; }
+        int humanTarget = hostState != null ? hostState.NetworkRoomHumans.Value : MaxHumanPlayers;
+        int botTotal = hostState != null ? hostState.NetworkRoomBots.Value : BotCount;
+        humanTarget = Mathf.Clamp(humanTarget, 1, 4);
+        botTotal = Mathf.Clamp(botTotal, 0, 4 - humanTarget);
+
+        // Human roster: every id we know about (lobby messages, player objects, connected list), host first.
+        List<ulong> rosterIds = new List<ulong>(LobbyProfileSync.Ids());
+        foreach (var s2 in activeStates) if (!rosterIds.Contains(s2.OwnerClientId)) rosterIds.Add(s2.OwnerClientId);
+        if (isListening)
+        {
+            if (!rosterIds.Contains(nm.LocalClientId)) rosterIds.Add(nm.LocalClientId);
+            if (!isHost && !rosterIds.Contains(NetworkManager.ServerClientId)) rosterIds.Add(NetworkManager.ServerClientId);
+            if (isHost) foreach (ulong cid in nm.ConnectedClientsIds) if (!rosterIds.Contains(cid)) rosterIds.Add(cid);
+        }
+        rosterIds.Sort();
+        if (isListening && rosterIds.Count > 0 && lastRosterLog != string.Join(",", rosterIds))
+        {
+            lastRosterLog = string.Join(",", rosterIds);
+            Debug.Log($"[Lobby] roster ids=[{lastRosterLog}] lobbyEntries=[{string.Join(",", LobbyProfileSync.Ids())}] playerObjects={activeStates.Count}");
+        }
+
         for (int i = 0; i < slotCount; i++)
         {
-            RoomPlayerState st = i < activeStates.Count ? activeStates[i] : null;
+            bool hasHuman = isListening && i < rosterIds.Count;
+            ulong hid = hasHuman ? rosterIds[i] : 0;
+            RoomPlayerState st = null;
+            if (hasHuman) foreach (var s3 in activeStates) if (s3.OwnerClientId == hid) { st = s3; break; }
+            bool isLocalRow = hasHuman && nm.LocalClientId == hid;
+
+            int botIdx = (!hasHuman && i >= humanTarget) ? i - humanTarget : -1;
+            bool isBotSlot = botIdx >= 0 && botIdx < botTotal;
 
             if (lobbySlotRoots != null && i < lobbySlotRoots.Length && lobbySlotRoots[i] != null)
                 lobbySlotRoots[i].SetActive(true);
 
             if (lobbySlotNameTexts != null && i < lobbySlotNameTexts.Length && lobbySlotNameTexts[i] != null)
             {
-                string n = st == null ? emptySlotLabel : st.NetworkPlayerName.Value.ToString();
-                if (st != null && string.IsNullOrWhiteSpace(n)) n = GetPlayerNameForClient(st.OwnerClientId);
+                string n = isBotSlot ? $"Bot {botIdx + 1}" : (!hasHuman ? emptySlotLabel : "");
+                if (hasHuman)
+                {
+                    n = isLocalRow ? MatchSessionData.PlayerName : LobbyProfileSync.GetName(hid);
+                    if (string.IsNullOrWhiteSpace(n) && st != null) n = st.NetworkPlayerName.Value.ToString();
+                    if (string.IsNullOrWhiteSpace(n) || n.Trim() == "Player") n = GetPlayerNameForClient(hid);
+                }
                 lobbySlotNameTexts[i].text = n;
             }
 
             if (lobbySlotStatusTexts != null && i < lobbySlotStatusTexts.Length && lobbySlotStatusTexts[i] != null)
             {
-                lobbySlotStatusTexts[i].text = st == null ? "" :
-                    (st.OwnerClientId == CurrentHostClientId ? "HOST" : (st.NetworkIsReady.Value ? "READY" : "WAITING"));
+                bool rowReady = hasHuman && ((isLocalRow && LobbyProfileSync.LocalReady) || LobbyProfileSync.IsReady(hid) || (st != null && st.NetworkIsReady.Value));
+                lobbySlotStatusTexts[i].text = isBotSlot ? "BOT" : !hasHuman ? "" :
+                    (hid == NetworkManager.ServerClientId ? "HOST" : (rowReady ? "READY" : "WAITING"));
             }
 
             if (lobbySlotAvatarImages != null && i < lobbySlotAvatarImages.Length && lobbySlotAvatarImages[i] != null)
             {
                 Sprite sp = null;
-                if (st != null)
+                if (hasHuman)
                 {
-                    sp = st.IsOwner ? MatchSessionData.GetAvatarSprite() : RoomPlayerState.GetSyncedAvatarForClient(st.OwnerClientId);
+                    sp = isLocalRow ? MatchSessionData.GetAvatarSprite() : RoomPlayerState.GetSyncedAvatarForClient(hid);
                     if (sp == null) sp = MatchSessionData.defaultAvatarSprite;
                 }
+                else if (isBotSlot) sp = botAvatarSprite != null ? botAvatarSprite : MatchSessionData.defaultAvatarSprite;
                 else sp = emptyAvatarSprite;
 
                 lobbySlotAvatarImages[i].sprite = sp;
                 lobbySlotAvatarImages[i].enabled = sp != null;
-                lobbySlotAvatarImages[i].color = st == null ? new Color(1, 1, 1, 0.35f) : Color.white;
+                lobbySlotAvatarImages[i].color = (!hasHuman && !isBotSlot) ? new Color(1, 1, 1, 0.35f) : Color.white;
             }
         }
 
@@ -728,14 +901,19 @@ public class HostSettingManager : MonoBehaviour
         var nm = NetworkManager.Singleton;
         if (nm == null) return;
 
-        nm.ConnectionApprovalCallback -= HandleConnectionApproval;
-        nm.ConnectionApprovalCallback += HandleConnectionApproval;
+        // NGO allows only ONE approval handler. A handler left over from a previous session (e.g. the host-migration one)
+        // would make the next Start Host fail with "Only one ConnectionApprovalCallback can be registered at a time".
+        nm.ConnectionApprovalCallback = null;
+        nm.ConnectionApprovalCallback = HandleConnectionApproval;
 
         nm.OnClientConnectedCallback -= HandleClientConnected;
         nm.OnClientConnectedCallback += HandleClientConnected;
 
         nm.OnClientDisconnectCallback -= HandleClientDisconnected;
         nm.OnClientDisconnectCallback += HandleClientDisconnected;
+
+        nm.OnServerStopped -= HandleServerStopped;
+        nm.OnServerStopped += HandleServerStopped;
     }
 
     private void UnbindNetworkCallbacks()
@@ -746,6 +924,14 @@ public class HostSettingManager : MonoBehaviour
         nm.ConnectionApprovalCallback -= HandleConnectionApproval;
         nm.OnClientConnectedCallback -= HandleClientConnected;
         nm.OnClientDisconnectCallback -= HandleClientDisconnected;
+        nm.OnServerStopped -= HandleServerStopped;
+    }
+
+    // The host's network stopped (left to menu, closed the game, crashed back): the room must disappear too.
+    private void HandleServerStopped(bool wasHost)
+    {
+        LobbyProfileSync.End();
+        if (!string.IsNullOrEmpty(hostedLobbyId)) _ = DeleteHostedLobbyAsync();
     }
 
     private async Task EnsureUnityServicesSignedInAsync()
@@ -763,13 +949,19 @@ public class HostSettingManager : MonoBehaviour
 
     public async Task StartHostAsync()
     {
-        if (isBusy) return;
+        if (isBusy && Time.unscaledTime - busySince < 40f) { SetStatus("Still working on the previous request..."); return; }
         isBusy = true;
+        busySince = Time.unscaledTime;
 
         try
         {
             BindNetworkCallbacks();
             ReadAllSettings();
+            ClearAllPendingApprovalsOnShutdown(); // drop any stale request from an earlier attempt
+            await WaitForShutdownAsync();         // a session that just ended must be fully stopped first
+            RoomPlayerState.ClearAllCaches();
+            matchStarted = false;
+            pendingSceneName = "";
 
             string hostName = !string.IsNullOrWhiteSpace(MatchSessionData.PlayerName)
                 ? MatchSessionData.PlayerName.Trim()
@@ -781,12 +973,13 @@ public class HostSettingManager : MonoBehaviour
 
             SetStatus("Initializing Relay & starting Host...");
 
-            await EnsureUnityServicesSignedInAsync();
+            await WithTimeout(EnsureUnityServicesSignedInAsync(), 20000, "Signing in to Unity services");
 
             int allowedHumans = MaxHumanPlayers;
             int maxConnections = Mathf.Max(0, allowedHumans - 1);
-            Allocation allocation = await RelayService.Instance.CreateAllocationAsync(Mathf.Max(1, maxConnections));
-            string relayJoinCode = await RelayService.Instance.GetJoinCodeAsync(allocation.AllocationId);
+            SetStatus("Creating relay allocation...");
+            Allocation allocation = await WithTimeout(RelayService.Instance.CreateAllocationAsync(Mathf.Max(1, maxConnections)), 20000, "Creating the relay");
+            string relayJoinCode = await WithTimeout(RelayService.Instance.GetJoinCodeAsync(allocation.AllocationId), 20000, "Getting the join code");
             RelayJoinCode = relayJoinCode;
 
             var nm = NetworkManager.Singleton;
@@ -806,6 +999,8 @@ public class HostSettingManager : MonoBehaviour
             );
 
             nm.NetworkConfig.ConnectionApproval = true;
+            // Default is 10 s: a guest waiting for the host's manual Approve click would be kicked before the host can react.
+            nm.NetworkConfig.ClientConnectionBufferTimeout = Mathf.Max(10, Mathf.RoundToInt(joinWaitSeconds));
 
             if (!string.IsNullOrEmpty(CustomRoomCode))
             {
@@ -815,8 +1010,15 @@ public class HostSettingManager : MonoBehaviour
                     return;
                 }
 
+                // Remove every lobby this player left behind (crashed / stopped sessions) so the code is free.
+                SetStatus("Registering room code...");
+                try { await WithTimeout(CleanupMyLobbiesAsync(), 12000, "Lobby cleanup"); }
+                catch (Exception ce) { Debug.LogWarning($"[HostSettingManager] {ce.Message}"); }
+
                 // Refuse a code that is already taken
                 string existing = await ResolveCustomRoomCodeToRelayCodeAsync(CustomRoomCode);
+                if (!string.IsNullOrEmpty(existing) && await DeleteMyStaleLobbyWithCodeAsync(CustomRoomCode))
+                    existing = await ResolveCustomRoomCodeToRelayCodeAsync(CustomRoomCode);
                 if (!string.IsNullOrEmpty(existing))
                 {
                     SetStatus($"Room code '{CustomRoomCode}' is already in use. Pick another one.");
@@ -831,19 +1033,18 @@ public class HostSettingManager : MonoBehaviour
                         Data = new Dictionary<string, DataObject>
                         {
                             { "customRoomCode", new DataObject(DataObject.VisibilityOptions.Public, CustomRoomCode, DataObject.IndexOptions.S1) },
-                            { "relayJoinCode", new DataObject(DataObject.VisibilityOptions.Public, relayJoinCode) }
+                            { "relayJoinCode", new DataObject(DataObject.VisibilityOptions.Public, relayJoinCode, DataObject.IndexOptions.S2) }
                         }
                     };
 
-                    Lobby createdLobby = await LobbyService.Instance.CreateLobbyAsync(
+                    Lobby createdLobby = await WithTimeout(LobbyService.Instance.CreateLobbyAsync(
                         $"Room_{CustomRoomCode}",
                         Mathf.Max(1, allowedHumans),
                         options
-                    );
+                    ), 20000, "Creating the room");
                     hostedLobbyId = createdLobby.Id;
 
-                    if (heartbeatRoutine != null) StopCoroutine(heartbeatRoutine);
-                    heartbeatRoutine = StartCoroutine(LobbyHeartbeatCoroutine(hostedLobbyId));
+                    _ = LobbyHeartbeatLoopAsync(hostedLobbyId);
                 }
                 catch (Exception lobbyEx)
                 {
@@ -852,6 +1053,27 @@ public class HostSettingManager : MonoBehaviour
                     CustomRoomCode = "";
                     SetStatus("Custom code unavailable (lobby service error). Use the Relay code instead.");
                 }
+            }
+
+            // Every room gets a lobby (even without a custom code): guests join it as members, which is what lets
+            // them pick a new host if this one leaves during the match.
+            if (string.IsNullOrEmpty(hostedLobbyId))
+            {
+                try
+                {
+                    CreateLobbyOptions plain = new CreateLobbyOptions
+                    {
+                        IsPrivate = false,
+                        Data = new Dictionary<string, DataObject>
+                        {
+                            { "relayJoinCode", new DataObject(DataObject.VisibilityOptions.Public, relayJoinCode, DataObject.IndexOptions.S2) }
+                        }
+                    };
+                    Lobby l = await WithTimeout(LobbyService.Instance.CreateLobbyAsync($"Room_{relayJoinCode}", Mathf.Max(1, allowedHumans), plain), 15000, "Creating the room");
+                    hostedLobbyId = l.Id;
+                    _ = LobbyHeartbeatLoopAsync(hostedLobbyId);
+                }
+                catch (Exception pe) { Debug.LogWarning($"[HostSettingManager] Room lobby not created (host migration unavailable): {pe.Message}"); }
             }
 
             // Host sends its name for approval of itself (never shown to anyone)
@@ -863,8 +1085,10 @@ public class HostSettingManager : MonoBehaviour
                 return;
             }
 
+            LobbyProfileSync.Begin();
             CurrentHostClientId = nm.LocalClientId;
             clientNames[nm.LocalClientId] = hostName;
+            RoomPlayerState.RegisterKnownName(nm.LocalClientId, hostName);
 
             if (!string.IsNullOrEmpty(CustomRoomCode))
             {
@@ -875,7 +1099,8 @@ public class HostSettingManager : MonoBehaviour
                 SetStatus($"Host Active ({allowedHumans}P + {BotCount}B) | Room Code: {RelayJoinCode}");
             }
 
-            EnterLobbyView(RoomCode);
+            // The host's lobby panel is NOT opened here: it appears only after the host presses Play on a map
+            // (PrepareSceneForHostStart). Until then the host stays on the map selection screen.
             GameUIManager.Instance?.RefreshAllPlayerHUDs();
         }
         catch (Exception ex)
@@ -891,12 +1116,15 @@ public class HostSettingManager : MonoBehaviour
 
     public async Task JoinRoomAsync()
     {
-        if (isBusy) return;
+        if (isBusy && Time.unscaledTime - busySince < 40f) { SetJoinStatus("Still working on the previous request..."); return; }
         isBusy = true;
+        busySince = Time.unscaledTime;
 
         try
         {
             BindNetworkCallbacks();
+            await WaitForShutdownAsync();
+            RoomPlayerState.ClearAllCaches();
 
             TMP_InputField activeInput = GetActiveJoinInputField();
             string inputCode = activeInput != null ? activeInput.text.Trim().ToUpperInvariant() : "";
@@ -912,27 +1140,38 @@ public class HostSettingManager : MonoBehaviour
             MatchSessionData.PlayerName = playerName;
 
             SetJoinStatus($"Connecting to room '{inputCode}'...");
-            await EnsureUnityServicesSignedInAsync();
+            await WithTimeout(EnsureUnityServicesSignedInAsync(), 20000, "Signing in to Unity services");
 
             // 1) Is it a custom room code? (works for ANY length, incl. exactly 6 chars)
-            string resolvedRelayCode = await ResolveCustomRoomCodeToRelayCodeAsync(inputCode);
+            string resolvedRelayCode = "";
+            for (int attempt = 0; attempt < 3 && string.IsNullOrEmpty(resolvedRelayCode); attempt++)
+            {
+                if (attempt > 0) { SetJoinStatus($"Looking for room '{inputCode}'... ({attempt + 1}/3)"); await Task.Delay(1200); }
+                resolvedRelayCode = await ResolveCustomRoomCodeToRelayCodeAsync(inputCode);
+            }
+
             if (!string.IsNullOrEmpty(resolvedRelayCode))
             {
                 CustomRoomCode = inputCode;
             }
             else
             {
-                // 2) Otherwise treat it as a raw Relay join code (always 6 chars)
-                if (inputCode.Length != 6)
+                // 2) Otherwise treat it as a raw Relay join code (6-12 chars from the Relay alphabet only)
+                const string relayAlphabet = "6789BCDFGHJKLMNPQRTW";
+                bool looksLikeRelayCode = inputCode.Length >= 6 && inputCode.Length <= 12;
+                foreach (char ch in inputCode) if (relayAlphabet.IndexOf(ch) < 0) { looksLikeRelayCode = false; break; }
+
+                if (!looksLikeRelayCode)
                 {
-                    SetJoinStatus($"Room '{inputCode}' not found. Check the room code and try again.");
+                    SetJoinStatus($"Room '{inputCode}' not found. The host may have closed the room, or the code is wrong.");
                     return;
                 }
                 resolvedRelayCode = inputCode;
+                lastResolvedLobbyId = await FindLobbyIdByRelayCodeAsync(inputCode);
             }
 
             activeJoinedCode = inputCode;
-            JoinAllocation joinAllocation = await RelayService.Instance.JoinAllocationAsync(resolvedRelayCode);
+            JoinAllocation joinAllocation = await WithTimeout(RelayService.Instance.JoinAllocationAsync(resolvedRelayCode), 20000, "Joining the relay");
 
             var nm = NetworkManager.Singleton;
             var transport = nm.GetComponent<UnityTransport>();
@@ -953,6 +1192,10 @@ public class HostSettingManager : MonoBehaviour
 
             byte[] payload = Encoding.UTF8.GetBytes(playerName);
             nm.NetworkConfig.ConnectionData = payload;
+            // MUST match the host. Netcode compares this flag in its config check; if the guest's NetworkManager has it
+            // OFF while the host turned it ON, the host drops the guest immediately and no approval popup ever appears.
+            nm.NetworkConfig.ConnectionApproval = true;
+            nm.NetworkConfig.ClientConnectionBufferTimeout = Mathf.Max(10, Mathf.RoundToInt(joinWaitSeconds));
 
             if (!nm.StartClient())
             {
@@ -960,6 +1203,8 @@ public class HostSettingManager : MonoBehaviour
                 return;
             }
 
+            LobbyProfileSync.Begin();
+            HostMigrationManager.Ensure().BeginAsClient(lastResolvedLobbyId);
             SetJoinStatus($"Join request sent ({resolvedRelayCode}). Waiting for Host approval...");
         }
         catch (Exception ex)
@@ -973,8 +1218,28 @@ public class HostSettingManager : MonoBehaviour
         }
     }
 
+    private string lastResolvedLobbyId = "";
+
+    /// <summary>Best effort: the room lobby that belongs to a raw Relay code (needed for host migration).</summary>
+    private async Task<string> FindLobbyIdByRelayCodeAsync(string relayCode)
+    {
+        try
+        {
+            QueryLobbiesOptions q = new QueryLobbiesOptions
+            {
+                Count = 5,
+                Filters = new List<QueryFilter> { new QueryFilter(QueryFilter.FieldOptions.S2, relayCode, QueryFilter.OpOptions.EQ) }
+            };
+            QueryResponse r = await WithTimeout(LobbyService.Instance.QueryLobbiesAsync(q), 8000, "Room lookup");
+            if (r != null && r.Results != null && r.Results.Count > 0) return r.Results[0].Id;
+        }
+        catch (Exception) { }
+        return "";
+    }
+
     private async Task<string> ResolveCustomRoomCodeToRelayCodeAsync(string customCode)
     {
+        lastResolvedLobbyId = "";
         try
         {
             QueryLobbiesOptions queryOptions = new QueryLobbiesOptions
@@ -990,10 +1255,11 @@ public class HostSettingManager : MonoBehaviour
                 }
             };
 
-            QueryResponse result = await LobbyService.Instance.QueryLobbiesAsync(queryOptions);
+            QueryResponse result = await WithTimeout(LobbyService.Instance.QueryLobbiesAsync(queryOptions), 12000, "Room lookup");
             if (result != null && result.Results != null && result.Results.Count > 0)
             {
                 Lobby matched = result.Results[0];
+                lastResolvedLobbyId = matched.Id;
                 if (matched.Data != null && matched.Data.TryGetValue("relayJoinCode", out DataObject relayObj) &&
                     !string.IsNullOrEmpty(relayObj.Value))
                 {
@@ -1009,14 +1275,34 @@ public class HostSettingManager : MonoBehaviour
         return "";
     }
 
-    private IEnumerator LobbyHeartbeatCoroutine(string lobbyId)
+    // Async loop instead of a coroutine: it keeps running even if this GameObject is deactivated.
+    // A lobby that misses its heartbeat for ~30 s disappears, and then nobody can join the custom code any more.
+    private async Task LobbyHeartbeatLoopAsync(string lobbyId)
     {
-        WaitForSeconds wait = new WaitForSeconds(15f);
         while (!string.IsNullOrEmpty(lobbyId) && lobbyId == hostedLobbyId)
         {
-            yield return wait;
-            if (string.IsNullOrEmpty(lobbyId) || lobbyId != hostedLobbyId) yield break;
-            _ = LobbyService.Instance.SendHeartbeatPingAsync(lobbyId);
+            await Task.Delay(12000);
+            if (string.IsNullOrEmpty(lobbyId) || lobbyId != hostedLobbyId) return;
+            try { await LobbyService.Instance.SendHeartbeatPingAsync(lobbyId); }
+            catch (Exception e) { Debug.LogWarning($"[HostSettingManager] Heartbeat failed: {e.Message}"); }
+        }
+    }
+
+    private async Task CleanupMyLobbiesAsync()
+    {
+        try
+        {
+            List<string> ids = await LobbyService.Instance.GetJoinedLobbiesAsync();
+            if (ids == null) return;
+            foreach (string id in ids)
+            {
+                try { await LobbyService.Instance.DeleteLobbyAsync(id); }
+                catch (Exception) { }
+            }
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning($"[HostSettingManager] Lobby cleanup skipped: {e.Message}");
         }
     }
 
@@ -1024,6 +1310,8 @@ public class HostSettingManager : MonoBehaviour
         NetworkManager.ConnectionApprovalRequest request,
         NetworkManager.ConnectionApprovalResponse response)
     {
+        Debug.Log($"[HostSettingManager] Join request received from client {request.ClientNetworkId}.");
+
         string applicantName = "Guest";
         if (request.Payload != null && request.Payload.Length > 0)
         {
@@ -1042,6 +1330,17 @@ public class HostSettingManager : MonoBehaviour
             response.Pending = false;
             return;
         }
+
+        if (matchStarted)
+        {
+            response.Approved = false;
+            response.CreatePlayerObject = false;
+            response.Reason = "The match has already started.";
+            response.Pending = false;
+            return;
+        }
+
+        RoomPlayerState.RegisterKnownName(request.ClientNetworkId, applicantName);
 
         int currentConnected = NetworkManager.Singleton != null
             ? NetworkManager.Singleton.ConnectedClientsIds.Count
@@ -1074,14 +1373,30 @@ public class HostSettingManager : MonoBehaviour
 
         currentApproval = pendingApprovals.Dequeue();
         isApprovalActive = true;
+        approvalShownAt = Time.unscaledTime;
 
         string msg = $"Player '{currentApproval.playerName}' (ID: {currentApproval.clientId}) wants to join the room.";
         SetStatus(msg);
+
+        if (approvalPanel == null)
+        {
+            Debug.LogError("[HostSettingManager] 'Approval Panel' is not assigned, so no popup can show. Auto-approving this guest.");
+            ApproveCurrentRequest();
+            return;
+        }
 
         if (approvalPanel != null)
         {
             approvalPanel.SetActive(true);
             approvalPanel.transform.SetAsLastSibling();
+
+            // Draw above the lobby panel even if the popup sits under a different parent.
+            Canvas c = approvalPanel.GetComponent<Canvas>();
+            if (c == null) c = approvalPanel.AddComponent<Canvas>();
+            c.overrideSorting = true;
+            c.sortingOrder = 500;
+            if (approvalPanel.GetComponent<UnityEngine.UI.GraphicRaycaster>() == null)
+                approvalPanel.AddComponent<UnityEngine.UI.GraphicRaycaster>();
         }
 
         if (approvalMessageText != null)
@@ -1147,6 +1462,7 @@ public class HostSettingManager : MonoBehaviour
             EnterLobbyView(activeJoinedCode);
         }
 
+        lobbyDirty = true;
         RefreshLobbyUI();
         RefreshLobby3DModels();
         GameUIManager.Instance?.RefreshAllPlayerHUDs();
@@ -1159,8 +1475,19 @@ public class HostSettingManager : MonoBehaviour
         {
             // I was kicked / host closed / join was declined
             string reason = nmLocal.DisconnectReason;
+            Debug.LogWarning($"[HostSettingManager] Disconnected from host. Reason: '{reason}'");
             HideLobbyView();
-            SetJoinStatus(string.IsNullOrEmpty(reason) ? "Disconnected from the room." : reason);
+            string msg = string.IsNullOrEmpty(reason) ? "The host left. The room was closed." : reason;
+            SetJoinStatus(msg);
+            RoomPlayerState.ClearAllCaches();
+            HostMigrationManager.NotifyLeavingMatch();
+
+            // In a running match: go back to the menu (the host's game is gone).
+            if (!NetworkGameState.LeavingNow && SceneManager.GetActiveScene().name != menuSceneName)
+            {
+                NetworkGameState.PendingMenuMessage = msg;
+                NetworkGameState.LeaveMatchToMenu(menuSceneName);
+            }
             return;
         }
 
@@ -1207,18 +1534,33 @@ public class HostSettingManager : MonoBehaviour
         return clientId == 0 ? "Host" : $"Player {clientId + 1}";
     }
 
+    private Coroutine copyFeedbackRoutine;
+
     public void CopyCurrentRoomCode()
     {
         // Friends type the custom code if there is one; otherwise the relay code.
-        string codeToCopy = !string.IsNullOrEmpty(CustomRoomCode)
-            ? CustomRoomCode
-            : RelayJoinCode;
+        string codeToCopy = !string.IsNullOrEmpty(CustomRoomCode) ? CustomRoomCode : RelayJoinCode;
+        if (string.IsNullOrEmpty(codeToCopy)) codeToCopy = activeJoinedCode;
 
-        if (!string.IsNullOrEmpty(codeToCopy))
+        if (string.IsNullOrEmpty(codeToCopy))
         {
-            GUIUtility.systemCopyBuffer = codeToCopy;
-            SetStatus($"Copied Room Code: {codeToCopy}");
+            SetStatus("No room code yet. Start a host or join a room first.");
+            return;
         }
+
+        GUIUtility.systemCopyBuffer = codeToCopy;
+
+        string previous = statusText != null ? statusText.text : "";
+        SetStatus($"Room code copied: {codeToCopy}");
+        if (copyFeedbackRoutine != null) StopCoroutine(copyFeedbackRoutine);
+        copyFeedbackRoutine = StartCoroutine(RestoreStatusAfterCopy(previous, 2f));
+    }
+
+    private System.Collections.IEnumerator RestoreStatusAfterCopy(string previous, float seconds)
+    {
+        yield return new WaitForSecondsRealtime(seconds);
+        copyFeedbackRoutine = null;
+        if (statusText != null && statusText.text.StartsWith("Room code copied")) statusText.text = previous;
     }
 
     private void SetJoinStatus(string msg)
@@ -1238,4 +1580,12 @@ public class HostSettingManager : MonoBehaviour
         }
         Debug.Log($"[HostSettingManager] {msg}");
     }
+}
+
+
+/// <summary>Tiny helper that ticks HostSettingManager even when the manager's own GameObject is inactive.</summary>
+public class HostSettingRunner : MonoBehaviour
+{
+    public HostSettingManager owner;
+    private void Update() { if (owner != null) owner.RunnerTick(); }
 }

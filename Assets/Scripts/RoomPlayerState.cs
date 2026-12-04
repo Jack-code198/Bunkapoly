@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 /// <summary>
 /// One per connected human (spawned as the NetworkManager player object). Replicates lobby profile:
@@ -18,6 +19,38 @@ public class RoomPlayerState : NetworkBehaviour
     private static readonly Dictionary<ulong, Texture2D> syncedAvatarTexByClient = new Dictionary<ulong, Texture2D>();
 
     private const int MaxAvatarBytes = 40 * 1024;
+
+    // Names live in a static table so they survive the lobby -> match scene change on every peer
+    // (the in-game seat list, HUD and trade panel read them even if the player objects were rebuilt).
+    private static readonly Dictionary<ulong, string> knownNames = new Dictionary<ulong, string>();
+
+    public static void RegisterKnownName(ulong clientId, string playerName)
+    {
+        if (string.IsNullOrWhiteSpace(playerName)) return;
+        knownNames[clientId] = playerName.Trim();
+    }
+
+    public static string GetKnownName(ulong clientId)
+    {
+        string fromLobby = LobbyProfileSync.GetName(clientId);
+        if (!string.IsNullOrWhiteSpace(fromLobby)) return fromLobby;
+        return knownNames.TryGetValue(clientId, out string n) ? n : "";
+    }
+
+    /// <summary>Lets LobbyProfileSync tell the UI that a name / avatar changed.</summary>
+    public static void NotifyExternalUpdate() { OnAnyPlayerStateUpdated?.Invoke(); }
+
+    /// <summary>Forget every cached name / avatar (call when a session ends or a new one starts).</summary>
+    public static void ClearAllCaches()
+    {
+        knownNames.Clear();
+        LobbyProfileSync.Clear();
+        foreach (var kv in syncedAvatarSpriteByClient) if (kv.Value != null) Destroy(kv.Value);
+        foreach (var kv in syncedAvatarTexByClient) if (kv.Value != null) Destroy(kv.Value);
+        syncedAvatarSpriteByClient.Clear();
+        syncedAvatarTexByClient.Clear();
+        syncedAvatarBytesByClient.Clear();
+    }
 
     [Header("Default Local Values")]
     public string playerNamePrefsKey = "PlayerName";
@@ -41,9 +74,21 @@ public class RoomPlayerState : NetworkBehaviour
     public NetworkVariable<bool> NetworkIsReady = new NetworkVariable<bool>(
         false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
+    // Host's match rules, so guests can show the same bot slots in the lobby.
+    public NetworkVariable<int> NetworkRoomBots = new NetworkVariable<int>(
+        0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+
+    public NetworkVariable<int> NetworkRoomHumans = new NetworkVariable<int>(
+        4, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+
     private string lastProfileSignature = "";
     private string lastAvatarPath = "\u0001";   // sentinel: forces the first avatar send
     private byte[] serverAvatarBytes;           // server copy (so late joiners can be served)
+    private bool serverGotProfile;
+
+    // Server sets this to the received avatar size (-1 = nothing received yet). The owner uses it as an acknowledgement.
+    public NetworkVariable<int> avatarAckBytes = new NetworkVariable<int>(
+        -1, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
     public override void OnNetworkSpawn()
     {
@@ -54,20 +99,34 @@ public class RoomPlayerState : NetworkBehaviour
         NetworkModelIndex.OnValueChanged += HandleModelIndexChanged;
         NetworkIsReady.OnValueChanged += HandleReadyChanged;
         MatchSessionData.OnProfileUpdated += HandleLocalProfileUpdated;
+        SceneManager.sceneLoaded += HandleSceneLoadedResend;
 
         selectedModelIndex = NetworkModelIndex.Value;
         isReady = NetworkIsReady.Value;
+        RegisterKnownName(OwnerClientId, NetworkPlayerName.Value.ToString());
+
+        if (IsServer)
+        {
+            NetworkRoomBots.Value = MatchSessionData.BotCount;
+            NetworkRoomHumans.Value = MatchSessionData.TargetHumanCount;
+        }
+
+        NetworkRoomBots.OnValueChanged += HandleRoomRulesChanged;
+        NetworkRoomHumans.OnValueChanged += HandleRoomRulesChanged;
 
         if (IsOwner)
         {
             lastProfileSignature = "";
             lastAvatarPath = "\u0001";
             PushLocalProfileToNetwork(force: true);
+            if (!IsServer) StartCoroutine(OwnerRetryLoop());
         }
         else
         {
             // I just learned about someone else's state: ask the server for their avatar.
             RequestAvatarServerRpc();
+            // Server: if this client's profile never arrived, pull it from them (server -> owner always works).
+            if (IsServer) StartCoroutine(ServerPullLoop());
         }
 
         OnAnyPlayerStateUpdated?.Invoke();
@@ -79,11 +138,65 @@ public class RoomPlayerState : NetworkBehaviour
         NetworkAvatarIndex.OnValueChanged -= HandleAvatarIndexChanged;
         NetworkModelIndex.OnValueChanged -= HandleModelIndexChanged;
         NetworkIsReady.OnValueChanged -= HandleReadyChanged;
+        NetworkRoomBots.OnValueChanged -= HandleRoomRulesChanged;
+        NetworkRoomHumans.OnValueChanged -= HandleRoomRulesChanged;
         MatchSessionData.OnProfileUpdated -= HandleLocalProfileUpdated;
+        SceneManager.sceneLoaded -= HandleSceneLoadedResend;
 
-        ClearCachedAvatarForClient(OwnerClientId);
+        // Avatar / name caches are kept on purpose: the match scene still needs them.
         base.OnNetworkDespawn();
         OnAnyPlayerStateUpdated?.Invoke();
+    }
+
+    // Owner: until the server has really taken over my name, resend (an RPC sent while the connection is still
+    // settling can be lost). The server echoes the name back through the NetworkVariable.
+    private System.Collections.IEnumerator OwnerRetryLoop()
+    {
+        for (int i = 0; i < 8; i++)
+        {
+            yield return new WaitForSeconds(1.5f);
+            if (!IsSpawned || !IsOwner) yield break;
+            string want = (MatchSessionData.PlayerName ?? "").Trim();
+            bool nameOk = NetworkPlayerName.Value.ToString() == want;
+            if (nameOk && avatarAckBytes.Value >= 0) yield break;
+            Debug.Log($"[RoomPlayerState] Server has not confirmed my profile yet; resending (try {i + 1}).");
+            PushLocalProfileToNetwork(force: true);
+        }
+    }
+
+    // Server: pull the profile from a client whose data did not show up.
+    private System.Collections.IEnumerator ServerPullLoop()
+    {
+        for (int i = 0; i < 10; i++)
+        {
+            yield return new WaitForSeconds(1.5f);
+            if (!IsSpawned) yield break;
+            if (serverGotProfile && serverAvatarBytes != null) yield break;
+            Debug.Log($"[RoomPlayerState] Asking client {OwnerClientId} for its profile / avatar (try {i + 1}).");
+            PullProfileFromOwnerRpc();
+        }
+    }
+
+    [Rpc(SendTo.Owner)]
+    private void PullProfileFromOwnerRpc()
+    {
+        if (!IsOwner) return;
+        PushLocalProfileToNetwork(force: true);
+    }
+
+    // After the match scene loads, send / request every avatar once more so nobody misses one.
+    private void HandleSceneLoadedResend(Scene scene, LoadSceneMode mode)
+    {
+        if (!IsSpawned) return;
+        StartCoroutine(ResendAfterSceneLoad());
+    }
+
+    private System.Collections.IEnumerator ResendAfterSceneLoad()
+    {
+        yield return new WaitForSeconds(1.0f);
+        if (!IsSpawned) yield break;
+        if (IsOwner) PushLocalProfileToNetwork(force: true);
+        else RequestAvatarServerRpc();
     }
 
     // ------------------------------------------------------------------
@@ -115,18 +228,20 @@ public class RoomPlayerState : NetworkBehaviour
             SubmitProfileServerRpc(localName, avatarIdx, modelIdx, readyFlag);
         }
 
-        // Avatar image: only when the file actually changed (never on ready toggles / renames)
-        string avatarPath = MatchSessionData.AvatarFilePath ?? "";
-        if (force || !string.Equals(lastAvatarPath, avatarPath, StringComparison.Ordinal))
+        // Avatar image: only when it actually changed (never on ready toggles / renames).
+        // Default avatars are sent too, so everybody sees the same picture.
+        Sprite avatarSprite = MatchSessionData.GetAvatarSprite();
+        if (avatarSprite == null) avatarSprite = MatchSessionData.defaultAvatarSprite;
+        string avatarKey = (MatchSessionData.AvatarFilePath ?? "") + "|" + (avatarSprite != null ? (avatarSprite.name + "#" + avatarSprite.GetHashCode()) : "");
+        if (force || !string.Equals(lastAvatarPath, avatarKey, StringComparison.Ordinal))
         {
-            lastAvatarPath = avatarPath;
-            byte[] bytes = !string.IsNullOrEmpty(avatarPath)
-                ? EncodeAvatarSpriteToJpg(MatchSessionData.GetAvatarSprite(), 128, 70)
-                : Array.Empty<byte>();
+            lastAvatarPath = avatarKey;
+            byte[] bytes = avatarSprite != null ? EncodeAvatarSpriteToJpg(avatarSprite, 128, 70) : Array.Empty<byte>();
 
-            if (bytes != null && bytes.Length > MaxAvatarBytes) bytes = EncodeAvatarSpriteToJpg(MatchSessionData.GetAvatarSprite(), 96, 55);
+            if (bytes != null && bytes.Length > MaxAvatarBytes) bytes = EncodeAvatarSpriteToJpg(avatarSprite, 96, 55);
             if (bytes == null || bytes.Length > MaxAvatarBytes) bytes = Array.Empty<byte>();
 
+            Debug.Log($"[RoomPlayerState] Client {OwnerClientId} sends avatar: {(bytes != null ? bytes.Length : 0)} bytes.");
             SubmitAvatarServerRpc(bytes);
         }
     }
@@ -165,15 +280,18 @@ public class RoomPlayerState : NetworkBehaviour
         if (sp == null || sp.texture == null) return Array.Empty<byte>();
 
         Texture2D src = sp.texture;
-        float scale = Mathf.Min(1f, (float)maxSize / Mathf.Max(16, Mathf.Max(src.width, src.height)));
-        int targetW = Mathf.Clamp(Mathf.RoundToInt(src.width * scale), 16, maxSize);
-        int targetH = Mathf.Clamp(Mathf.RoundToInt(src.height * scale), 16, maxSize);
+        Rect r = sp.textureRect;
+        float scale = Mathf.Min(1f, (float)maxSize / Mathf.Max(16f, Mathf.Max(r.width, r.height)));
+        int targetW = Mathf.Clamp(Mathf.RoundToInt(r.width * scale), 16, maxSize);
+        int targetH = Mathf.Clamp(Mathf.RoundToInt(r.height * scale), 16, maxSize);
+        Vector2 blitScale = new Vector2(r.width / src.width, r.height / src.height);
+        Vector2 blitOffset = new Vector2(r.x / src.width, r.y / src.height);
 
         RenderTexture rt = RenderTexture.GetTemporary(targetW, targetH, 0, RenderTextureFormat.ARGB32);
         RenderTexture prev = RenderTexture.active;
         try
         {
-            Graphics.Blit(src, rt);
+            Graphics.Blit(src, rt, blitScale, blitOffset);
             RenderTexture.active = rt;
 
             Texture2D readable = new Texture2D(targetW, targetH, TextureFormat.RGB24, false);
@@ -203,10 +321,13 @@ public class RoomPlayerState : NetworkBehaviour
     {
         if (rpcParams.Receive.SenderClientId != OwnerClientId) return;
 
+        serverGotProfile = true;
+        Debug.Log($"[RoomPlayerState] Server received profile of client {OwnerClientId}: '{playerName}' ready={readyFlag}");
         string cleanName = string.IsNullOrWhiteSpace(playerName) ? $"Player {OwnerClientId + 1}" : playerName.Trim();
         if (cleanName.Length > 24) cleanName = cleanName.Substring(0, 24);
 
         NetworkPlayerName.Value = NetText.ToFS64(cleanName);
+        RegisterKnownName(OwnerClientId, cleanName);
         NetworkAvatarIndex.Value = Mathf.Max(0, avatarIndex);
         NetworkModelIndex.Value = Mathf.Clamp(modelIndex, 0, 32);
         NetworkIsReady.Value = readyFlag;
@@ -219,6 +340,8 @@ public class RoomPlayerState : NetworkBehaviour
 
         if (jpgBytes == null || jpgBytes.Length > MaxAvatarBytes) jpgBytes = Array.Empty<byte>();
         serverAvatarBytes = jpgBytes;
+        avatarAckBytes.Value = jpgBytes.Length;
+        Debug.Log($"[RoomPlayerState] Server received avatar of client {OwnerClientId}: {jpgBytes.Length} bytes. Broadcasting.");
         AvatarClientRpc(jpgBytes);
     }
 
@@ -244,7 +367,11 @@ public class RoomPlayerState : NetworkBehaviour
     // ------------------------------------------------------------------
     //  Change handlers
     // ------------------------------------------------------------------
-    private void HandleNameChanged(FixedString64Bytes o, FixedString64Bytes n) { OnAnyPlayerStateUpdated?.Invoke(); }
+    private void HandleNameChanged(FixedString64Bytes o, FixedString64Bytes n)
+    {
+        RegisterKnownName(OwnerClientId, n.ToString());
+        OnAnyPlayerStateUpdated?.Invoke();
+    }
     private void HandleAvatarIndexChanged(int o, int n) { OnAnyPlayerStateUpdated?.Invoke(); }
 
     private void HandleModelIndexChanged(int o, int n)
@@ -259,11 +386,17 @@ public class RoomPlayerState : NetworkBehaviour
         OnAnyPlayerStateUpdated?.Invoke();
     }
 
+    private void HandleRoomRulesChanged(int o, int n)
+    {
+        OnAnyPlayerStateUpdated?.Invoke();
+    }
+
     // ------------------------------------------------------------------
     //  Avatar cache
     // ------------------------------------------------------------------
     private void ApplyAvatarBytes(byte[] raw)
     {
+        Debug.Log($"[RoomPlayerState] Got avatar of client {OwnerClientId}: {(raw != null ? raw.Length : 0)} bytes.");
         if (raw == null || raw.Length == 0)
         {
             ClearCachedAvatarForClient(OwnerClientId);
@@ -303,12 +436,13 @@ public class RoomPlayerState : NetworkBehaviour
 
     public static Sprite GetSyncedAvatarForClient(ulong clientId)
     {
-        return syncedAvatarSpriteByClient.TryGetValue(clientId, out Sprite sp) && sp != null ? sp : null;
+        if (syncedAvatarSpriteByClient.TryGetValue(clientId, out Sprite sp) && sp != null) return sp;
+        return LobbyProfileSync.GetSprite(clientId);
     }
 
     public static RoomPlayerState FindForClient(ulong clientId)
     {
-        RoomPlayerState[] all = FindObjectsByType<RoomPlayerState>(FindObjectsSortMode.None);
+        RoomPlayerState[] all = FindObjectsByType<RoomPlayerState>(FindObjectsInactive.Include, FindObjectsSortMode.None);
         foreach (var r in all)
             if (r != null && r.IsSpawned && r.OwnerClientId == clientId) return r;
         return null;

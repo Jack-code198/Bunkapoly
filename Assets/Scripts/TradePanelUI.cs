@@ -220,7 +220,19 @@ public class TradePanelUI : MonoBehaviour
             if (leftIpSlider != null) leftIpSlider.maxValue = Mathf.Max(0, localPlayer.currentIP);
             if (rightIpSlider != null && targetPlayer != null) rightIpSlider.maxValue = Mathf.Max(0, targetPlayer.currentIP);
             if (targetPlayer != null && targetPlayer.isBankrupt) HideTradePanel();
-            else UpdateIpLabels();
+            else
+            {
+                UpdateIpLabels();
+
+                // Somebody's heritages changed hands (a trade, a purchase, an elimination ...): rebuild both lists
+                // so sold / received districts appear or disappear right away, for every player with the panel open.
+                string sig = OwnershipSignature();
+                if (sig != lastOwnershipSignature)
+                {
+                    RebuildPropertyLists();
+                    UpdateZonePreviewDisplays();
+                }
+            }
         }
         if (selectPlayerPanel != null && selectPlayerPanel.activeSelf) BuildPlayerList();
     }
@@ -1574,8 +1586,25 @@ public class TradePanelUI : MonoBehaviour
         if (rightIpMaxText != null && targetPlayer != null) rightIpMaxText.text = $"{targetPlayer.currentIP}";
     }
 
+    private string lastOwnershipSignature = "";
+
+    private string OwnershipSignature()
+    {
+        System.Text.StringBuilder sb = new System.Text.StringBuilder();
+        string a = localPlayer != null ? localPlayer.playerName : "";
+        string b = targetPlayer != null ? targetPlayer.playerName : "";
+        sb.Append(a).Append('|').Append(b).Append('|');
+        foreach (TileData t in TileData.All)
+        {
+            if (t == null || t.tileType != TileType.CulturalBuilding || string.IsNullOrEmpty(t.ownerName)) continue;
+            if (t.ownerName == a || t.ownerName == b) sb.Append(t.boardIndex).Append(t.ownerName == a ? 'L' : 'R');
+        }
+        return sb.ToString();
+    }
+
     private void RebuildPropertyLists()
     {
+        lastOwnershipSignature = OwnershipSignature();
         BuildPropertyButtonsForPlayer(
             localPlayer,
             leftPropertyListContent,

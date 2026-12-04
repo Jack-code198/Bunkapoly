@@ -127,8 +127,11 @@ public class PlayerActionsAndTabUI : MonoBehaviour
         if (Instance == this) Instance = null;
     }
 
+    private float nextPropertiesPoll;
+
     private void HandleNetStateChanged()
     {
+        if (myPropertiesPanel != null && myPropertiesPanel.activeInHierarchy) RefreshMyPropertiesPanel();
         if (pendingTradesPanel != null && pendingTradesPanel.activeSelf) RefreshPendingTradesList();
         RefreshPendingTradesButtonLabel();
     }
@@ -382,6 +385,13 @@ public class PlayerActionsAndTabUI : MonoBehaviour
 
     private void Update()
     {
+        // The "Cultural Buildings" list follows ownership on its own: it never depends on somebody else calling refresh.
+        if (myPropertiesPanel != null && myPropertiesPanel.activeInHierarchy && Time.unscaledTime >= nextPropertiesPoll)
+        {
+            nextPropertiesPoll = Time.unscaledTime + 0.25f;
+            RefreshMyPropertiesPanel();
+        }
+
         if (gameEnded) return;
 
         Keyboard kb = Keyboard.current ?? InputSystem.GetDevice<Keyboard>();
@@ -568,23 +578,54 @@ public class PlayerActionsAndTabUI : MonoBehaviour
         RefreshPendingTradesButtonLabel();
     }
 
+    /// <summary>The sprite currently shown in the HUD player list (top right) for this player.</summary>
+    private static Sprite GetHudAvatarSprite(PlayerController p)
+    {
+        GameUIManager ui = GameUIManager.Instance;
+        if (ui == null || p == null) return null;
+
+        int slot = ui.GetSlotForPlayer(p);
+        if (slot < 0) return null;
+
+        // Same lookup the HUD itself uses: the assigned avatar Image, or the Image inside the row of the IP text.
+        Image img = (ui.rowPlayerAvatarImages != null && slot < ui.rowPlayerAvatarImages.Count) ? ui.rowPlayerAvatarImages[slot] : null;
+        if (img == null && ui.rowPlayerIPTexts != null && slot < ui.rowPlayerIPTexts.Count)
+        {
+            TextMeshProUGUI txt = ui.rowPlayerIPTexts[slot];
+            if (txt != null && txt.transform.parent != null)
+            {
+                Image[] imgs = txt.transform.parent.GetComponentsInChildren<Image>(true);
+                foreach (Image c in imgs)
+                {
+                    if (c != null && c.gameObject != txt.gameObject && c.sprite != null) { img = c; break; }
+                }
+            }
+        }
+        return img != null ? img.sprite : null;
+    }
+
     private void CreatePendingTradeRow(PendingTradeEntry entry)
     {
         GameObject rowGo = new GameObject("PendingTradeRow");
         rowGo.transform.SetParent(pendingTradesListContainer, false);
 
+        RectTransform rowRt = rowGo.AddComponent<RectTransform>();
+        rowRt.sizeDelta = new Vector2(0f, 84f);
+
+        LayoutElement rowLe = rowGo.AddComponent<LayoutElement>();
+        rowLe.minHeight = 84f;
+        rowLe.preferredHeight = 84f;
+
         HorizontalLayoutGroup hlg = rowGo.AddComponent<HorizontalLayoutGroup>();
-        hlg.spacing = 10f;
-        hlg.padding = new RectOffset(10, 10, 10, 10);
+        hlg.spacing = 8f;
+        hlg.padding = new RectOffset(4, 4, 4, 4);
         hlg.childAlignment = TextAnchor.MiddleLeft;
         hlg.childControlWidth = true;
         hlg.childControlHeight = true;
         hlg.childForceExpandWidth = false;
-        hlg.childForceExpandHeight = false;
+        hlg.childForceExpandHeight = true;
 
-        ContentSizeFitter rowFitter = rowGo.AddComponent<ContentSizeFitter>();
-        rowFitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-
+        // Summary box: takes all the remaining width, fixed height, so every row looks the same.
         GameObject textBoxGo = new GameObject("RequestSummaryBg");
         textBoxGo.transform.SetParent(rowGo.transform, false);
         Image textBoxImg = textBoxGo.AddComponent<Image>();
@@ -592,40 +633,89 @@ public class PlayerActionsAndTabUI : MonoBehaviour
 
         LayoutElement textLe = textBoxGo.AddComponent<LayoutElement>();
         textLe.flexibleWidth = 1f;
-        textLe.minHeight = 70f;
+        textLe.minWidth = 200f;
 
         HorizontalLayoutGroup innerHlg = textBoxGo.AddComponent<HorizontalLayoutGroup>();
-        innerHlg.spacing = 10f;
-        innerHlg.padding = new RectOffset(10, 10, 10, 10);
+        innerHlg.spacing = 8f;
+        innerHlg.padding = new RectOffset(8, 8, 6, 6);
         innerHlg.childAlignment = TextAnchor.MiddleLeft;
         innerHlg.childControlWidth = true;
         innerHlg.childControlHeight = true;
         innerHlg.childForceExpandWidth = false;
         innerHlg.childForceExpandHeight = false;
 
-        ContentSizeFitter textFitter = textBoxGo.AddComponent<ContentSizeFitter>();
-        textFitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-
         GameObject iconGo = new GameObject("MaterialPreview");
         iconGo.transform.SetParent(textBoxGo.transform, false);
         LayoutElement iconLe = iconGo.AddComponent<LayoutElement>();
-        iconLe.preferredWidth = 50f;
-        iconLe.preferredHeight = 50f;
-        ApplyVisualPreview(iconGo, entry.visualSource ?? (object)entry.rawTradeObject);
+        iconLe.minWidth = 56f;
+        iconLe.preferredWidth = 56f;
+        iconLe.minHeight = 56f;
+        iconLe.preferredHeight = 56f;
+        iconLe.flexibleWidth = 0f;
+
+        // The grey box is now the sender's profile picture (synced avatar for humans, bot picture for bots).
+        Sprite senderAvatar = null;
+        // 1) exactly the picture shown next to that player in the top-right player list
+        if (entry.rawTradeObject is TradePanelUI.IncomingTradeOffer hudOffer && hudOffer.sender != null)
+            senderAvatar = GetHudAvatarSprite(hudOffer.sender);
+        // 2) otherwise the synced / bot avatar lookup
+        if (senderAvatar == null && entry.rawTradeObject is TradePanelUI.IncomingTradeOffer inOffer && inOffer.sender != null && TradeManager.Instance != null)
+            senderAvatar = TradeManager.Instance.GetPlayerAvatar(inOffer.sender);
+        if (senderAvatar == null && TradeManager.Instance != null && !string.IsNullOrWhiteSpace(entry.fromPlayer))
+            senderAvatar = TradeManager.Instance.GetPlayerAvatar(entry.fromPlayer);
+
+        if (senderAvatar != null)
+        {
+            Image avatarImg = iconGo.AddComponent<Image>();
+            avatarImg.sprite = senderAvatar;
+            avatarImg.color = Color.white;
+            avatarImg.preserveAspect = true;
+            avatarImg.raycastTarget = false;
+        }
+        else
+        {
+            // No picture available (yet): show a coloured badge with the sender's initial instead of an empty grey box.
+            Color badge = new Color(0.35f, 0.42f, 0.54f, 1f);
+            if (entry.rawTradeObject is TradePanelUI.IncomingTradeOffer o2 && o2.sender != null && o2.sender.playerColor.a > 0.05f)
+                badge = o2.sender.playerColor;
+
+            Image badgeImg = iconGo.AddComponent<Image>();
+            badgeImg.color = badge;
+            badgeImg.raycastTarget = false;
+
+            GameObject initGo = new GameObject("Initial");
+            initGo.transform.SetParent(iconGo.transform, false);
+            RectTransform initRt = initGo.AddComponent<RectTransform>();
+            initRt.anchorMin = Vector2.zero;
+            initRt.anchorMax = Vector2.one;
+            initRt.sizeDelta = Vector2.zero;
+            TextMeshProUGUI initTmp = initGo.AddComponent<TextMeshProUGUI>();
+            string nm = string.IsNullOrWhiteSpace(entry.fromPlayer) ? "?" : entry.fromPlayer.Trim();
+            initTmp.text = nm.Substring(0, 1).ToUpperInvariant();
+            initTmp.fontSize = 28f;
+            initTmp.fontStyle = FontStyles.Bold;
+            initTmp.color = Color.white;
+            initTmp.alignment = TextAlignmentOptions.Center;
+            initTmp.raycastTarget = false;
+        }
 
         GameObject labelGo = new GameObject("SummaryLabel");
         labelGo.transform.SetParent(textBoxGo.transform, false);
         LayoutElement labelLe = labelGo.AddComponent<LayoutElement>();
         labelLe.flexibleWidth = 1f;
+        labelLe.flexibleHeight = 1f;
 
         TextMeshProUGUI tmp = labelGo.AddComponent<TextMeshProUGUI>();
         tmp.text = entry.FormatSummary();
-        tmp.fontSize = 20f;
         tmp.color = Color.white;
         tmp.alignment = TextAlignmentOptions.MidlineLeft;
         tmp.textWrappingMode = TextWrappingModes.Normal;
+        tmp.enableAutoSizing = true;      // long offers shrink instead of overflowing the row
+        tmp.fontSizeMin = 12f;
+        tmp.fontSizeMax = 19f;
+        tmp.overflowMode = TextOverflowModes.Ellipsis;
 
-        Button acceptBtn = CreateSmallActionButton(rowGo.transform, "Accept", new Color(0.18f, 0.62f, 0.36f, 1f), 110f, () =>
+        Button acceptBtn = CreateSmallActionButton(rowGo.transform, "Accept", new Color(0.18f, 0.62f, 0.36f, 1f), 100f, () =>
         {
             if (TradePanelUI.Instance != null && entry.rawTradeObject is TradePanelUI.IncomingTradeOffer offer)
             {
@@ -634,7 +724,7 @@ public class PlayerActionsAndTabUI : MonoBehaviour
         });
         acceptBtn.name = "AcceptBtn";
 
-        Button negBtn = CreateSmallActionButton(rowGo.transform, "Negotiate", new Color(0.85f, 0.65f, 0.15f, 1f), 120f, () =>
+        Button negBtn = CreateSmallActionButton(rowGo.transform, "Negotiate", new Color(0.85f, 0.65f, 0.15f, 1f), 100f, () =>
         {
             if (TradePanelUI.Instance != null && entry.rawTradeObject is TradePanelUI.IncomingTradeOffer offer)
             {
@@ -644,7 +734,7 @@ public class PlayerActionsAndTabUI : MonoBehaviour
         });
         negBtn.name = "NegotiateBtn";
 
-        Button delBtn = CreateSmallActionButton(rowGo.transform, "Delete", new Color(0.68f, 0.16f, 0.20f, 1f), 110f, () =>
+        Button delBtn = CreateSmallActionButton(rowGo.transform, "Delete", new Color(0.68f, 0.16f, 0.20f, 1f), 100f, () =>
         {
             RemovePendingTrade(entry);
         });
@@ -776,7 +866,8 @@ public class PlayerActionsAndTabUI : MonoBehaviour
 
         LayoutElement le = btnGo.AddComponent<LayoutElement>();
         le.preferredWidth = width;
-        le.preferredHeight = 70f;
+        le.minWidth = width;
+        le.preferredHeight = 64f;
         le.flexibleWidth = 0f;
         le.flexibleHeight = 0f;
 
@@ -797,6 +888,11 @@ public class PlayerActionsAndTabUI : MonoBehaviour
         tmp.fontStyle = FontStyles.Bold;
         tmp.color = Color.white;
         tmp.alignment = TextAlignmentOptions.Center;
+        tmp.textWrappingMode = TextWrappingModes.NoWrap;
+        tmp.enableAutoSizing = true;
+        tmp.fontSizeMin = 11f;
+        tmp.fontSizeMax = 18f;
+        tmp.margin = new Vector4(3f, 0f, 3f, 0f);
 
         return btn;
     }
@@ -1082,14 +1178,7 @@ public class PlayerActionsAndTabUI : MonoBehaviour
 
         if (endCardStatsText != null)
         {
-            int ip = statsPlayer != null ? statsPlayer.currentIP : 0;
-            int dist = statsPlayer != null ? CountCompletedDistricts(statsPlayer) : 0;
-            int lv3 = statsPlayer != null ? CountLv3Buildings(statsPlayer) : 0;
-
-            endCardStatsText.text =
-                $"IP: {ip:N0} / {targetWinIP:N0}\n" +
-                $"Full Zones: {dist} / {targetWinDistricts}\n" +
-                $"Lv.3 Buildings: {lv3} / {targetWinMaxLevelBuildings}";
+            endCardStatsText.text = BuildEndCardStats(statsPlayer);
         }
 
         if (endCardPanel != null)
@@ -1103,6 +1192,40 @@ public class PlayerActionsAndTabUI : MonoBehaviour
             }
             cardPopRoutine = StartCoroutine(PopCardAnimation());
         }
+    }
+
+    /// <summary>Final scoreboard: every player's IP, districts owned, buildings built and completed districts.</summary>
+    private string BuildEndCardStats(PlayerController me)
+    {
+        NetworkGameState gs = NetworkGameState.Instance;
+        System.Text.StringBuilder sb = new System.Text.StringBuilder();
+        sb.Append($"<size=85%><color=#B8C4DA>Goal: {targetWinIP:N0} IP  |  {targetWinDistricts} full zones  |  {targetWinMaxLevelBuildings} Lv.3</color></size>\n");
+        if (gs == null) return sb.ToString();
+
+        for (int s = 0; s < gs.SeatCount; s++)
+        {
+            int districts = 0, built = 0, lv3 = 0;
+            foreach (TileData t in TileData.All)
+            {
+                if (t == null || t.tileType != TileType.CulturalBuilding || t.boardIndex < 0) continue;
+                if (gs.OwnerSeatOf(t.boardIndex) != s) continue;
+                districts++;
+                int lv = gs.LevelOf(t.boardIndex);
+                if (lv >= 1) built++;
+                if (lv >= 3) lv3++;
+            }
+
+            int zones = gs.CountCompletedZones(s);
+            string star = (gs.WinnerSeat == s) ? "\u2605 " : "";
+            string mark = gs.IsBankrupt(s) ? " [OUT]" : "";
+            bool mine = me != null && me.playerID == s;
+            string open = mine ? "<color=#FFE27A>" : "";
+            string close = mine ? "</color>" : "";
+
+            sb.Append($"{open}{star}{gs.GetSeatName(s)}{mark}{close}\n");
+            sb.Append($"<size=85%>{gs.GetIP(s):N0} IP  \u00B7  {districts} districts  \u00B7  {built} buildings  \u00B7  {lv3} Lv.3  \u00B7  {zones} full zones</size>\n");
+        }
+        return sb.ToString().TrimEnd('\n');
     }
 
     private IEnumerator PopCardAnimation()
@@ -1187,14 +1310,18 @@ public class PlayerActionsAndTabUI : MonoBehaviour
 
         endCardBadgeText = CreateCardLabel(innerGo.transform, "CARD", new Vector2(0f, 235f), new Vector2(380f, 36f), 20f, FontStyles.Bold);
         endCardTitleText = CreateCardLabel(innerGo.transform, "YOU WIN", new Vector2(0f, 155f), new Vector2(400f, 78f), 54f, FontStyles.Bold);
-        endCardReasonText = CreateCardLabel(innerGo.transform, "", new Vector2(0f, 55f), new Vector2(390f, 92f), 21f, FontStyles.Normal);
-        endCardStatsText = CreateCardLabel(innerGo.transform, "", new Vector2(0f, -75f), new Vector2(390f, 120f), 20f, FontStyles.Normal);
+        endCardReasonText = CreateCardLabel(innerGo.transform, "", new Vector2(0f, 70f), new Vector2(390f, 64f), 20f, FontStyles.Normal);
+        endCardStatsText = CreateCardLabel(innerGo.transform, "", new Vector2(0f, -62f), new Vector2(404f, 190f), 17f, FontStyles.Normal);
+        endCardStatsText.richText = true;
+        endCardStatsText.enableAutoSizing = true;
+        endCardStatsText.fontSizeMin = 11f;
+        endCardStatsText.fontSizeMax = 17f;
 
         endCardRestartButton = CreateCardButton(
             innerGo.transform,
             "Back to Map Menu",
-            new Vector2(0f, -215f),
-            new Vector2(240f, 54f),
+            new Vector2(0f, -228f),
+            new Vector2(240f, 50f),
             new Color(0.22f, 0.45f, 0.75f, 1f),
             BackToMapMenu
         );
@@ -1370,7 +1497,8 @@ public class PlayerActionsAndTabUI : MonoBehaviour
         {
             foreach (TileData t in owned) sb.AppendLine($"• {FormatBuildingName(t)}");
         }
-        myPropertiesText.text = sb.ToString();
+        string txt = sb.ToString();
+        if (myPropertiesText.text != txt) myPropertiesText.text = txt;
     }
 
     public void ToggleTradePanel()

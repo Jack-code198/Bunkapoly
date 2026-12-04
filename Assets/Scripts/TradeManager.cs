@@ -110,8 +110,11 @@ public class TradeManager : MonoBehaviour
             if (seatSprite != null) return seatSprite;
         }
 
-        if (!string.IsNullOrWhiteSpace(player.playerName)) return GetPlayerAvatar(player.playerName.Trim());
-        return null;
+        Sprite found = !string.IsNullOrWhiteSpace(player.playerName) ? GetPlayerAvatar(player.playerName.Trim()) : null;
+        if (found != null) return found;
+
+        // Nothing synced (yet): show the shared bot / default picture instead of a white square.
+        return player.isBot ? BotFallbackAvatar() : MatchSessionData.defaultAvatarSprite;
     }
 
     public Sprite GetPlayerAvatar(string playerName)
@@ -131,7 +134,21 @@ public class TradeManager : MonoBehaviour
         }
 
         if (runtimeAvatarLookup.TryGetValue(key, out Sprite cached) && cached != null) return cached;
+
+        // Bots (and bot-taken-over seats) with no Inspector entry: use the shared bot avatar instead of a white square.
+        if (gs != null)
+        {
+            int bs = gs.SeatByName(key);
+            if (bs >= 0 && gs.IsBot(bs)) return BotFallbackAvatar();
+        }
         return null;
+    }
+
+    private Sprite BotFallbackAvatar()
+    {
+        if (HostSettingManager.Instance != null && HostSettingManager.Instance.botAvatarSprite != null)
+            return HostSettingManager.Instance.botAvatarSprite;
+        return MatchSessionData.defaultAvatarSprite;
     }
 
     // ------------------------------------------------------------------
