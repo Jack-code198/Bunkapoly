@@ -410,7 +410,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4c8211f19f60ff84b8fa71e90c5a843d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ParallaxBackground
-  moveModifier: 70
+  moveModifier: 60
   smoothSpeed: 5
 --- !u!1 &307314083
 GameObject:
@@ -1343,7 +1343,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4c8211f19f60ff84b8fa71e90c5a843d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ParallaxBackground
-  moveModifier: 85
+  moveModifier: 50
   smoothSpeed: 5
 --- !u!114 &1560353238
 MonoBehaviour:
