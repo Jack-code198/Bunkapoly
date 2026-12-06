@@ -37,6 +37,7 @@ public class PlayerController : MonoBehaviour
     private bool isMoving = false;
 
     public bool IsMoving => isMoving;
+    private bool canPlayStepSound = false;
 
     void Start()
     {
@@ -51,12 +52,6 @@ public class PlayerController : MonoBehaviour
 
         if (audioSource == null) audioSource = GetComponent<AudioSource>();
         if (audioSource == null) audioSource = GetComponentInChildren<AudioSource>();
-    }
-
-    private void PlayStepSound()
-    {
-        if (audioSource == null || stepClip == null) return;
-        audioSource.PlayOneShot(stepClip);
     }
 
     public void SetPlayerColor(Color newColor)
@@ -129,38 +124,54 @@ public class PlayerController : MonoBehaviour
     private IEnumerator MoveMultipleStepsCoroutine(int stepCount)
     {
         isMoving = true;
+        canPlayStepSound = true;
+        if (animator != null) animator.SetBool("IsWalking", true);
+
         int direction = stepCount >= 0 ? 1 : -1;
         int steps = Mathf.Abs(stepCount);
 
-        for (int step = 0; step < steps; step++)
+        for(int step = 0; step < steps; step++)
         {
             if (Time.timeScale == 0f)
             {
+                canPlayStepSound = false;
                 isMoving = false;
+                if (animator != null) animator.SetBool("IsWalking", false);
                 yield break;
             }
+
             yield return StartCoroutine(MoveSingleStepCoroutine(direction));
-            yield return new WaitForSeconds(0.1f);
+
+            if (step == steps - 2)
+            {
+                canPlayStepSound = false;
+            }
+
+            if (step < steps - 1)
+            {
+                yield return new WaitForSeconds(0.1f);
+            }
         }
+
+        canPlayStepSound = false;
+        if (animator != null) animator.SetBool("IsWalking", false);
         isMoving = false;
+
         if (Time.timeScale > 0f)
         {
             TriggerCurrentTileEvent();
         }
-    }
+ }
 
     private IEnumerator MoveSingleStepCoroutine(int direction)
     {
         int totalTiles = boardTiles.Length;
-        if (animator != null) animator.SetBool("IsWalking", true);
-
         int nextTileIndex = (currentTileIndex + direction + totalTiles) % totalTiles;
         Transform targetTile = boardTiles[nextTileIndex];
 
         if (targetTile == null)
         {
             currentTileIndex = nextTileIndex;
-            if (animator != null) animator.SetBool("IsWalking", false);
             yield break;
         }
 
@@ -190,8 +201,6 @@ public class PlayerController : MonoBehaviour
         transform.rotation = targetRotation;
         currentTileIndex = nextTileIndex;
 
-        PlayStepSound();
-
         if (direction > 0 && currentTileIndex == 0)
         {
             currentIP += salaryOnPassingStart;
@@ -203,9 +212,7 @@ public class PlayerController : MonoBehaviour
             }
             CheckVictory();
         }
-
-        if (animator != null) animator.SetBool("IsWalking", false);
-    }
+}
 
     public bool PlayerHasMonopoly(string groupName)
     {
@@ -825,5 +832,12 @@ public class PlayerController : MonoBehaviour
             }
             Time.timeScale = 0f;
         }
+    }
+
+    public void PlayStepSound()
+    {
+        if (!canPlayStepSound) return;
+        if (audioSource == null || stepClip == null) return;
+        audioSource.PlayOneShot(stepClip);
     }
 }
