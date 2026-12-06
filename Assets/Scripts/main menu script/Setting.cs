@@ -1,28 +1,50 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 
 public class Setting : MonoBehaviour
 {
-    [Header("Sliders (Min 0, Max 1)")]
+    [Header("Sliders (0 - 1)")]
     public Slider sfxSlider;
     public Slider bgmSlider;
 
-    [Header("0-100 Display Texts")]
+    [Header("0-100 Display Texts (Optional)")]
     public TextMeshProUGUI sfxValueText;
     public TextMeshProUGUI bgmValueText;
 
     [Header("Audio Sources")]
-    public AudioSource sfxAudioSource;
     public AudioSource bgmAudioSource;
+    public AudioSource[] sfxAudioSources;
 
-    private const string SFX_PREF_KEY = "SFXVolume";
-    private const string BGM_PREF_KEY = "BGMVolume";
+    [Header("FPS & Resolution (Optional)")]
+    public TMP_Dropdown fpsDropdown;
+    public TMP_Dropdown resolutionDropdown;
+    public Toggle fullscreenToggle;
+
+    private const string SFX_KEY = "SFXVolume";
+    private const string BGM_KEY = "BGMVolume";
+    private const string FPS_KEY = "TargetFPS";
+    private const string RES_KEY = "ResolutionIndex";
+    private const string FULLSCREEN_KEY = "Fullscreen";
+
+    private int[] fpsValues = { 30, 60, 120 };
+    private Vector2Int[] resolutions =
+    {
+        new Vector2Int(1920, 1080),
+        new Vector2Int(1600, 900),
+        new Vector2Int(1280, 720)
+    };
 
     void Start()
     {
-        float savedSfx = PlayerPrefs.GetFloat(SFX_PREF_KEY, 1f);
-        float savedBgm = PlayerPrefs.GetFloat(BGM_PREF_KEY, 1f);
+        InitDropdowns();
+
+        float savedSfx = PlayerPrefs.GetFloat(SFX_KEY, 1f);
+        float savedBgm = PlayerPrefs.GetFloat(BGM_KEY, 1f);
+        int savedFps = PlayerPrefs.GetInt(FPS_KEY, 1);
+        int savedRes = PlayerPrefs.GetInt(RES_KEY, 0);
+        bool savedFs = PlayerPrefs.GetInt(FULLSCREEN_KEY, Screen.fullScreen ? 1 : 0) == 1;
 
         if (sfxSlider != null)
         {
@@ -40,19 +62,64 @@ public class Setting : MonoBehaviour
             bgmSlider.onValueChanged.AddListener(OnBgmVolumeChanged);
         }
 
+        if (fpsDropdown != null)
+        {
+            fpsDropdown.value = Mathf.Clamp(savedFps, 0, fpsValues.Length - 1);
+            fpsDropdown.onValueChanged.AddListener(OnFpsChanged);
+        }
+
+        if (resolutionDropdown != null)
+        {
+            resolutionDropdown.value = Mathf.Clamp(savedRes, 0, resolutions.Length - 1);
+            resolutionDropdown.onValueChanged.AddListener(OnResolutionChanged);
+        }
+
+        if (fullscreenToggle != null)
+        {
+            fullscreenToggle.isOn = savedFs;
+            fullscreenToggle.onValueChanged.AddListener(OnFullscreenChanged);
+        }
+
         OnSfxVolumeChanged(savedSfx);
         OnBgmVolumeChanged(savedBgm);
+        OnFpsChanged(savedFps);
+        OnResolutionChanged(savedRes);
+        OnFullscreenChanged(savedFs);
+    }
+
+    private void InitDropdowns()
+    {
+        if (fpsDropdown != null)
+        {
+            fpsDropdown.ClearOptions();
+            fpsDropdown.AddOptions(new List<string> { "30", "60", "120" });
+        }
+
+        if (resolutionDropdown != null)
+        {
+            resolutionDropdown.ClearOptions();
+            List<string> labels = new List<string>();
+            for (int i = 0; i < resolutions.Length; i++)
+            {
+                labels.Add(resolutions[i].x + " x " + resolutions[i].y);
+            }
+            resolutionDropdown.AddOptions(labels);
+        }
     }
 
     public void OnSfxVolumeChanged(float value)
     {
-        if (sfxAudioSource != null)
-            sfxAudioSource.volume = value;
+        for (int i = 0; i < sfxAudioSources.Length; i++)
+        {
+            if (sfxAudioSources[i] != null)
+                sfxAudioSources[i].volume = value;
+        }
 
         if (sfxValueText != null)
             sfxValueText.text = Mathf.RoundToInt(value * 100f).ToString();
 
-        PlayerPrefs.SetFloat(SFX_PREF_KEY, value);
+        PlayerPrefs.SetFloat(SFX_KEY, value);
+        PlayerPrefs.Save();
     }
 
     public void OnBgmVolumeChanged(float value)
@@ -63,6 +130,40 @@ public class Setting : MonoBehaviour
         if (bgmValueText != null)
             bgmValueText.text = Mathf.RoundToInt(value * 100f).ToString();
 
-        PlayerPrefs.SetFloat(BGM_PREF_KEY, value);
+        PlayerPrefs.SetFloat(BGM_KEY, value);
+        PlayerPrefs.Save();
+    }
+
+    public void OnFpsChanged(int index)
+    {
+        QualitySettings.vSyncCount = 0;
+        int safeIndex = Mathf.Clamp(index, 0, fpsValues.Length - 1);
+        Application.targetFrameRate = fpsValues[safeIndex];
+
+        PlayerPrefs.SetInt(FPS_KEY, safeIndex);
+        PlayerPrefs.Save();
+    }
+
+    public void OnResolutionChanged(int index)
+    {
+        int safeIndex = Mathf.Clamp(index, 0, resolutions.Length - 1);
+        Vector2Int res = resolutions[safeIndex];
+        bool fs = fullscreenToggle != null ? fullscreenToggle.isOn : Screen.fullScreen;
+
+        Screen.SetResolution(res.x, res.y, fs);
+        PlayerPrefs.SetInt(RES_KEY, safeIndex);
+        PlayerPrefs.Save();
+    }
+
+    public void OnFullscreenChanged(bool isFullscreen)
+    {
+        int safeIndex = resolutionDropdown != null
+            ? Mathf.Clamp(resolutionDropdown.value, 0, resolutions.Length - 1)
+            : 0;
+        Vector2Int res = resolutions[safeIndex];
+
+        Screen.SetResolution(res.x, res.y, isFullscreen);
+        PlayerPrefs.SetInt(FULLSCREEN_KEY, isFullscreen ? 1 : 0);
+        PlayerPrefs.Save();
     }
 }
