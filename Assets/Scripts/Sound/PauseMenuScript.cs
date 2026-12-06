@@ -50,12 +50,19 @@ public class PauseMenuScript : MonoBehaviour
     }
 
     private bool IsMultiplayer()
-{
-    return MatchSessionData.TargetHumanCount > 1;
-}
+    {
+    var nm = Unity.Netcode.NetworkManager.Singleton;
+    if (nm == null || !nm.IsListening) return false;
+
+    // If the server is running, check if there are more than one connected clients (including the server itself)
+    if (nm.IsServer) return nm.ConnectedClientsIds.Count > 1;
+
+    return true;
+    }
 
     public void OpenPause()
     {
+        Debug.Log($"[Pause] TargetHumanCount={MatchSessionData.TargetHumanCount}, Bots={MatchSessionData.BotCount}");
         pauseMenuContainer.SetActive(true);
         pauseMainButton.SetActive(true);
         settingPanel.SetActive(false);
@@ -64,8 +71,9 @@ public class PauseMenuScript : MonoBehaviour
         {
         Time.timeScale = 0f;
         if (bgmSource != null) bgmSource.Pause();
-        SetHidden(true);
+        
         }
+        SetHidden(true);
     }
 
     public void ResumeGame()
