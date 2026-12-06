@@ -28,8 +28,13 @@ public enum CornerSpecialType
 
 public class TileData : MonoBehaviour
 {
+    /// <summary>All live TileData objects (avoids FindObjectsByType every call).</summary>
+    public static readonly List<TileData> All = new List<TileData>();
+
     [Header("Tile Identity")]
     public int tileIndex;
+    /// <summary>Index inside BoardGenerator.generatedTiles. Assigned at runtime by NetworkGameState (network key).</summary>
+    [HideInInspector] public int boardIndex = -1;
     public string tileName = "Cultural Tile";
     public TileType tileType = TileType.CulturalBuilding;
     public CornerSpecialType cornerType = CornerSpecialType.None;
@@ -121,9 +126,47 @@ public class TileData : MonoBehaviour
         RefreshTileUI();
     }
 
+    private void OnEnable()
+    {
+        if (!All.Contains(this)) All.Add(this);
+    }
+
+    private void OnDisable()
+    {
+        All.Remove(this);
+    }
+
     private void OnValidate()
     {
         SyncZoneKey();
+    }
+
+    /// <summary>
+    /// The ONLY way ownership / level should change during a match: called on every peer when the
+    /// server-replicated tile state changes. Colour comes from the owner's seat colour, so every
+    /// player sees the same border colour.
+    /// </summary>
+    public void ApplyReplicatedState(string newOwner, Color ownerColor, int level)
+    {
+        newOwner = newOwner ?? "";
+        level = string.IsNullOrEmpty(newOwner) ? 0 : Mathf.Clamp(level, 0, 3);
+
+        bool ownerChanged = !string.Equals(ownerName, newOwner, System.StringComparison.Ordinal);
+        bool levelChanged = buildingLevel != level;
+        bool colorChanged = lastOwnerColor != ownerColor;
+
+        ownerName = newOwner;
+        buildingLevel = level;
+        lastOwnerColor = string.IsNullOrEmpty(newOwner) ? defaultBorderColor : ownerColor;
+
+        if (ownerChanged || levelChanged || ownBuildingInstance == null)
+        {
+            if (level > 0) SpawnOwnBuildingForCurrentLevel();
+            else ClearOwnBuilding();
+        }
+
+        if (ownerChanged || levelChanged || colorChanged) ApplyOwnerVisual(lastOwnerColor);
+        RefreshTileUI();
     }
 
     public string GetZoneKey()
@@ -169,10 +212,9 @@ public class TileData : MonoBehaviour
         string zoneKey = GetZoneKey();
         if (string.IsNullOrEmpty(zoneKey)) return false;
 
-        TileData[] allTiles = Object.FindObjectsByType<TileData>();
         bool foundAny = false;
 
-        foreach (TileData t in allTiles)
+        foreach (TileData t in All)
         {
             if (t == null || t.tileType != TileType.CulturalBuilding) continue;
             if (t.GetZoneKey() == zoneKey)
@@ -188,8 +230,7 @@ public class TileData : MonoBehaviour
     public bool IsDistrictCompletedByOwner(string targetOwner = null) => IsZoneCompletedByOwner(targetOwner);
 
     /// <summary>
-    /// Purchase tile ownership: by default does NOT directly spawn a building (buildingLevel stays 0),
-    /// unless an explicit buildingLv >= 1 is passed in.
+    /// LOCAL VIEW ONLY. During a match ownership is decided by the server (see ApplyReplicatedState).
     /// </summary>
     public void SetPropertyOwner(string newOwnerName, Color ownerColor, int initialBuildingLevel = 0)
     {
@@ -235,6 +276,7 @@ public class TileData : MonoBehaviour
 
     public bool UnlockLevelOneBuilding(Color ownerColor)
     {
+        // LOCAL VIEW ONLY (server decides during a match)
         if (tileType != TileType.CulturalBuilding || string.IsNullOrEmpty(ownerName)) return false;
         if (buildingLevel > 0) return false;
 
@@ -246,39 +288,17 @@ public class TileData : MonoBehaviour
         return true;
     }
 
+    /// <summary>Asks the server to build / upgrade this tile for the local player. Returns true if a request was sent.</summary>
     public bool PurchaseBuildingAfterZoneCompleted()
     {
-        if (string.IsNullOrEmpty(ownerName)) return false;
-
-        PlayerController[] players = Object.FindObjectsByType<PlayerController>();
-        foreach (PlayerController p in players)
-        {
-            if (p != null && p.playerName == ownerName)
-            {
-                return PurchaseBuildingAfterZoneCompleted(p);
-            }
-        }
-
-        return false;
+        if (NetworkGameState.Instance == null || boardIndex < 0) return false;
+        NetworkGameState.Instance.RequestBuild(this);
+        return true;
     }
 
     public bool PurchaseBuildingAfterZoneCompleted(PlayerController buyer)
     {
-        if (buyer == null || tileType != TileType.CulturalBuilding) return false;
-        if (ownerName != buyer.playerName) return false;
-        if (buildingLevel >= 3) return false;
-
-        int cost = GetNextUpgradeCost();
-        if (buyer.currentIP < cost) return false;
-
-        buyer.currentIP -= cost;
-        lastOwnerColor = buyer.playerColor;
-
-        buildingLevel = Mathf.Clamp(buildingLevel + 1, 1, 3);
-        SpawnOwnBuildingForCurrentLevel();
-        ApplyOwnerVisual(buyer.playerColor);
-        RefreshTileUI();
-        return true;
+        return PurchaseBuildingAfterZoneCompleted();
     }
 
     public bool PurchaseBuildingAfterDistrictCompleted() => PurchaseBuildingAfterZoneCompleted();
@@ -286,6 +306,7 @@ public class TileData : MonoBehaviour
 
     public void UpgradeBuilding(Color ownerColor)
     {
+        // LOCAL VIEW ONLY (server decides during a match)
         if (tileType != TileType.CulturalBuilding || string.IsNullOrEmpty(ownerName)) return;
         if (buildingLevel >= 3) return;
 

@@ -15,6 +15,7 @@ public class TradePanelUI : MonoBehaviour
     [Serializable]
     public class IncomingTradeOffer
     {
+        public int offerId;
         public PlayerController sender;
         public PlayerController receiver;
         public int senderGivesIP;
@@ -139,6 +140,10 @@ public class TradePanelUI : MonoBehaviour
         {
             TradeManager.Instance.OnPlayerAvatarChanged += HandleExternalAvatarChanged;
         }
+        NetworkGameState.OnOffersChanged += RebuildPendingOffersFromNetwork;
+        NetworkGameState.OnStateChanged += HandleNetworkStateChanged;
+        NetworkGameState.OnTradeResult += HandleTradeResult;
+        RebuildPendingOffersFromNetwork();
         RefreshAllPlayerAvatars();
     }
 
@@ -148,13 +153,116 @@ public class TradePanelUI : MonoBehaviour
         {
             TradeManager.Instance.OnPlayerAvatarChanged -= HandleExternalAvatarChanged;
         }
+        NetworkGameState.OnOffersChanged -= RebuildPendingOffersFromNetwork;
+        NetworkGameState.OnStateChanged -= HandleNetworkStateChanged;
+        NetworkGameState.OnTradeResult -= HandleTradeResult;
+    }
+
+    private void OnDestroy()
+    {
+        if (Instance == this) Instance = null;
+    }
+
+    private readonly HashSet<int> knownOfferIds = new HashSet<int>();
+
+    /// <summary>Rebuilds the incoming-offers list from the server-replicated offer list (all peers see the same truth).</summary>
+    public void RebuildPendingOffersFromNetwork()
+    {
+        NetworkGameState gs = NetworkGameState.Instance;
+        pendingOffers.Clear();
+        if (gs == null) return;
+
+        int me = gs.LocalSeat;
+        IncomingTradeOffer newest = null;
+        HashSet<int> currentIds = new HashSet<int>();
+
+        foreach (TradeNet t in gs.GetOffersSnapshot())
+        {
+            currentIds.Add(t.id);
+            if (t.toSeat != me) continue;
+
+            IncomingTradeOffer offer = new IncomingTradeOffer
+            {
+                offerId = t.id,
+                sender = gs.GetPlayer(t.fromSeat),
+                receiver = gs.GetPlayer(t.toSeat),
+                senderGivesIP = t.giveIP,
+                senderAsksIP = t.askIP,
+                senderGivesTiles = gs.TilesFromMask(t.giveMask),
+                senderAsksTiles = gs.TilesFromMask(t.askMask),
+                summaryText = $"{gs.GetSeatName(t.fromSeat)} offers {t.giveIP} IP + {PopCountMask(t.giveMask)} heritage(s) for {t.askIP} IP + {PopCountMask(t.askMask)} heritage(s)."
+            };
+            pendingOffers.Add(offer);
+            if (!knownOfferIds.Contains(t.id)) newest = offer;
+        }
+
+        knownOfferIds.IntersectWith(currentIds);
+        foreach (int id in currentIds) knownOfferIds.Add(id);
+
+        if (PlayerActionsAndTabUI.Instance != null)
+        {
+            PlayerActionsAndTabUI.Instance.RefreshPendingTradesButtonLabel();
+            if (PlayerActionsAndTabUI.Instance.pendingTradesPanel != null && PlayerActionsAndTabUI.Instance.pendingTradesPanel.activeSelf)
+                PlayerActionsAndTabUI.Instance.RefreshPendingTradesList();
+        }
+
+        if (newest != null) ShowIncomingTradePopup(newest);
+        else if (pendingOffers.Count == 0) HideIncomingTradePopup();
+    }
+
+    private static int PopCountMask(ulong v) { int c = 0; while (v != 0) { v &= v - 1; c++; } return c; }
+
+    private void HandleNetworkStateChanged()
+    {
+        if (tradePanel != null && tradePanel.activeSelf && localPlayer != null)
+        {
+            // IP / property ownership changed under us: keep slider limits valid.
+            if (leftIpSlider != null) leftIpSlider.maxValue = Mathf.Max(0, localPlayer.currentIP);
+            if (rightIpSlider != null && targetPlayer != null) rightIpSlider.maxValue = Mathf.Max(0, targetPlayer.currentIP);
+            if (targetPlayer != null && targetPlayer.isBankrupt) HideTradePanel();
+            else
+            {
+                UpdateIpLabels();
+
+                // Somebody's heritages changed hands (a trade, a purchase, an elimination ...): rebuild both lists
+                // so sold / received districts appear or disappear right away, for every player with the panel open.
+                string sig = OwnershipSignature();
+                if (sig != lastOwnershipSignature)
+                {
+                    RebuildPropertyLists();
+                    UpdateZonePreviewDisplays();
+                }
+            }
+        }
+        if (selectPlayerPanel != null && selectPlayerPanel.activeSelf) BuildPlayerList();
+    }
+
+    private void HandleTradeResult(string message, bool ok)
+    {
+        if (statusText != null) statusText.text = message;
+
+        if (ok && tradePanel != null && tradePanel.activeSelf && message.StartsWith("Trade completed"))
+        {
+            selectedMyProperties.Clear();
+            selectedTargetProperties.Clear();
+            ResetSlidersToDefault();
+            RebuildPropertyLists();
+            UpdateZonePreviewDisplays();
+        }
+
+        if (PlayerActionsAndTabUI.Instance != null)
+        {
+            PlayerActionsAndTabUI.Instance.RefreshMyPropertiesPanel();
+            PlayerActionsAndTabUI.Instance.RefreshTabPanel();
+            PlayerActionsAndTabUI.Instance.RefreshPendingTradesButtonLabel();
+        }
     }
 
     private void Update()
     {
         if (localPlayer == null && TradeManager.Instance != null)
         {
-            localPlayer = TradeManager.Instance.GetLocalPlayer();
+            localPlayer = PlayerController.Local;
         }
 
         Sprite currentLeftPhoto = GetResolvedPhotoForPlayer(localPlayer);
@@ -175,7 +283,7 @@ public class TradePanelUI : MonoBehaviour
     {
         if (localPlayer == null && TradeManager.Instance != null)
         {
-            localPlayer = TradeManager.Instance.GetLocalPlayer();
+            localPlayer = PlayerController.Local;
         }
 
         if (localPlayer != null && leftAvatarImage != null)
@@ -321,6 +429,7 @@ public class TradePanelUI : MonoBehaviour
         }
     }
 
+    /// <summary>Compatibility: offers now come from the server. Forces a refresh from the replicated list.</summary>
     public void ReceiveIncomingTrade(
         PlayerController sender,
         int senderGivesIP,
@@ -329,31 +438,7 @@ public class TradePanelUI : MonoBehaviour
         List<TileData> senderAsksTiles,
         string summaryText = "")
     {
-        if (sender == null) return;
-
-        PlayerController receiver = TradeManager.Instance != null ? TradeManager.Instance.GetLocalPlayer() : null;
-
-        IncomingTradeOffer offer = new IncomingTradeOffer
-        {
-            sender = sender,
-            receiver = receiver,
-            senderGivesIP = Mathf.Max(0, senderGivesIP),
-            senderAsksIP = Mathf.Max(0, senderAsksIP),
-            senderGivesTiles = senderGivesTiles != null ? new List<TileData>(senderGivesTiles) : new List<TileData>(),
-            senderAsksTiles = senderAsksTiles != null ? new List<TileData>(senderAsksTiles) : new List<TileData>(),
-            summaryText = string.IsNullOrWhiteSpace(summaryText)
-                ? $"{sender.playerName} offers {senderGivesIP} IP for {senderAsksIP} IP."
-                : summaryText
-        };
-
-        pendingOffers.Add(offer);
-
-        if (PlayerActionsAndTabUI.Instance != null)
-        {
-            PlayerActionsAndTabUI.Instance.RefreshPendingTradesButtonLabel();
-        }
-
-        ShowIncomingTradePopup(offer);
+        RebuildPendingOffersFromNetwork();
     }
 
     private void EnsureIncomingTradePopup()
@@ -1226,7 +1311,7 @@ public class TradePanelUI : MonoBehaviour
             return;
         }
 
-        localPlayer = TradeManager.Instance.GetLocalPlayer();
+        localPlayer = PlayerController.Local;
         if (localPlayer == null)
         {
             Debug.LogWarning("[TradePanelUI] Local player (Me) not found!");
@@ -1290,7 +1375,7 @@ public class TradePanelUI : MonoBehaviour
         List<PlayerController> others = TradeManager.Instance.GetOtherPlayers(localPlayer);
         if (others == null || others.Count == 0)
         {
-            PlayerController[] fallbackAll = UnityEngine.Object.FindObjectsByType<PlayerController>();
+            PlayerController[] fallbackAll = UnityEngine.Object.FindObjectsByType<PlayerController>(FindObjectsSortMode.None);
             others = new List<PlayerController>();
             foreach (PlayerController p in fallbackAll)
             {
@@ -1362,7 +1447,7 @@ public class TradePanelUI : MonoBehaviour
     {
         if (other == null) return;
 
-        localPlayer = TradeManager.Instance != null ? TradeManager.Instance.GetLocalPlayer() : null;
+        localPlayer = PlayerController.Local;
         if (localPlayer == null) return;
 
         isNegotiatingExistingOffer = false;
@@ -1501,8 +1586,25 @@ public class TradePanelUI : MonoBehaviour
         if (rightIpMaxText != null && targetPlayer != null) rightIpMaxText.text = $"{targetPlayer.currentIP}";
     }
 
+    private string lastOwnershipSignature = "";
+
+    private string OwnershipSignature()
+    {
+        System.Text.StringBuilder sb = new System.Text.StringBuilder();
+        string a = localPlayer != null ? localPlayer.playerName : "";
+        string b = targetPlayer != null ? targetPlayer.playerName : "";
+        sb.Append(a).Append('|').Append(b).Append('|');
+        foreach (TileData t in TileData.All)
+        {
+            if (t == null || t.tileType != TileType.CulturalBuilding || string.IsNullOrEmpty(t.ownerName)) continue;
+            if (t.ownerName == a || t.ownerName == b) sb.Append(t.boardIndex).Append(t.ownerName == a ? 'L' : 'R');
+        }
+        return sb.ToString();
+    }
+
     private void RebuildPropertyLists()
     {
+        lastOwnershipSignature = OwnershipSignature();
         BuildPropertyButtonsForPlayer(
             localPlayer,
             leftPropertyListContent,
@@ -1743,119 +1845,54 @@ public class TradePanelUI : MonoBehaviour
 
     public void OnClickSendTrade()
     {
-        if (localPlayer == null || targetPlayer == null || TradeManager.Instance == null) return;
+        if (TradeManager.Instance == null) return;
+        if (localPlayer == null) localPlayer = PlayerController.Local;
+        if (localPlayer == null || targetPlayer == null) return;
 
         int giveIp = leftIpSlider != null ? Mathf.RoundToInt(leftIpSlider.value) : 0;
         int askIp = rightIpSlider != null ? Mathf.RoundToInt(rightIpSlider.value) : 0;
 
         if (giveIp == 0 && askIp == 0 && selectedMyProperties.Count == 0 && selectedTargetProperties.Count == 0)
         {
-            if (statusText != null)
-                statusText.text = "Please select at least IP or a heritage.";
+            if (statusText != null) statusText.text = "Please select at least IP or a heritage.";
             return;
         }
 
-        if (isNegotiatingExistingOffer && activeNegotiationOffer != null)
-        {
-            pendingOffers.Remove(activeNegotiationOffer);
-            isNegotiatingExistingOffer = false;
-            activeNegotiationOffer = null;
-        }
+        int replaceId = (isNegotiatingExistingOffer && activeNegotiationOffer != null) ? activeNegotiationOffer.offerId : 0;
 
-        bool accepted = TradeManager.Instance.EvaluateAndExecuteTrade(
+        bool sent = TradeManager.Instance.SendCounterOffer(
             localPlayer,
             targetPlayer,
             giveIp,
             askIp,
             new List<TileData>(selectedMyProperties),
             new List<TileData>(selectedTargetProperties),
+            replaceId,
             out string resultMessage
         );
 
-        if (accepted)
+        if (statusText != null) statusText.text = resultMessage;
+
+        if (sent)
         {
-            if (statusText != null)
-                statusText.text = resultMessage;
-
-            selectedMyProperties.Clear();
-            selectedTargetProperties.Clear();
-
-            ResetSlidersToDefault();
-            RebuildPropertyLists();
-            UpdateZonePreviewDisplays();
-
-            if (PlayerActionsAndTabUI.Instance != null)
-            {
-                PlayerActionsAndTabUI.Instance.RefreshMyPropertiesPanel();
-                PlayerActionsAndTabUI.Instance.RefreshTabPanel();
-                PlayerActionsAndTabUI.Instance.RefreshPendingTradesButtonLabel();
-                PlayerActionsAndTabUI.Instance.CheckGameWinLoseConditions();
-            }
-        }
-        else
-        {
-            IncomingTradeOffer offer = new IncomingTradeOffer
-            {
-                sender = targetPlayer,
-                receiver = localPlayer,
-                senderGivesIP = askIp,
-                senderAsksIP = giveIp,
-                senderGivesTiles = new List<TileData>(selectedTargetProperties),
-                senderAsksTiles = new List<TileData>(selectedMyProperties),
-                summaryText = $"{targetPlayer.playerName} counter/pending offer: Gives {askIp} IP + {selectedTargetProperties.Count} heritage(s), Wants {giveIp} IP + {selectedMyProperties.Count} heritage(s)."
-            };
-
-            pendingOffers.Add(offer);
-
-            if (statusText != null)
-                statusText.text = $"{resultMessage} (Saved to Trades)";
-
-            if (PlayerActionsAndTabUI.Instance != null)
-            {
-                PlayerActionsAndTabUI.Instance.RefreshPendingTradesButtonLabel();
-            }
+            isNegotiatingExistingOffer = false;
+            activeNegotiationOffer = null;
+            // The server answers through OnTradeResult (completed / saved as pending / rejected).
         }
     }
 
     public void AcceptOfferDirectly(IncomingTradeOffer offer)
     {
         if (offer == null || TradeManager.Instance == null) return;
-
-        PlayerController me = TradeManager.Instance.GetLocalPlayer();
-        if (me == null) return;
-
-        bool ok = TradeManager.Instance.ExecuteDirectOffer(
-            offer.sender,
-            me,
-            offer.senderGivesIP,
-            offer.senderAsksIP,
-            offer.senderGivesTiles,
-            offer.senderAsksTiles,
-            out string msg
-        );
-
-        if (ok)
-        {
-            pendingOffers.Remove(offer);
-            if (PlayerActionsAndTabUI.Instance != null)
-            {
-                PlayerActionsAndTabUI.Instance.RefreshPendingTradesList();
-                PlayerActionsAndTabUI.Instance.RefreshMyPropertiesPanel();
-                PlayerActionsAndTabUI.Instance.RefreshTabPanel();
-                PlayerActionsAndTabUI.Instance.CheckGameWinLoseConditions();
-            }
-        }
-        else if (statusText != null)
-        {
-            statusText.text = msg;
-        }
+        TradeManager.Instance.AcceptOffer(offer.offerId);
+        HideIncomingTradePopup();
     }
 
     public void NegotiateOfferDirectly(IncomingTradeOffer offer)
     {
         if (offer == null) return;
 
-        localPlayer = TradeManager.Instance != null ? TradeManager.Instance.GetLocalPlayer() : null;
+        localPlayer = PlayerController.Local;
         targetPlayer = offer.sender;
         if (localPlayer == null || targetPlayer == null) return;
 
@@ -1876,8 +1913,7 @@ public class TradePanelUI : MonoBehaviour
             tradePanel.transform.SetAsLastSibling();
         }
 
-        if (tradeHeaderText != null)
-            tradeHeaderText.text = "Create a trade";
+        if (tradeHeaderText != null) tradeHeaderText.text = "Create a trade";
 
         RefreshTradePanelUI();
 
@@ -1897,11 +1933,7 @@ public class TradePanelUI : MonoBehaviour
 
     public void RemoveOfferDirectly(IncomingTradeOffer offer)
     {
-        if (offer == null) return;
-        pendingOffers.Remove(offer);
-        if (PlayerActionsAndTabUI.Instance != null)
-        {
-            PlayerActionsAndTabUI.Instance.RefreshPendingTradesButtonLabel();
-        }
+        if (offer == null || TradeManager.Instance == null) return;
+        TradeManager.Instance.CancelOffer(offer.offerId);
     }
 }

@@ -5,6 +5,8 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using TMPro;
+using Unity.Netcode;
+using System.Text;
 
 public class MapSelectionMenuUI : MonoBehaviour
 {
@@ -46,7 +48,12 @@ public class MapSelectionMenuUI : MonoBehaviour
     public Slider rollTimeSlider;
     public TextMeshProUGUI rollTimeText;
     public TMP_Dropdown botCountDropdown;
+    [Tooltip("Optional: number of human players (1-4). Index 0 = 1 player.")]
+    public TMP_Dropdown humanCountDropdown;
     public Button closeHostButton;
+
+    [Header("Optional: Player list text in menu")]
+    public TextMeshProUGUI playerListText;
 
     private void Start()
     {
@@ -99,6 +106,36 @@ public class MapSelectionMenuUI : MonoBehaviour
         InitHostInputs();
         CloseAllPopups();
         RefreshPlayerHeaderAndAvatar();
+        RefreshPlayerListUI();
+    }
+
+    private void OnEnable()
+    {
+        MatchSessionData.OnProfileUpdated += RefreshPlayerHeaderAndAvatar;
+        RoomPlayerState.OnAnyPlayerStateUpdated += RefreshPlayerListUI;
+    }
+
+    private void OnDisable()
+    {
+        MatchSessionData.OnProfileUpdated -= RefreshPlayerHeaderAndAvatar;
+        RoomPlayerState.OnAnyPlayerStateUpdated -= RefreshPlayerListUI;
+    }
+
+    /// <summary>Called by HostSettingManager whenever the room membership changes.</summary>
+    public void RefreshPlayerListUI()
+    {
+        if (playerListText == null) return;
+
+        RoomPlayerState[] states = FindObjectsByType<RoomPlayerState>(FindObjectsSortMode.None);
+        System.Array.Sort(states, (a, b) => a.OwnerClientId.CompareTo(b.OwnerClientId));
+
+        StringBuilder sb = new StringBuilder();
+        foreach (RoomPlayerState s in states)
+        {
+            if (s == null || !s.IsSpawned) continue;
+            sb.AppendLine(s.NetworkPlayerName.Value.ToString());
+        }
+        playerListText.text = sb.ToString();
     }
 
     private void OpenPopup(GameObject targetPopup)
@@ -151,13 +188,69 @@ public class MapSelectionMenuUI : MonoBehaviour
 #endif
     }
 
+    [Header("Top-left name box")]
+    [Tooltip("The name box grows to the right for long names, up to this width.")]
+    public float nameMaxWidth = 700f;
+
+    private float nameBaseTextW = -1f;
+    private float nameBaseParentW;
+
+    /// <summary>Keeps the name on ONE line and stretches the grey box to the right when the name is long.</summary>
+    private void FitNameWidth()
+    {
+        TextMeshProUGUI t = topLeftPlayerNameText;
+        if (t == null) return;
+
+        t.textWrappingMode = TextWrappingModes.NoWrap;
+        t.overflowMode = TextOverflowModes.Overflow;
+
+        RectTransform tr = t.rectTransform;
+        RectTransform pr = tr.parent as RectTransform;
+        bool parentIsBox = pr != null && pr.GetComponent<Image>() != null;
+
+        if (nameBaseTextW < 0f)
+        {
+            nameBaseTextW = Mathf.Max(1f, tr.rect.width);
+            nameBaseParentW = pr != null ? pr.rect.width : 0f;
+        }
+
+        float need = t.GetPreferredValues(t.text).x + 8f;
+        float extra = Mathf.Clamp(need - nameBaseTextW, 0f, Mathf.Max(0f, nameMaxWidth - nameBaseTextW));
+
+        bool stretch = !Mathf.Approximately(tr.anchorMin.x, tr.anchorMax.x);
+        if (!stretch)
+        {
+            float wantText = nameBaseTextW + extra;
+            float d = wantText - tr.rect.width;
+            if (Mathf.Abs(d) > 0.5f)
+            {
+                tr.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, wantText);
+                tr.anchoredPosition += new Vector2(d * tr.pivot.x, 0f);
+            }
+        }
+
+        if (parentIsBox)
+        {
+            float wantParent = nameBaseParentW + extra;
+            float pd = wantParent - pr.rect.width;
+            if (Mathf.Abs(pd) > 0.5f)
+            {
+                pr.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, wantParent);
+                pr.anchoredPosition += new Vector2(pd * pr.pivot.x, 0f);
+            }
+        }
+    }
+
     public void RefreshPlayerHeaderAndAvatar()
     {
         string currentName = MatchSessionData.PlayerName;
         Sprite avatar = MatchSessionData.GetAvatarSprite();
 
         if (topLeftPlayerNameText != null)
+        {
             topLeftPlayerNameText.text = currentName;
+            FitNameWidth();
+        }
 
         if (topLeftAvatarImage != null && avatar != null)
         {
@@ -172,8 +265,51 @@ public class MapSelectionMenuUI : MonoBehaviour
         }
     }
 
+    // Dropdowns saved in the scene sometimes come back with Unity's default "Option A/B/C".
+    // Rebuild them in code so the choices are always correct.
+    private static readonly string[] ModeLabels =
+    {
+        "1 Player + 3 Bots",
+        "2 Players + 2 Bots",
+        "3 Players + 1 Bot",
+        "4 Players + 0 Bots"
+    };
+
+    /// <summary>True when only one dropdown is assigned: it then controls humans AND bots together.</summary>
+    private bool UseCombinedModeDropdown =>
+        botCountDropdown != null && (humanCountDropdown == null || humanCountDropdown == botCountDropdown);
+
+    private static void EnsureOptions(TMP_Dropdown dd, string[] labels)
+    {
+        if (dd == null) return;
+
+        bool ok = dd.options != null && dd.options.Count == labels.Length;
+        if (ok)
+        {
+            for (int i = 0; i < labels.Length; i++)
+            {
+                if (dd.options[i].text != labels[i]) { ok = false; break; }
+            }
+        }
+        if (ok) return;
+
+        dd.ClearOptions();
+        dd.AddOptions(new System.Collections.Generic.List<string>(labels));
+    }
+
     private void InitHostInputs()
     {
+        if (UseCombinedModeDropdown)
+        {
+            // ONE dropdown decides both numbers: "1 Player + 3 Bots" ... "4 Players + 0 Bots".
+            EnsureOptions(botCountDropdown, ModeLabels);
+        }
+        else
+        {
+            EnsureOptions(botCountDropdown, new[] { "0 Bots", "1 Bot", "2 Bots", "3 Bots" });
+            EnsureOptions(humanCountDropdown, new[] { "1 Player", "2 Players", "3 Players", "4 Players" });
+        }
+
         if (startingIPInput != null)
             startingIPInput.text = MatchSessionData.StartingIP.ToString();
 
@@ -190,8 +326,22 @@ public class MapSelectionMenuUI : MonoBehaviour
                 rollTimeText.text = $"{Mathf.RoundToInt(rollTimeSlider.value)}s";
         }
 
-        if (botCountDropdown != null)
-            botCountDropdown.value = Mathf.Clamp(MatchSessionData.BotCount, 0, 3);
+        if (UseCombinedModeDropdown)
+        {
+            botCountDropdown.SetValueWithoutNotify(Mathf.Clamp(MatchSessionData.TargetHumanCount - 1, 0, 3));
+            botCountDropdown.RefreshShownValue();
+        }
+        else if (botCountDropdown != null)
+        {
+            botCountDropdown.SetValueWithoutNotify(Mathf.Clamp(MatchSessionData.BotCount, 0, 3));
+            botCountDropdown.RefreshShownValue();
+        }
+
+        if (humanCountDropdown != null && !UseCombinedModeDropdown)
+        {
+            humanCountDropdown.SetValueWithoutNotify(Mathf.Clamp(MatchSessionData.TargetHumanCount - 1, 0, 3));
+            humanCountDropdown.RefreshShownValue();
+        }
     }
 
     public void SaveHostSettings()
@@ -202,8 +352,23 @@ public class MapSelectionMenuUI : MonoBehaviour
         if (rollTimeSlider != null)
             MatchSessionData.RollTimeLimit = rollTimeSlider.value;
 
-        if (botCountDropdown != null)
-            MatchSessionData.BotCount = botCountDropdown.value;
+        if (UseCombinedModeDropdown)
+        {
+            int humans = Mathf.Clamp(botCountDropdown.value + 1, 1, 4);
+            MatchSessionData.TargetHumanCount = humans;
+            MatchSessionData.BotCount = 4 - humans;
+        }
+        else
+        {
+            if (botCountDropdown != null)
+                MatchSessionData.BotCount = botCountDropdown.value;
+
+            if (humanCountDropdown != null)
+                MatchSessionData.TargetHumanCount = humanCountDropdown.value + 1;
+        }
+
+        if (HostSettingManager.Instance != null)
+            HostSettingManager.Instance.ReadAllSettings();
     }
 
     private void LaunchMap(string mapId, string sceneName)
@@ -212,10 +377,17 @@ public class MapSelectionMenuUI : MonoBehaviour
         MatchSessionData.SelectedMapId = mapId;
         Time.timeScale = 1f;
 
-        if (!string.IsNullOrWhiteSpace(sceneName))
+        if (string.IsNullOrWhiteSpace(sceneName)) return;
+
+        HostSettingManager hsm = HostSettingManager.Instance;
+        if (hsm != null)
         {
-            SceneManager.LoadScene(sceneName);
+            // Online: host picks the map and sees the lobby, then presses Start. Offline: starts a local match.
+            hsm.OnMapChosen(sceneName);
+            return;
         }
+
+        SceneManager.LoadScene(sceneName);
     }
 }
 
@@ -227,6 +399,7 @@ public static class MatchSessionData
     private const string KeyStartingIP = "Bunkapoly_StartingIP";
     private const string KeyRollTimeLimit = "Bunkapoly_RollTimeLimit";
     private const string KeyBotCount = "Bunkapoly_BotCount";
+    private const string KeyHumanCount = "Bunkapoly_TargetHumans";
 
     public static event Action OnProfileUpdated;
 
@@ -290,6 +463,17 @@ public static class MatchSessionData
         set
         {
             PlayerPrefs.SetInt(KeyBotCount, Mathf.Clamp(value, 0, 3));
+            PlayerPrefs.Save();
+        }
+    }
+
+    /// <summary>How many human players the room accepts (1..4).</summary>
+    public static int TargetHumanCount
+    {
+        get => PlayerPrefs.GetInt(KeyHumanCount, 4);
+        set
+        {
+            PlayerPrefs.SetInt(KeyHumanCount, Mathf.Clamp(value, 1, 4));
             PlayerPrefs.Save();
         }
     }

@@ -1,11 +1,20 @@
-using UnityEngine;
 using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
 
+/// <summary>
+/// Visual / local representation of one seat (playerID == seat index).
+/// ALL rules (IP, buying, rent, cards, bankruptcy, win/lose) now live on the server inside NetworkGameState.
+/// This component only: stores the replicated values, animates movement and exposes read helpers.
+/// </summary>
 public class PlayerController : MonoBehaviour
 {
+    public static PlayerController Local { get; private set; }
+
     [Header("Player Setup")]
     public bool isBot = false;
     public string playerName = "Player 1";
+    [Tooltip("Seat index 0..3. Must be unique per player object in the scene.")]
     public int playerID = 0;
 
     [Header("Board & Movement")]
@@ -16,7 +25,7 @@ public class PlayerController : MonoBehaviour
     public float yOffset = 0.0f;
     public int salaryOnPassingStart = 200;
 
-    [Header("Player Econ & Visual")]
+    [Header("Player Econ & Visual (replicated from server)")]
     public int currentIP = 2050;
     public Color playerColor = new Color(0.2f, 0.6f, 1f);
     public Renderer playerMeshRenderer;
@@ -24,9 +33,10 @@ public class PlayerController : MonoBehaviour
     [Header("Current State")]
     public TileData currentLandedTile;
 
-    [Header("Card / Status State")]
+    [Header("Card / Status State (replicated from server)")]
     [HideInInspector] public bool skipNextTurn = false;
     [HideInInspector] public int getOutOfJailCards = 0;
+    [HideInInspector] public bool isBankrupt = false;
 
     [Header("Audio")]
     public AudioSource audioSource;
@@ -35,31 +45,58 @@ public class PlayerController : MonoBehaviour
     private Animator animator;
     private Transform[] boardTiles;
     private bool isMoving = false;
+    private readonly Queue<int> moveQueue = new Queue<int>();
+    private Coroutine moveRoutine;
 
-    public bool IsMoving => isMoving;
-    private bool canPlayStepSound = false;
+    public bool IsMoving => isMoving || moveQueue.Count > 0;
+    public int Seat => playerID;
+    public bool isLocalHuman { get; private set; }
 
-    void Start()
+    internal static void SetLocalPlayer(PlayerController p) { Local = p; }
+
+    private void Start()
     {
         animator = GetComponent<Animator>();
         if (animator == null) animator = GetComponentInChildren<Animator>();
 
-        InitializeBoardPath();
-        SetPlayerColor(playerColor);
-
-        if (!isBot && GameUIManager.Instance != null)
-            GameUIManager.Instance.UpdatePlayerHUD(playerName, currentIP);
-
         if (audioSource == null) audioSource = GetComponent<AudioSource>();
         if (audioSource == null) audioSource = GetComponentInChildren<AudioSource>();
+
+        InitializeBoardPath();
+        SetPlayerColor(playerColor);
+    }
+
+    private void OnDestroy()
+    {
+        if (Local == this) Local = null;
+    }
+
+    // ------------------------------------------------------------------
+    //  Seat binding (called by NetworkGameState on every peer)
+    // ------------------------------------------------------------------
+    public void BindSeat(int seat, string displayName, bool bot, Color color, bool isLocal)
+    {
+        playerID = seat;
+        playerName = displayName;
+        isBot = bot;
+        isLocalHuman = isLocal;
+        playerColor = color;
+        SetPlayerColor(color);
+
+        if (isLocal) Local = this;
+        else if (Local == this) Local = null;
     }
 
     public void SetPlayerColor(Color newColor)
     {
+        playerColor = newColor;
         if (playerMeshRenderer == null) playerMeshRenderer = GetComponentInChildren<Renderer>();
         if (playerMeshRenderer != null) playerMeshRenderer.material.color = newColor;
     }
 
+    // ------------------------------------------------------------------
+    //  Board / movement (visual only)
+    // ------------------------------------------------------------------
     public void InitializeBoardPath()
     {
         if (boardGenerator == null) boardGenerator = Object.FindAnyObjectByType<BoardGenerator>();
@@ -67,12 +104,17 @@ public class PlayerController : MonoBehaviour
         if (boardGenerator != null && boardGenerator.generatedTiles != null && boardGenerator.generatedTiles.Length > 0)
         {
             boardTiles = boardGenerator.generatedTiles;
-            if (boardTiles[0] != null)
+            if (boardTiles[0] != null && currentTileIndex >= 0 && currentTileIndex < boardTiles.Length && boardTiles[currentTileIndex] != null)
             {
-                transform.position = GetTileTopPosition(boardTiles[0]);
-                currentTileIndex = 0;
+                transform.position = GetTileTopPosition(boardTiles[currentTileIndex]);
             }
         }
+    }
+
+    private bool EnsureBoard()
+    {
+        if (boardTiles == null || boardTiles.Length == 0 || boardTiles[0] == null) InitializeBoardPath();
+        return boardTiles != null && boardTiles.Length > 0;
     }
 
     private Vector3 GetTileTopPosition(Transform tile)
@@ -87,81 +129,71 @@ public class PlayerController : MonoBehaviour
         else if (playerID == 2) offset = new Vector3(-0.15f, 0, 0.15f);
         else if (playerID == 3) offset = new Vector3(0.15f, 0, 0.15f);
 
-        targetPos += offset;
-        return targetPos;
+        return targetPos + offset;
     }
 
-    public void MoveSteps(int stepCount)
+    /// <summary>Instantly place the piece on a tile (no animation).</summary>
+    public void SnapToTile(int index)
     {
-        if (Time.timeScale == 0f) return;
-        if (boardTiles == null || boardTiles.Length == 0 || boardTiles[0] == null) InitializeBoardPath();
-        if (isMoving || stepCount == 0) return;
-        StartCoroutine(MoveMultipleStepsCoroutine(stepCount));
+        currentTileIndex = index;
+        if (!EnsureBoard()) return;
+        if (index < 0 || index >= boardTiles.Length || boardTiles[index] == null) return;
+
+        transform.position = GetTileTopPosition(boardTiles[index]);
+        TileData td = boardTiles[index].GetComponent<TileData>();
+        currentLandedTile = td;
     }
 
-    public bool MoveToTile(int targetIndex)
+    /// <summary>Animate N steps (negative = backwards). Queued if a move is already running.</summary>
+    public void PlayAnimatedMove(int stepCount)
     {
-        if (Time.timeScale == 0f) return false;
-        if (boardTiles == null || boardTiles.Length == 0 || boardTiles[0] == null) InitializeBoardPath();
-        if (boardTiles == null || boardTiles.Length == 0) return false;
-        int steps = (targetIndex - currentTileIndex + boardTiles.Length) % boardTiles.Length;
-        if (steps == 0) return false;
-        MoveSteps(steps);
-        return true;
+        if (stepCount == 0) return;
+        moveQueue.Enqueue(stepCount);
+        if (moveRoutine == null) moveRoutine = StartCoroutine(MoveQueueRoutine());
     }
 
-    public void TeleportToTile(int targetIndex)
+    private IEnumerator MoveQueueRoutine()
     {
-        if (Time.timeScale == 0f) return;
-        if (boardTiles == null || boardTiles.Length == 0 || boardTiles[0] == null) InitializeBoardPath();
-        if (boardTiles == null || targetIndex < 0 || targetIndex >= boardTiles.Length) return;
-
-        currentTileIndex = targetIndex;
-        transform.position = GetTileTopPosition(boardTiles[targetIndex]);
-        TriggerCurrentTileEvent();
-    }
-
-    private IEnumerator MoveMultipleStepsCoroutine(int stepCount)
-    {
-        isMoving = true;
-        canPlayStepSound = true;
-        if (animator != null) animator.SetBool("IsWalking", true);
-
-        int direction = stepCount >= 0 ? 1 : -1;
-        int steps = Mathf.Abs(stepCount);
-
-        for(int step = 0; step < steps; step++)
+        while (moveQueue.Count > 0)
         {
-            if (Time.timeScale == 0f)
+            int stepCount = moveQueue.Dequeue();
+            isMoving = true;
+
+            if (!EnsureBoard())
             {
                 canPlayStepSound = false;
                 isMoving = false;
-                if (animator != null) animator.SetBool("IsWalking", false);
-                yield break;
+                continue;
             }
 
-            yield return StartCoroutine(MoveSingleStepCoroutine(direction));
-
-            if (step == steps - 2)
+            int direction = stepCount >= 0 ? 1 : -1;
+            int steps = Mathf.Abs(stepCount);
+            for (int step = 0; step < steps; step++)
             {
-                canPlayStepSound = false;
-            }
-
-            if (step < steps - 1)
-            {
+                yield return MoveSingleStepCoroutine(direction);
                 yield return new WaitForSeconds(0.1f);
             }
+
+            isMoving = false;
         }
 
-        canPlayStepSound = false;
-        if (animator != null) animator.SetBool("IsWalking", false);
-        isMoving = false;
+        moveRoutine = null;
 
-        if (Time.timeScale > 0f)
-        {
-            TriggerCurrentTileEvent();
-        }
- }
+        TileData td = (boardTiles != null && currentTileIndex >= 0 && currentTileIndex < boardTiles.Length && boardTiles[currentTileIndex] != null)
+            ? boardTiles[currentTileIndex].GetComponent<TileData>()
+            : null;
+        currentLandedTile = td;
+
+        // The server only writes the final tile AFTER the animation finished (+0.25s). If we resynced right now we
+        // would read the OLD tile and snap the piece (and the follow camera) back. Wait for the new value first.
+        StartCoroutine(DelayedResync());
+    }
+
+    private IEnumerator DelayedResync()
+    {
+        yield return new WaitForSeconds(0.8f);
+        if (!IsMoving && NetworkGameState.Instance != null) NetworkGameState.Instance.ResyncSeat(playerID);
+    }
 
     private IEnumerator MoveSingleStepCoroutine(int direction)
     {
@@ -179,7 +211,7 @@ public class PlayerController : MonoBehaviour
         Vector3 targetPos = GetTileTopPosition(targetTile);
         targetPos.y = startPos.y;
 
-        Vector3 directionVec = (targetPos - startPos);
+        Vector3 directionVec = targetPos - startPos;
         directionVec.y = 0;
         Quaternion targetRotation = directionVec.sqrMagnitude > 0.001f
             ? Quaternion.LookRotation(directionVec.normalized)
@@ -201,643 +233,78 @@ public class PlayerController : MonoBehaviour
         transform.rotation = targetRotation;
         currentTileIndex = nextTileIndex;
 
-        if (direction > 0 && currentTileIndex == 0)
-        {
-            currentIP += salaryOnPassingStart;
-            BottomRightEventLogUI.Log($"{playerName} passed START (+{salaryOnPassingStart} IP)", EventFeedCategory.General);
-            if (!isBot && GameUIManager.Instance != null)
-            {
-                GameUIManager.Instance.UpdatePlayerHUD(playerName, currentIP);
-                GameUIManager.Instance.ShowNotification($"Passed START: +{salaryOnPassingStart} IP");
-            }
-            CheckVictory();
-        }
-}
+        PlayStepSound();
+        if (animator != null) animator.SetBool("IsWalking", false);
+    }
 
+    private void PlayStepSound()
+    {
+        if (audioSource == null || stepClip == null) return;
+        audioSource.PlayOneShot(stepClip);
+    }
+
+    // ------------------------------------------------------------------
+    //  Read helpers (use replicated tile owner names)
+    // ------------------------------------------------------------------
     public bool PlayerHasMonopoly(string groupName)
     {
         if (string.IsNullOrEmpty(groupName)) return false;
 
-        TileData[] allTiles = Object.FindObjectsByType<TileData>(FindObjectsSortMode.None);
-        int totalInGroup = 0;
-        int ownedByPlayer = 0;
-
-        foreach (var tile in allTiles)
+        int total = 0, owned = 0;
+        foreach (TileData tile in TileData.All)
         {
             if (tile == null || tile.tileType != TileType.CulturalBuilding) continue;
             if (tile.colorGroup == groupName)
             {
-                totalInGroup++;
-                if (tile.ownerName == playerName)
-                {
-                    ownedByPlayer++;
-                }
+                total++;
+                if (tile.ownerName == playerName) owned++;
             }
         }
-        return totalInGroup > 0 && totalInGroup == ownedByPlayer;
+        return total > 0 && total == owned;
     }
 
-    public void UnlockDistrictLevelOne(string groupName)
+    // ------------------------------------------------------------------
+    //  Compatibility shims (old call sites). Rules run on the server now.
+    // ------------------------------------------------------------------
+    /// <summary>Server only: add/remove IP through the authoritative state.</summary>
+    public void ModifyIP(int delta)
     {
-        if (string.IsNullOrEmpty(groupName)) return;
-
-        TileData[] allTiles = Object.FindObjectsByType<TileData>(FindObjectsSortMode.None);
-        foreach (var tile in allTiles)
-        {
-            if (tile != null &&
-                tile.tileType == TileType.CulturalBuilding &&
-                tile.colorGroup == groupName &&
-                tile.ownerName == playerName)
-            {
-                tile.UnlockLevelOneBuilding();
-            }
-        }
-    }
-
-    private void PayRentToOwner(string ownerName, int rentAmount)
-    {
-        currentIP -= rentAmount;
-        BottomRightEventLogUI.LogPayment(playerName, ownerName, rentAmount, "Rent");
-
-        PlayerController[] allPlayers = Object.FindObjectsByType<PlayerController>(FindObjectsSortMode.None);
-        foreach (var p in allPlayers)
-        {
-            if (p != null && p.playerName == ownerName)
-            {
-                p.currentIP += rentAmount;
-                p.CheckVictory();
-                break;
-            }
-        }
-
-        if (!isBot && GameUIManager.Instance != null)
-        {
-            GameUIManager.Instance.UpdatePlayerHUD(playerName, currentIP);
-        }
-
-        CheckBankruptcy();
-    }
-
-    private void TriggerCurrentTileEvent()
-    {
-        if (boardTiles == null || boardTiles.Length == 0) return;
-        Transform currentTileTransform = boardTiles[currentTileIndex];
-        if (currentTileTransform == null) return;
-
-        TileData tileData = currentTileTransform.GetComponent<TileData>();
-        currentLandedTile = tileData;
-
-        if (tileData == null)
-        {
-            FinishTurnDirectly();
-            return;
-        }
-
-        if (isBot)
-        {
-            Debug.Log($"[AI Bot] {playerName} landed on {tileData.tileName}");
-
-            if (tileData.tileType == TileType.CulturalBuilding)
-            {
-                if (string.IsNullOrEmpty(tileData.ownerName))
-                {
-                    if (currentIP >= tileData.purchaseCost)
-                    {
-                        currentIP -= tileData.purchaseCost;
-                        tileData.SetPropertyOwner(playerName, playerColor);
-                        BottomRightEventLogUI.LogBuyProperty(playerName, tileData.tileName, tileData.purchaseCost);
-                        if (PlayerHasMonopoly(tileData.colorGroup))
-                        {
-                            UnlockDistrictLevelOne(tileData.colorGroup);
-                        }
-                        CheckVictory();
-                    }
-                    Invoke(nameof(FinishTurnDirectly), 1.5f);
-                }
-                else if (tileData.ownerName != playerName)
-                {
-                    int rent = tileData.GetCurrentRent();
-                    PayRentToOwner(tileData.ownerName, rent);
-                    Invoke(nameof(FinishTurnDirectly), 1.5f);
-                }
-                else
-                {
-                    bool hasMonopoly = PlayerHasMonopoly(tileData.colorGroup);
-                    int nextCost = tileData.GetNextUpgradeCost();
-                    if (hasMonopoly && tileData.buildingLevel < 3 && currentIP >= nextCost)
-                    {
-                        currentIP -= nextCost;
-                        tileData.UpgradeBuilding(playerColor);
-                        BottomRightEventLogUI.LogUpgradeProperty(playerName, tileData.tileName, tileData.buildingLevel, nextCost);
-                        CheckVictory();
-                    }
-                    Invoke(nameof(FinishTurnDirectly), 1.5f);
-                }
-                return;
-            }
-            else if (tileData.tileType == TileType.ChanceOrCommunity ||
-                     tileData.tileType == TileType.ChanceCard ||
-                     tileData.tileType == TileType.CommunityChest)
-            {
-                TriggerCardForBot();
-                return;
-            }
-            else if (tileData.tileType == TileType.CornerSpecial || tileData.tileType == TileType.CornerEvent)
-            {
-                HandleCornerTileEffect(tileData, true);
-                return;
-            }
-
-            Invoke(nameof(FinishTurnDirectly), 1.5f);
-            return;
-        }
-
-        if (GameUIManager.Instance != null)
-        {
-            switch (tileData.tileType)
-            {
-                case TileType.CulturalBuilding:
-                    if (string.IsNullOrEmpty(tileData.ownerName))
-                    {
-                        GameUIManager.Instance.ShowEventCard(
-                            tileData.tileName,
-                            $"Cultural Building\nPurchase Cost: {tileData.purchaseCost} IP",
-                            true,
-                            true,
-                            onConfirm: () =>
-                            {
-                                if (currentIP >= tileData.purchaseCost)
-                                {
-                                    currentIP -= tileData.purchaseCost;
-                                    tileData.SetPropertyOwner(playerName, playerColor);
-                                    BottomRightEventLogUI.LogBuyProperty(playerName, tileData.tileName, tileData.purchaseCost);
-                                    if (PlayerHasMonopoly(tileData.colorGroup))
-                                    {
-                                        UnlockDistrictLevelOne(tileData.colorGroup);
-                                    }
-                                    GameUIManager.Instance.UpdatePlayerHUD(playerName, currentIP);
-                                    GameUIManager.Instance.ShowNotification($"Bought {tileData.tileName}!");
-                                    CheckVictory();
-                                }
-                                else
-                                {
-                                    GameUIManager.Instance.ShowNotification($"Not enough IP to buy {tileData.tileName}.");
-                                }
-                                FinishTurnDirectly();
-                            },
-                            onCancel: () =>
-                            {
-                                FinishTurnDirectly();
-                            }
-                        );
-                    }
-                    else if (tileData.ownerName == playerName)
-                    {
-                        bool hasMonopoly = PlayerHasMonopoly(tileData.colorGroup);
-                        int nextCost = tileData.GetNextUpgradeCost();
-
-                        if (hasMonopoly && tileData.buildingLevel <= 0)
-                        {
-                            GameUIManager.Instance.ShowEventCard(
-                                tileData.tileName,
-                                $"Full District Owned!\nBuild Lv.1 Cost: {nextCost} IP",
-                                true,
-                                true,
-                                onConfirm: () =>
-                                {
-                                    if (currentIP >= nextCost)
-                                    {
-                                        tileData.PurchaseBuildingAfterDistrictCompleted(this);
-                                        BottomRightEventLogUI.LogUpgradeProperty(playerName, tileData.tileName, tileData.buildingLevel, nextCost);
-                                        GameUIManager.Instance.UpdatePlayerHUD(playerName, currentIP);
-                                        CheckVictory();
-                                    }
-                                    FinishTurnDirectly();
-                                },
-                                onCancel: () =>
-                                {
-                                    FinishTurnDirectly();
-                                }
-                            );
-                        }
-                        else if (hasMonopoly && tileData.buildingLevel < 3)
-                        {
-                            GameUIManager.Instance.ShowEventCard(
-                                tileData.tileName,
-                                $"Full District Owned! Upgrade to Lv.{tileData.buildingLevel + 1}\nUpgrade Cost: {nextCost} IP",
-                                true,
-                                true,
-                                onConfirm: () =>
-                                {
-                                    if (currentIP >= nextCost)
-                                    {
-                                        currentIP -= nextCost;
-                                        tileData.UpgradeBuilding(playerColor);
-                                        BottomRightEventLogUI.LogUpgradeProperty(playerName, tileData.tileName, tileData.buildingLevel, nextCost);
-                                        GameUIManager.Instance.UpdatePlayerHUD(playerName, currentIP);
-                                        CheckVictory();
-                                    }
-                                    FinishTurnDirectly();
-                                },
-                                onCancel: () =>
-                                {
-                                    FinishTurnDirectly();
-                                }
-                            );
-                        }
-                        else if (!hasMonopoly)
-                        {
-                            GameUIManager.Instance.ShowEventCard(
-                                tileData.tileName,
-                                $"Your Property ({tileData.colorGroup})\nOwn the full district to unlock building & upgrades.",
-                                false,
-                                true,
-                                onCancel: () => FinishTurnDirectly()
-                            );
-                        }
-                        else
-                        {
-                            GameUIManager.Instance.ShowEventCard(
-                                tileData.tileName,
-                                "Max building level (Lv.3) reached.",
-                                false,
-                                true,
-                                onCancel: () => FinishTurnDirectly()
-                            );
-                        }
-                    }
-                    else
-                    {
-                        int rent = tileData.GetCurrentRent();
-                        GameUIManager.Instance.ShowEventCard(
-                            tileData.tileName,
-                            $"Owned by {tileData.ownerName}\nPay Rent: {rent} IP",
-                            false,
-                            true,
-                            onCancel: () => FinishTurnDirectly()
-                        );
-                        PayRentToOwner(tileData.ownerName, rent);
-                    }
-                    break;
-
-                case TileType.ChanceOrCommunity:
-                case TileType.ChanceCard:
-                case TileType.CommunityChest:
-                    TriggerCardForHuman();
-                    break;
-
-                case TileType.CornerSpecial:
-                case TileType.CornerEvent:
-                    HandleCornerTileEffect(tileData, false);
-                    break;
-
-                default:
-                    BottomRightEventLogUI.LogEvent(playerName, string.IsNullOrEmpty(tileData.tileName) ? "Board Event" : tileData.tileName);
-                    GameUIManager.Instance.ShowEventCard(
-                        string.IsNullOrEmpty(tileData.tileName) ? "Board Event" : tileData.tileName,
-                        "Special board tile reached.",
-                        false,
-                        true,
-                        onCancel: () => FinishTurnDirectly()
-                    );
-                    break;
-            }
-        }
-        else
-        {
-            FinishTurnDirectly();
-        }
-    }
-
-    private void HandleCornerTileEffect(TileData tileData, bool botMode)
-    {
-        string cornerTitle = string.IsNullOrEmpty(tileData.tileName) ? "CORNER EVENT" : tileData.tileName;
-        BottomRightEventLogUI.LogEvent(playerName, cornerTitle);
-
-        switch (tileData.cornerType)
-        {
-            case CornerSpecialType.Start:
-                if (!botMode && GameUIManager.Instance != null)
-                {
-                    GameUIManager.Instance.ShowEventCard(
-                        cornerTitle,
-                        "Starting point of the heritage board.",
-                        false,
-                        true,
-                        onCancel: () => FinishTurnDirectly()
-                    );
-                }
-                else
-                {
-                    Invoke(nameof(FinishTurnDirectly), 1.0f);
-                }
-                break;
-
-            case CornerSpecialType.HeritageInspection:
-                currentIP -= tileData.inspectionPenaltyIP;
-                skipNextTurn = true;
-                BottomRightEventLogUI.LogPayment(playerName, "Heritage Inspection", tileData.inspectionPenaltyIP, cornerTitle);
-                BottomRightEventLogUI.Log($"{playerName} will skip the next turn due to {cornerTitle}", EventFeedCategory.General);
-                if (!botMode && GameUIManager.Instance != null)
-                {
-                    GameUIManager.Instance.UpdatePlayerHUD(playerName, currentIP);
-                    GameUIManager.Instance.ShowEventCard(
-                        cornerTitle,
-                        $"Evaluation / Fine Zone\n-{tileData.inspectionPenaltyIP} IP\nSkip next turn!",
-                        false,
-                        true,
-                        onCancel: () =>
-                        {
-                            CheckBankruptcy();
-                            FinishTurnDirectly();
-                        }
-                    );
-                }
-                else
-                {
-                    if (GameUIManager.Instance != null)
-                        GameUIManager.Instance.UpdatePlayerHUD(playerName, currentIP);
-                    CheckBankruptcy();
-                    Invoke(nameof(FinishTurnDirectly), 1.5f);
-                }
-                break;
-
-            case CornerSpecialType.HeritageCourier:
-                if (botMode) TriggerCardForBot();
-                else TriggerCardForHuman();
-                break;
-
-            case CornerSpecialType.ExpeditionRetreat:
-                currentIP += tileData.retreatRewardIP;
-                BottomRightEventLogUI.Log($"{playerName} gained +{tileData.retreatRewardIP} IP at {cornerTitle}", EventFeedCategory.General);
-                if (!botMode && GameUIManager.Instance != null)
-                {
-                    GameUIManager.Instance.UpdatePlayerHUD(playerName, currentIP);
-                    GameUIManager.Instance.ShowEventCard(
-                        cornerTitle,
-                        $"Study & Rest Zone\n+{tileData.retreatRewardIP} IP",
-                        false,
-                        true,
-                        onCancel: () =>
-                        {
-                            CheckVictory();
-                            FinishTurnDirectly();
-                        }
-                    );
-                }
-                else
-                {
-                    if (GameUIManager.Instance != null)
-                        GameUIManager.Instance.UpdatePlayerHUD(playerName, currentIP);
-                    CheckVictory();
-                    Invoke(nameof(FinishTurnDirectly), 1.5f);
-                }
-                break;
-
-            default:
-                if (!botMode && GameUIManager.Instance != null)
-                {
-                    GameUIManager.Instance.ShowEventCard(
-                        cornerTitle,
-                        "Corner Event triggered!",
-                        false,
-                        true,
-                        onCancel: () => FinishTurnDirectly()
-                    );
-                }
-                else
-                {
-                    Invoke(nameof(FinishTurnDirectly), 1.5f);
-                }
-                break;
-        }
-    }
-
-    private CardDeck DeckForTile(int tileIndex) =>
-        ((tileIndex / 10) % 2 == 0) ? CardDeck.Chance : CardDeck.Community;
-
-    private void TriggerCardForHuman()
-    {
-        if (CardDeckManager.Instance == null || CardEventUI.Instance == null)
-        {
-            currentIP += 150;
-            BottomRightEventLogUI.LogEvent(playerName, "Fate Card (+150 IP)");
-            if (GameUIManager.Instance != null)
-            {
-                GameUIManager.Instance.UpdatePlayerHUD(playerName, currentIP);
-                GameUIManager.Instance.ShowNotification("Fate smiles: +150 IP");
-            }
-            CheckVictory();
-            FinishTurnDirectly();
-            return;
-        }
-
-        CardData card = CardDeckManager.Instance.Draw(DeckForTile(currentTileIndex));
-        if (card == null) { FinishTurnDirectly(); return; }
-
-        BottomRightEventLogUI.LogEvent(playerName, card.title);
-
-        CardEventUI.Instance.ShowCard(card, () =>
-        {
-            bool moved = ApplyCardEffects(card);
-            if (!moved)
-            {
-                CheckBankruptcy();
-                CheckVictory();
-                FinishTurnDirectly();
-            }
-        });
-    }
-
-    private void TriggerCardForBot()
-    {
-        if (CardDeckManager.Instance == null || CardEventUI.Instance == null)
-        {
-            BottomRightEventLogUI.LogEvent(playerName, "Card Event");
-            Invoke(nameof(FinishTurnDirectly), 1.5f);
-            return;
-        }
-
-        CardData card = CardDeckManager.Instance.Draw(DeckForTile(currentTileIndex));
-        if (card == null) { Invoke(nameof(FinishTurnDirectly), 1.5f); return; }
-
-        BottomRightEventLogUI.LogEvent(playerName, card.title);
-
-        CardEventUI.Instance.ShowCard(card, () =>
-        {
-            bool moved = ApplyCardEffects(card);
-            if (!moved)
-            {
-                CheckBankruptcy();
-                CheckVictory();
-                Invoke(nameof(FinishTurnDirectly), 1.5f);
-            }
-        }, 1.5f);
-    }
-
-    private bool ApplyCardEffects(CardData card)
-    {
-        if (card == null || card.effects == null) return false;
-
-        bool willMove = false;
-        bool useMoveTarget = false;
-        int moveSteps = 0;
-        int moveTarget = -1;
-        bool isJailMove = false;
-
-        foreach (var eff in card.effects)
-        {
-            if (eff == null) continue;
-            switch (eff.type)
-            {
-                case CardEffectType.Money:
-                    currentIP += eff.value;
-                    if (eff.value < 0)
-                        BottomRightEventLogUI.LogPayment(playerName, "Card Penalty", Mathf.Abs(eff.value), card.title);
-                    break;
-                case CardEffectType.MoveSteps:
-                    willMove = true;
-                    moveSteps = eff.value;
-                    break;
-                case CardEffectType.MoveToTile:
-                    willMove = true;
-                    useMoveTarget = true;
-                    moveTarget = eff.value;
-                    break;
-                case CardEffectType.GoToJail:
-                    willMove = true;
-                    useMoveTarget = true;
-                    moveTarget = 10;
-                    isJailMove = true;
-                    break;
-                case CardEffectType.GetOutOfJail:
-                    getOutOfJailCards++;
-                    break;
-                case CardEffectType.SkipTurn:
-                    skipNextTurn = true;
-                    break;
-                case CardEffectType.CollectFromEachPlayer:
-                    CollectFromOthers(eff.value);
-                    break;
-                case CardEffectType.PayEachPlayer:
-                    PayOthers(eff.value);
-                    break;
-                case CardEffectType.Custom:
-                    CardEvents.RaiseCustom(eff.customKey, this);
-                    break;
-            }
-        }
-
-        if (GameUIManager.Instance != null)
-            GameUIManager.Instance.UpdatePlayerHUD(playerName, currentIP);
-
-        CheckBankruptcy();
-        CheckVictory();
-
-        if (willMove)
-        {
-            if (useMoveTarget)
-            {
-                if (isJailMove)
-                {
-                    if (getOutOfJailCards > 0) getOutOfJailCards--;
-                    else skipNextTurn = true;
-                    TeleportToTile(moveTarget);
-                    return true;
-                }
-                return MoveToTile(moveTarget);
-            }
-            if (moveSteps != 0)
-            {
-                MoveSteps(moveSteps);
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private void CollectFromOthers(int amount)
-    {
-        var all = Object.FindObjectsByType<PlayerController>(FindObjectsSortMode.None);
-        foreach (var p in all)
-        {
-            if (p == null || p == this) continue;
-            p.currentIP = Mathf.Max(0, p.currentIP - amount);
-            currentIP += amount;
-            BottomRightEventLogUI.LogPayment(p.playerName, playerName, amount, "Collected");
-        }
-        if (GameUIManager.Instance != null)
-            GameUIManager.Instance.ShowNotification($"{playerName} collected {amount} IP from each player");
-    }
-
-    private void PayOthers(int amount)
-    {
-        var all = Object.FindObjectsByType<PlayerController>(FindObjectsSortMode.None);
-        foreach (var p in all)
-        {
-            if (p == null || p == this) continue;
-            p.currentIP += amount;
-            p.CheckVictory();
-            currentIP -= amount;
-            BottomRightEventLogUI.LogPayment(playerName, p.playerName, amount, "Card Payment");
-        }
-        if (GameUIManager.Instance != null)
-            GameUIManager.Instance.ShowNotification($"{playerName} paid {amount} IP to each player");
-    }
-
-    private void FinishTurnDirectly()
-    {
-        if (Time.timeScale == 0f) return;
-
-        if (isBot && TradeManager.Instance != null)
-        {
-            TradeManager.Instance.TryBotInitiateTrade(this);
-        }
-
-        DiceManager diceManager = Object.FindAnyObjectByType<DiceManager>();
-        if (diceManager != null) diceManager.ReadyForNextTurn();
+        NetworkGameState gs = NetworkGameState.Instance;
+        if (gs == null || !gs.IsServer) return;
+        gs.ServerAddIP(playerID, delta);
+        gs.ServerCheckStatus();
     }
 
     public void CheckBankruptcy()
     {
-        if (currentIP <= 0)
-        {
-            currentIP = 0;
-            if (GameUIManager.Instance != null)
-            {
-                GameUIManager.Instance.UpdatePlayerHUD(playerName, currentIP);
-                GameUIManager.Instance.ShowNotification($"Game Over: {playerName} is bankrupt!");
-            }
-
-            if (PlayerActionsAndTabUI.Instance != null)
-            {
-                PlayerActionsAndTabUI.Instance.CheckGameWinLoseConditions();
-            }
-
-            Time.timeScale = 0f;
-        }
+        NetworkGameState gs = NetworkGameState.Instance;
+        if (gs != null && gs.IsServer) gs.ServerCheckStatus();
     }
 
     public void CheckVictory()
     {
-        if (PlayerActionsAndTabUI.Instance != null)
-        {
-            PlayerActionsAndTabUI.Instance.CheckGameWinLoseConditions();
-        }
-        else if (currentIP >= 4000)
-        {
-            if (GameUIManager.Instance != null)
-            {
-                GameUIManager.Instance.ShowNotification($"{playerName} Wins: Reached 4,000 IP!");
-            }
-            Time.timeScale = 0f;
-        }
+        NetworkGameState gs = NetworkGameState.Instance;
+        if (gs != null && gs.IsServer) gs.ServerCheckStatus();
     }
 
-    public void PlayStepSound()
+    public void MoveSteps(int stepCount)
     {
-        if (!canPlayStepSound) return;
-        if (audioSource == null || stepClip == null) return;
-        audioSource.PlayOneShot(stepClip);
+        Debug.LogWarning("[PlayerController] MoveSteps is driven by NetworkGameState now; call ignored.");
+    }
+
+    public bool MoveToTile(int targetIndex)
+    {
+        Debug.LogWarning("[PlayerController] MoveToTile is driven by NetworkGameState now; call ignored.");
+        return false;
+    }
+
+    public void TeleportToTile(int targetIndex)
+    {
+        SnapToTile(targetIndex);
+    }
+
+    public void UnlockDistrictLevelOne(string groupName)
+    {
+        // Buildings are now bought explicitly after a zone is completed (server validated).
     }
 }

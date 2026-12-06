@@ -5477,15 +5477,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DevTestController
   grantAllPropertiesOnStart: 0
   startingTestIP: 0
+  fillIPOnGrant: 1
   currentZoneIndex: 1
   autoAdvanceZoneAfterGrant: 1
-  addIPKey: 109
-  rollDiceKey: 32
-  switchCameraKey: 104
-  upgradeSelectedOrNearestKey: 117
-  logBuildingPositionsKey: 112
-  grantNextZoneKey: 103
-  grantAllPropertiesKey: 107
   addIPAmount: 5000
 --- !u!4 &80907614
 Transform:
@@ -8702,7 +8696,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 0}
+  m_Sprite: {fileID: 1100518483029294565, guid: da699f77f56a41c439415c4ae3146f2b, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -8746,6 +8740,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerAvatarHoverTooltip
   targetPlayer: {fileID: 91137154}
   expectedPlayerName: 
+  slotIndex: -1
   avatarImage: {fileID: 0}
   tooltipPanel: {fileID: 0}
   tooltipText: {fileID: 0}
@@ -8934,6 +8929,7 @@ MonoBehaviour:
   currentLandedTile: {fileID: 0}
   skipNextTurn: 0
   getOutOfJailCards: 0
+  isBankrupt: 0
   audioSource: {fileID: 1658562862}
   stepClip: {fileID: 8300000, guid: 4c3175504b401fb47a1f245a5a44b6cb, type: 3}
 --- !u!82 &91137156
@@ -10451,80 +10447,6 @@ Material:
     - _Color: {r: 0.29999995, g: 0.29999995, b: 0.29999995, a: 0.5}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
---- !u!1001 &133213047
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 1617407084}
-    m_Modifications:
-    - target: {fileID: 151334, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_Name
-      value: Pagoda_Goju_36m (3)
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalScale.x
-      value: 0.0057887128
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalScale.y
-      value: 0.079999976
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalScale.z
-      value: 0.00578871
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: -0.4
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: -0.284
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 0.7071068
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: -0.7071068
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
---- !u!4 &133213048 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-  m_PrefabInstance: {fileID: 133213047}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1 &138667833
 GameObject:
   m_ObjectHideFlags: 0
@@ -10668,6 +10590,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 9
+  boardIndex: -1
   tileName: District 9
   tileType: 1
   cornerType: 0
@@ -11260,6 +11183,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 28
+  boardIndex: -1
   tileName: District 28
   tileType: 1
   cornerType: 0
@@ -13998,6 +13922,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 6
+  boardIndex: -1
   tileName: District 6
   tileType: 1
   cornerType: 0
@@ -15563,6 +15488,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 23
+  boardIndex: -1
   tileName: District 23
   tileType: 1
   cornerType: 0
@@ -15853,6 +15779,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 3
+  boardIndex: -1
   tileName: District 3
   tileType: 1
   cornerType: 0
@@ -16529,75 +16456,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 260400622}
   m_Mesh: {fileID: 10210, guid: 0000000000000000e000000000000000, type: 0}
---- !u!1001 &262171238
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 0}
-    m_Modifications:
-    - target: {fileID: 171654, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
-      propertyPath: m_Name
-      value: Pagoda_Goju_36m_LOD (3)
-      objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
-      propertyPath: m_LocalScale.x
-      value: 0.2
-      objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
-      propertyPath: m_LocalScale.y
-      value: 0.2
-      objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
-      propertyPath: m_LocalScale.z
-      value: 0.2
-      objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: -9.87
-      objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: -0.05
-      objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 13
-      objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
 --- !u!1 &262361608
 GameObject:
   m_ObjectHideFlags: 0
@@ -17290,6 +17148,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 27
+  boardIndex: -1
   tileName: District 27
   tileType: 1
   cornerType: 0
@@ -20274,80 +20133,6 @@ Material:
     - _Color: {r: 0.29999995, g: 0.29999995, b: 0.29999995, a: 0.5}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
---- !u!1001 &300437543
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 1617407084}
-    m_Modifications:
-    - target: {fileID: 151334, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_Name
-      value: Pagoda_Goju_36m (6)
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalScale.x
-      value: 0.0057887128
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalScale.y
-      value: 0.079999976
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalScale.z
-      value: 0.00578871
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 0.284
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0.4
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 0.7071068
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: -0.7071068
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
---- !u!4 &300437544 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-  m_PrefabInstance: {fileID: 300437543}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1 &302015874
 GameObject:
   m_ObjectHideFlags: 0
@@ -22547,6 +22332,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 18
+  boardIndex: -1
   tileName: District 18
   tileType: 1
   cornerType: 0
@@ -23045,6 +22831,75 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 389442904}
   m_CullTransparentMesh: 1
+--- !u!1001 &392528396
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 184846, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
+      propertyPath: m_Name
+      value: Pagoda_Sanju_31m_LOD (6)
+      objectReference: {fileID: 0}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 0.2
+      objectReference: {fileID: 0}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 0.2
+      objectReference: {fileID: 0}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 0.2
+      objectReference: {fileID: 0}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 9.87
+      objectReference: {fileID: 0}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -0.05
+      objectReference: {fileID: 0}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 13
+      objectReference: {fileID: 0}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
 --- !u!1 &396909210
 GameObject:
   m_ObjectHideFlags: 0
@@ -23211,6 +23066,7 @@ MonoBehaviour:
   buyPanel: {fileID: 1499241416}
   upgradePanel: {fileID: 1333333610}
   rollDiceButton: {fileID: 1843798119}
+  notificationSeconds: 2.5
 --- !u!114 &397340655
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -24758,6 +24614,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 24
+  boardIndex: -1
   tileName: District 24
   tileType: 1
   cornerType: 0
@@ -25484,6 +25341,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 0
+  boardIndex: -1
   tileName: START
   tileType: 0
   cornerType: 1
@@ -26322,80 +26180,6 @@ Material:
     - _Color: {r: 0.29999995, g: 0.29999995, b: 0.29999995, a: 0.5}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
---- !u!1001 &479108048
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 1617407084}
-    m_Modifications:
-    - target: {fileID: 151334, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_Name
-      value: Pagoda_Goju_36m (1)
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalScale.x
-      value: 0.0057887128
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalScale.y
-      value: 0.079999976
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalScale.z
-      value: 0.00578871
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 0.4
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0.284
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 0.7071068
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: -0.7071068
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
---- !u!4 &479108049 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-  m_PrefabInstance: {fileID: 479108048}
-  m_PrefabAsset: {fileID: 0}
 --- !u!21 &479817183
 Material:
   serializedVersion: 8
@@ -30059,6 +29843,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 1
+  boardIndex: -1
   tileName: District 1
   tileType: 1
   cornerType: 0
@@ -30222,6 +30007,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 4
+  boardIndex: -1
   tileName: District 4
   tileType: 1
   cornerType: 0
@@ -31009,6 +30795,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 14
+  boardIndex: -1
   tileName: District 14
   tileType: 1
   cornerType: 0
@@ -38171,6 +37958,75 @@ ParticleSystem:
         m_PostInfinity: 2
         m_RotationOrder: 4
     vectorLabel1_3: W
+--- !u!1001 &601973133
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 184846, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
+      propertyPath: m_Name
+      value: Pagoda_Sanju_31m_LOD (4)
+      objectReference: {fileID: 0}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 0.2
+      objectReference: {fileID: 0}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 0.2
+      objectReference: {fileID: 0}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 0.2
+      objectReference: {fileID: 0}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -9.87
+      objectReference: {fileID: 0}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -0.05
+      objectReference: {fileID: 0}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -13
+      objectReference: {fileID: 0}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
 --- !u!21 &605854775
 Material:
   serializedVersion: 8
@@ -38898,6 +38754,50 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 57043457b9646e748a3b64e4596fc019, type: 3}
+--- !u!1 &622461686
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 622461688}
+  - component: {fileID: 622461687}
+  m_Layer: 0
+  m_Name: OfflineMatchBootstrap
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &622461687
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 622461686}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ad41c7fa734fda04f8c9e3bcaf324eb5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::OfflineMatchBootstrap
+--- !u!4 &622461688
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 622461686}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 9.62267, y: 0, z: 2.64869}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &630443539
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -39514,6 +39414,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 20
+  boardIndex: -1
   tileName: Heritage Courier
   tileType: 0
   cornerType: 3
@@ -39981,6 +39882,88 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 644946075}
   m_CullTransparentMesh: 1
+--- !u!1 &647810982
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 647810985}
+  - component: {fileID: 647810983}
+  - component: {fileID: 647810984}
+  m_Layer: 0
+  m_Name: NetworkGameState
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &647810983
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 647810982}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
+  GlobalObjectIdHash: 3999479303
+  InScenePlacedSourceGlobalObjectIdHash: 0
+  m_InScenePlacedDisabledByDefault: 0
+  DeferredDespawnTick: 0
+  Ownership: 1
+  AlwaysReplicateAsRoot: 0
+  SynchronizeTransform: 1
+  m_InScenePlaced: 1
+  ActiveSceneSynchronization: 0
+  SceneMigrationSynchronization: 0
+  SpawnWithObservers: 1
+  DontDestroyWithOwner: 0
+  AutoObjectParentSync: 1
+  SyncOwnerTransformWhenParented: 1
+  AllowOwnerToParent: 0
+--- !u!114 &647810984
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 647810982}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fb8a1fb6486da73479697dc5306c72c4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::NetworkGameState
+  ShowTopMostFoldoutHeaderGroup: 1
+  promptTimeout: 45
+  cardTimeout: 60
+  rollingTimeout: 25
+  botTradeOfferCap: 8
+  doublesRollAgain: 1
+  doublesLimit: 3
+  doublesPenaltyTile: 10
+  teleportToStartCards: 1
+  teleportToStartPaysSalary: 1
+--- !u!4 &647810985
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 647810982}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 9.62267, y: 0, z: 2.64869}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &653127284
 GameObject:
   m_ObjectHideFlags: 0
@@ -40069,6 +40052,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 16
+  boardIndex: -1
   tileName: District 16
   tileType: 1
   cornerType: 0
@@ -40378,6 +40362,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 36
+  boardIndex: -1
   tileName: District 36
   tileType: 1
   cornerType: 0
@@ -43227,6 +43212,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 15
+  boardIndex: -1
   tileName: CHANCE
   tileType: 2
   cornerType: 0
@@ -51343,6 +51329,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 38
+  boardIndex: -1
   tileName: District 38
   tileType: 1
   cornerType: 0
@@ -52673,6 +52660,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 13
+  boardIndex: -1
   tileName: District 13
   tileType: 1
   cornerType: 0
@@ -54361,6 +54349,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 7
+  boardIndex: -1
   tileName: District 7
   tileType: 1
   cornerType: 0
@@ -54580,6 +54569,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 19
+  boardIndex: -1
   tileName: District 19
   tileType: 1
   cornerType: 0
@@ -55922,6 +55912,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 31
+  boardIndex: -1
   tileName: District 31
   tileType: 1
   cornerType: 0
@@ -61890,7 +61881,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 0}
+  m_Sprite: {fileID: 3345508739736421500, guid: 45a3b116014c5304fa21b74b8d6a4fd9, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -61934,6 +61925,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerAvatarHoverTooltip
   targetPlayer: {fileID: 1518181851}
   expectedPlayerName: 
+  slotIndex: -1
   avatarImage: {fileID: 0}
   tooltipPanel: {fileID: 0}
   tooltipText: {fileID: 0}
@@ -62188,6 +62180,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 2
+  boardIndex: -1
   tileName: District 2
   tileType: 1
   cornerType: 0
@@ -62389,80 +62382,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 986238391}
   m_Mesh: {fileID: 10210, guid: 0000000000000000e000000000000000, type: 0}
---- !u!1001 &987423265
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 1617407084}
-    m_Modifications:
-    - target: {fileID: 151334, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_Name
-      value: Pagoda_Goju_36m
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalScale.x
-      value: 0.0057887128
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalScale.y
-      value: 0.079999976
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalScale.z
-      value: 0.00578871
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 0.4
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: -0.2841
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 0.7071068
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: -0.7071068
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
---- !u!4 &987423266 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-  m_PrefabInstance: {fileID: 987423265}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1 &987859423
 GameObject:
   m_ObjectHideFlags: 0
@@ -62843,6 +62762,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 37
+  boardIndex: -1
   tileName: District 37
   tileType: 1
   cornerType: 0
@@ -67365,6 +67285,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 10
+  boardIndex: -1
   tileName: Heritage Inspection
   tileType: 0
   cornerType: 2
@@ -67972,6 +67893,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerAvatarHoverTooltip
   targetPlayer: {fileID: 1658562860}
   expectedPlayerName: 
+  slotIndex: -1
   avatarImage: {fileID: 0}
   tooltipPanel: {fileID: 0}
   tooltipText: {fileID: 0}
@@ -68505,75 +68427,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 4922448999765430, guid: fe15cb324897eaf4b92ecd6fab0f2250, type: 3}
   m_PrefabInstance: {fileID: 1127424049}
   m_PrefabAsset: {fileID: 0}
---- !u!1001 &1127747247
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 0}
-    m_Modifications:
-    - target: {fileID: 171654, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
-      propertyPath: m_Name
-      value: Pagoda_Goju_36m_LOD
-      objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
-      propertyPath: m_LocalScale.x
-      value: 0.2
-      objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
-      propertyPath: m_LocalScale.y
-      value: 0.2
-      objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
-      propertyPath: m_LocalScale.z
-      value: 0.2
-      objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: -9.87
-      objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: -0.05
-      objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: -13
-      objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
 --- !u!21 &1128807142
 Material:
   serializedVersion: 8
@@ -68739,6 +68592,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 32
+  boardIndex: -1
   tileName: District 32
   tileType: 1
   cornerType: 0
@@ -73665,80 +73519,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1193830288}
   m_CullTransparentMesh: 1
---- !u!1001 &1194452920
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 1617407084}
-    m_Modifications:
-    - target: {fileID: 151334, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_Name
-      value: Pagoda_Goju_36m (5)
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalScale.x
-      value: 0.0057887128
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalScale.y
-      value: 0.079999976
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalScale.z
-      value: 0.00578871
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 0.284
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: -0.4
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 0.7071068
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: -0.7071068
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
---- !u!4 &1194452921 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-  m_PrefabInstance: {fileID: 1194452920}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1194747872
 GameObject:
   m_ObjectHideFlags: 0
@@ -76940,6 +76720,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 29
+  boardIndex: -1
   tileName: District 29
   tileType: 1
   cornerType: 0
@@ -81229,80 +81010,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1320965700}
   m_Mesh: {fileID: 10210, guid: 0000000000000000e000000000000000, type: 0}
---- !u!1001 &1322010048
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 1617407084}
-    m_Modifications:
-    - target: {fileID: 151334, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_Name
-      value: Pagoda_Goju_36m (4)
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalScale.x
-      value: 0.0057887128
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalScale.y
-      value: 0.079999976
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalScale.z
-      value: 0.00578871
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: -0.284
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: -0.4
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 0.7071068
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: -0.7071068
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
---- !u!4 &1322010049 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-  m_PrefabInstance: {fileID: 1322010048}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1325101448
 GameObject:
   m_ObjectHideFlags: 0
@@ -82335,6 +82042,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 11
+  boardIndex: -1
   tileName: District 11
   tileType: 1
   cornerType: 0
@@ -83023,7 +82731,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 0}
+  m_Sprite: {fileID: 7896879507418422366, guid: d82b3770c0ab6f64da3e28a3bb0b2eb8, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -83067,6 +82775,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerAvatarHoverTooltip
   targetPlayer: {fileID: 1996469274}
   expectedPlayerName: 
+  slotIndex: -1
   avatarImage: {fileID: 0}
   tooltipPanel: {fileID: 0}
   tooltipText: {fileID: 0}
@@ -83423,6 +83132,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 21
+  boardIndex: -1
   tileName: District 21
   tileType: 1
   cornerType: 0
@@ -83586,6 +83296,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 8
+  boardIndex: -1
   tileName: District 8
   tileType: 1
   cornerType: 0
@@ -84891,7 +84602,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7987437740116969698, guid: 23af1a39b0c5720b898eb5eefad5a1b7, type: 3}
       propertyPath: m_Name
-      value: BlackPineTree_C (1)
+      value: mixamorig:Hips
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -85450,80 +85161,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Mask
   m_ShowMaskGraphic: 0
---- !u!1001 &1414183622
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 1617407084}
-    m_Modifications:
-    - target: {fileID: 151334, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_Name
-      value: Pagoda_Goju_36m (2)
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalScale.x
-      value: 0.0057887128
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalScale.y
-      value: 0.079999976
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalScale.z
-      value: 0.00578871
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: -0.4
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0.284
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 0.7071068
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: -0.7071068
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
---- !u!4 &1414183623 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-  m_PrefabInstance: {fileID: 1414183622}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1418715488
 GameObject:
   m_ObjectHideFlags: 0
@@ -92125,6 +91762,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 35
+  boardIndex: -1
   tileName: CHANCE
   tileType: 2
   cornerType: 0
@@ -92397,6 +92035,7 @@ MonoBehaviour:
   currentLandedTile: {fileID: 0}
   skipNextTurn: 0
   getOutOfJailCards: 0
+  isBankrupt: 0
   audioSource: {fileID: 1658562862}
   stepClip: {fileID: 8300000, guid: 4c3175504b401fb47a1f245a5a44b6cb, type: 3}
 --- !u!82 &1518181853
@@ -93693,6 +93332,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 26
+  boardIndex: -1
   tileName: District 26
   tileType: 1
   cornerType: 0
@@ -94213,80 +93853,6 @@ Material:
 Transform:
   m_CorrespondingSourceObject: {fileID: 4635919530508540, guid: 57043457b9646e748a3b64e4596fc019, type: 3}
   m_PrefabInstance: {fileID: 926628513}
-  m_PrefabAsset: {fileID: 0}
---- !u!1001 &1583538924
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 1617407084}
-    m_Modifications:
-    - target: {fileID: 151334, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_Name
-      value: Pagoda_Goju_36m (7)
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalScale.x
-      value: 0.0057887128
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalScale.y
-      value: 0.079999976
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalScale.z
-      value: 0.00578871
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: -0.284
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0.4
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 0.7071068
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: -0.7071068
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
---- !u!4 &1583538925 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 444932, guid: d5e6d0e40893ffd4ba0d8b502ead116b, type: 3}
-  m_PrefabInstance: {fileID: 1583538924}
   m_PrefabAsset: {fileID: 0}
 --- !u!1001 &1591112743
 PrefabInstance:
@@ -96834,6 +96400,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 39
+  boardIndex: -1
   tileName: District 39
   tileType: 1
   cornerType: 0
@@ -97611,14 +97178,6 @@ Transform:
   - {fileID: 81729459}
   - {fileID: 306106246}
   - {fileID: 1206054805}
-  - {fileID: 987423266}
-  - {fileID: 479108049}
-  - {fileID: 1414183623}
-  - {fileID: 133213048}
-  - {fileID: 1322010049}
-  - {fileID: 1194452921}
-  - {fileID: 300437544}
-  - {fileID: 1583538925}
   - {fileID: 1065803329}
   - {fileID: 24638804}
   - {fileID: 630443540}
@@ -101165,6 +100724,75 @@ ParticleSystem:
         m_PostInfinity: 2
         m_RotationOrder: 4
     vectorLabel1_3: W
+--- !u!1001 &1656744330
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 184846, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
+      propertyPath: m_Name
+      value: Pagoda_Sanju_31m_LOD (5)
+      objectReference: {fileID: 0}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 0.2
+      objectReference: {fileID: 0}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 0.2
+      objectReference: {fileID: 0}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 0.2
+      objectReference: {fileID: 0}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -9.87
+      objectReference: {fileID: 0}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -0.05
+      objectReference: {fileID: 0}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 13
+      objectReference: {fileID: 0}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
 --- !u!1 &1658562858 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 0d931311b089e5845830bbd2d4eb62f3, type: 3}
@@ -101197,6 +100825,7 @@ MonoBehaviour:
   currentLandedTile: {fileID: 0}
   skipNextTurn: 0
   getOutOfJailCards: 0
+  isBankrupt: 0
   audioSource: {fileID: 1658562862}
   stepClip: {fileID: 8300000, guid: 4c3175504b401fb47a1f245a5a44b6cb, type: 3}
 --- !u!82 &1658562862
@@ -103335,6 +102964,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 30
+  boardIndex: -1
   tileName: Expedition Retreat
   tileType: 0
   cornerType: 4
@@ -106778,6 +106408,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 34
+  boardIndex: -1
   tileName: District 34
   tileType: 1
   cornerType: 0
@@ -107531,6 +107162,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 25
+  boardIndex: -1
   tileName: CHANCE
   tileType: 2
   cornerType: 0
@@ -108285,6 +107917,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 17
+  boardIndex: -1
   tileName: District 17
   tileType: 1
   cornerType: 0
@@ -119741,6 +119374,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 22
+  boardIndex: -1
   tileName: District 22
   tileType: 1
   cornerType: 0
@@ -119997,75 +119631,6 @@ Material:
     - _Color: {r: 0.29999995, g: 0.29999995, b: 0.29999995, a: 0.5}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
---- !u!1001 &1975894043
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 0}
-    m_Modifications:
-    - target: {fileID: 171654, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
-      propertyPath: m_Name
-      value: Pagoda_Goju_36m_LOD (2)
-      objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
-      propertyPath: m_LocalScale.x
-      value: 0.2
-      objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
-      propertyPath: m_LocalScale.y
-      value: 0.2
-      objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
-      propertyPath: m_LocalScale.z
-      value: 0.2
-      objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 9.87
-      objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: -0.05
-      objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 13
-      objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
 --- !u!1001 &1978050263
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -122986,6 +122551,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 33
+  boardIndex: -1
   tileName: District 33
   tileType: 1
   cornerType: 0
@@ -123574,6 +123140,7 @@ MonoBehaviour:
   currentLandedTile: {fileID: 0}
   skipNextTurn: 0
   getOutOfJailCards: 0
+  isBankrupt: 0
   audioSource: {fileID: 1658562862}
   stepClip: {fileID: 8300000, guid: 4c3175504b401fb47a1f245a5a44b6cb, type: 3}
 --- !u!82 &1996469276
@@ -129078,7 +128645,7 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2048310698}
   m_Mesh: {fileID: 10210, guid: 0000000000000000e000000000000000, type: 0}
---- !u!1001 &2055001385
+--- !u!1001 &2050717626
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -129086,59 +128653,59 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
-    - target: {fileID: 171654, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
+    - target: {fileID: 184846, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
       propertyPath: m_Name
-      value: Pagoda_Goju_36m_LOD (1)
+      value: Pagoda_Sanju_31m_LOD (7)
       objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
       propertyPath: m_LocalScale.x
       value: 0.2
       objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
       propertyPath: m_LocalScale.y
       value: 0.2
       objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
       propertyPath: m_LocalScale.z
       value: 0.2
       objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
       propertyPath: m_LocalPosition.x
       value: 9.87
       objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
       propertyPath: m_LocalPosition.y
       value: -0.05
       objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
       propertyPath: m_LocalPosition.z
       value: -13
       objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
       propertyPath: m_LocalRotation.w
       value: 1
       objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
       propertyPath: m_LocalRotation.x
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
       propertyPath: m_LocalRotation.y
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
       propertyPath: m_LocalRotation.z
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
       propertyPath: m_LocalEulerAnglesHint.y
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 457068, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
+    - target: {fileID: 443500, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
@@ -129146,7 +128713,7 @@ PrefabInstance:
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 9e7b9fee092a6e44f99d37d840bc3323, type: 3}
+  m_SourcePrefab: {fileID: 100100000, guid: fc5a83028fd049049a30f13388bff18d, type: 3}
 --- !u!1 &2056334294
 GameObject:
   m_ObjectHideFlags: 0
@@ -129822,6 +129389,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 5
+  boardIndex: -1
   tileName: CHANCE
   tileType: 2
   cornerType: 0
@@ -130338,6 +129906,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 12
+  boardIndex: -1
   tileName: District 12
   tileType: 1
   cornerType: 0
@@ -132731,14 +132300,14 @@ SceneRoots:
   - {fileID: 486818213}
   - {fileID: 1527659819}
   - {fileID: 534948970}
-  - {fileID: 1127747247}
-  - {fileID: 2055001385}
-  - {fileID: 1975894043}
-  - {fileID: 262171238}
   - {fileID: 1705006059}
+  - {fileID: 2050717626}
   - {fileID: 1394312631}
+  - {fileID: 392528396}
   - {fileID: 209636397}
+  - {fileID: 1656744330}
   - {fileID: 1704066934}
+  - {fileID: 601973133}
   - {fileID: 587375086}
   - {fileID: 896359159}
   - {fileID: 214739264}
@@ -132794,3 +132363,5 @@ SceneRoots:
   - {fileID: 1668852833}
   - {fileID: 741413065}
   - {fileID: 80019249}
+  - {fileID: 647810985}
+  - {fileID: 622461688}

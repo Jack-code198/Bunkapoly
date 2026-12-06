@@ -12,7 +12,7 @@ public class GameUIManager : MonoBehaviour
     public GameObject turnMessagePanel;
     public TextMeshProUGUI turnMessageText;
 
-    [Header("Other Players IP Panel (Row by Row)")]
+    [Header("Other Players IP Panel (Row by Row). Row 0 = local player, rows 1..3 = the other seats")]
     public GameObject otherPlayersIPPanel;
     public List<TextMeshProUGUI> rowPlayerIPTexts = new List<TextMeshProUGUI>();
     public List<Image> rowPlayerAvatarImages = new List<Image>();
@@ -36,8 +36,6 @@ public class GameUIManager : MonoBehaviour
     private Action pendingCancelCallback;
     private bool isMainCameraMode = true;
 
-    private static readonly string[] FixedSlotNames = { "Me", "Player 1", "Player 2", "Player 3" };
-
     private void Awake()
     {
         if (Instance != null && Instance != this)
@@ -48,25 +46,10 @@ public class GameUIManager : MonoBehaviour
 
         Instance = this;
 
-        if (turnMessageText != null)
-        {
-            turnMessageText.raycastTarget = false;
-        }
-
-        if (eventCardPanel != null)
-        {
-            eventCardPanel.SetActive(false);
-        }
-
-        if (buyPanel != null)
-        {
-            buyPanel.SetActive(false);
-        }
-
-        if (upgradePanel != null)
-        {
-            upgradePanel.SetActive(false);
-        }
+        if (turnMessageText != null) turnMessageText.raycastTarget = false;
+        if (eventCardPanel != null) eventCardPanel.SetActive(false);
+        if (buyPanel != null) buyPanel.SetActive(false);
+        if (upgradePanel != null) upgradePanel.SetActive(false);
 
         if (confirmButton != null)
         {
@@ -83,30 +66,109 @@ public class GameUIManager : MonoBehaviour
         HideCenterTurnMessage();
     }
 
+    private void OnEnable()
+    {
+        MatchSessionData.OnProfileUpdated += RefreshAllPlayerHUDs;
+        RoomPlayerState.OnAnyPlayerStateUpdated += RefreshAllPlayerHUDs;
+    }
+
+    private void OnDisable()
+    {
+        MatchSessionData.OnProfileUpdated -= RefreshAllPlayerHUDs;
+        RoomPlayerState.OnAnyPlayerStateUpdated -= RefreshAllPlayerHUDs;
+    }
+
+    private void OnDestroy()
+    {
+        if (Instance == this) Instance = null;
+    }
+
     private void Start()
     {
-        SyncLocalPlayerNameAndAvatar();
         RefreshAllPlayerHUDs();
     }
 
-    private void SyncLocalPlayerNameAndAvatar()
+    // ------------------------------------------------------------------
+    //  HUD slots: slot 0 = local player, slots 1..3 = remaining seats in seat order
+    // ------------------------------------------------------------------
+    public PlayerController GetPlayerForSlot(int slot)
     {
-        string savedName = MatchSessionData.PlayerName;
-        if (string.IsNullOrWhiteSpace(savedName)) return;
+        NetworkGameState gs = NetworkGameState.Instance;
+        if (gs == null || gs.SeatCount == 0) return null;
 
-        PlayerController[] players = FindObjectsByType<PlayerController>();
-        if (players == null) return;
+        int local = gs.LocalSeat;
+        if (slot == 0 && local >= 0) return gs.GetPlayer(local);
 
-        foreach (PlayerController p in players)
+        int wanted = local >= 0 ? slot - 1 : slot;
+        int counter = 0;
+        for (int seat = 0; seat < gs.SeatCount; seat++)
         {
-            if (p != null && (!p.isBot || string.Equals(p.playerName, "Me", StringComparison.OrdinalIgnoreCase)))
+            if (seat == local) continue;
+            if (counter == wanted) return gs.GetPlayer(seat);
+            counter++;
+        }
+        return null;
+    }
+
+    public int GetSlotForPlayer(PlayerController p)
+    {
+        if (p == null) return -1;
+        for (int i = 0; i < Mathf.Max(4, rowPlayerIPTexts.Count); i++)
+            if (GetPlayerForSlot(i) == p) return i;
+        return -1;
+    }
+
+    public void RefreshAllPlayerHUDs()
+    {
+        NetworkGameState gs = NetworkGameState.Instance;
+
+        for (int i = 0; i < rowPlayerIPTexts.Count; i++)
+        {
+            TextMeshProUGUI txt = rowPlayerIPTexts[i];
+            if (txt == null) continue;
+
+            PlayerController pc = GetPlayerForSlot(i);
+            Image avatar = (i < rowPlayerAvatarImages.Count) ? rowPlayerAvatarImages[i] : null;
+
+            if (pc == null)
             {
-                p.playerName = savedName;
-                break;
+                txt.gameObject.SetActive(false);
+                if (avatar != null) avatar.gameObject.SetActive(false);
+                continue;
+            }
+
+            txt.gameObject.SetActive(true);
+            if (avatar != null) avatar.gameObject.SetActive(true);
+
+            string marker = "";
+            if (pc.isBankrupt) marker = " [OUT]";
+            else if (gs != null && gs.CurrentSeat == pc.playerID && !gs.GameEnded) marker = " <";
+            txt.text = $"{pc.playerName}: {pc.currentIP} IP{marker}";
+
+            Sprite sp = null;
+            if (TradeManager.Instance != null) sp = TradeManager.Instance.GetPlayerAvatar(pc);
+            if (sp != null)
+            {
+                Image target = avatar;
+                if (target == null && txt.transform.parent != null)
+                {
+                    Image rowImg = txt.transform.parent.GetComponentInChildren<Image>();
+                    if (rowImg != null && rowImg.gameObject != txt.gameObject) target = rowImg;
+                }
+
+                if (target != null)
+                {
+                    target.sprite = sp;
+                    target.color = Color.white;
+                    target.preserveAspect = true;
+                }
             }
         }
     }
 
+    // ------------------------------------------------------------------
+    //  Event card (modal)
+    // ------------------------------------------------------------------
     private void HandleConfirmClicked()
     {
         Action cb = pendingConfirmCallback;
@@ -127,212 +189,6 @@ public class GameUIManager : MonoBehaviour
         OnEventCardCancel?.Invoke();
     }
 
-    private void ApplyTurnMessageVisibility(bool visible)
-    {
-        bool finalVisible = visible && isMainCameraMode;
-
-        if (turnMessagePanel != null)
-        {
-            turnMessagePanel.SetActive(finalVisible);
-        }
-
-        if (turnMessageText != null)
-        {
-            turnMessageText.raycastTarget = false;
-            turnMessageText.gameObject.SetActive(finalVisible);
-        }
-    }
-
-    public void SetMainCameraMode(bool isMain)
-    {
-        isMainCameraMode = isMain;
-
-        if (!isMainCameraMode)
-        {
-            HideCenterTurnMessage();
-        }
-        else if (turnMessageText != null && !string.IsNullOrEmpty(turnMessageText.text))
-        {
-            ApplyTurnMessageVisibility(true);
-        }
-        else
-        {
-            ApplyTurnMessageVisibility(false);
-        }
-    }
-
-    public void ShowNotification(string message)
-    {
-        if (turnMessageText != null)
-        {
-            turnMessageText.text = message;
-        }
-
-        ApplyTurnMessageVisibility(!string.IsNullOrEmpty(message));
-        Debug.Log($"[GameUIManager] {message}");
-    }
-
-    public void SetCenterTurnMessage(string message)
-    {
-        if (turnMessageText != null)
-        {
-            turnMessageText.text = message;
-        }
-
-        ApplyTurnMessageVisibility(!string.IsNullOrEmpty(message));
-    }
-
-    public void HideCenterTurnMessage()
-    {
-        ApplyTurnMessageVisibility(false);
-    }
-
-    public void ShowOtherPlayersIPPanel()
-    {
-        if (otherPlayersIPPanel != null)
-        {
-            otherPlayersIPPanel.SetActive(isMainCameraMode);
-        }
-        RefreshAllPlayerHUDs();
-    }
-
-    public void ShowOtherPlayersIPPanel(PlayerController currentPlayer)
-    {
-        ShowOtherPlayersIPPanel();
-    }
-
-    public void ShowOtherPlayersIPPanel(PlayerController[] players)
-    {
-        ShowOtherPlayersIPPanel();
-    }
-
-    public void HideOtherPlayersIPPanel()
-    {
-        if (otherPlayersIPPanel != null)
-        {
-            otherPlayersIPPanel.SetActive(false);
-        }
-    }
-
-    public void SetRollButtonInteractable(bool interactable)
-    {
-        if (rollDiceButton != null)
-        {
-            rollDiceButton.interactable = interactable;
-        }
-    }
-
-    public void UpdateMyHUD(string playerName, int currentIP)
-    {
-        UpdatePlayerHUD(playerName, currentIP);
-    }
-
-    private PlayerController FindPlayerBySlot(PlayerController[] players, int slotIndex, string slotName)
-    {
-        if (players == null || players.Length == 0) return null;
-
-        if (slotIndex == 0)
-        {
-            string savedName = MatchSessionData.PlayerName;
-            foreach (PlayerController p in players)
-            {
-                if (p != null && (!p.isBot ||
-                    string.Equals(p.playerName, "Me", StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(p.playerName, savedName, StringComparison.OrdinalIgnoreCase)))
-                {
-                    return p;
-                }
-            }
-        }
-
-        foreach (PlayerController p in players)
-        {
-            if (p != null && string.Equals(p.playerName, slotName, StringComparison.OrdinalIgnoreCase))
-            {
-                return p;
-            }
-        }
-
-        return null;
-    }
-
-    public void UpdatePlayerHUD(string playerName, int newIP)
-    {
-        PlayerController[] players = FindObjectsByType<PlayerController>();
-        string savedName = MatchSessionData.PlayerName;
-
-        if (players != null)
-        {
-            foreach (PlayerController p in players)
-            {
-                if (p == null) continue;
-                bool isMatch = string.Equals(p.playerName, playerName, StringComparison.OrdinalIgnoreCase) ||
-                               (string.Equals(playerName, "Me", StringComparison.OrdinalIgnoreCase) &&
-                                (!p.isBot || string.Equals(p.playerName, savedName, StringComparison.OrdinalIgnoreCase)));
-
-                if (isMatch)
-                {
-                    p.currentIP = newIP;
-                }
-            }
-        }
-
-        RefreshAllPlayerHUDs();
-    }
-
-    public void RefreshAllPlayerHUDs()
-    {
-        PlayerController[] players = FindObjectsByType<PlayerController>();
-        Sprite customAvatar = MatchSessionData.GetAvatarSprite();
-        string savedName = MatchSessionData.PlayerName;
-
-        for (int i = 0; i < rowPlayerIPTexts.Count; i++)
-        {
-            TextMeshProUGUI txt = rowPlayerIPTexts[i];
-            if (txt == null) continue;
-
-            string slotName = i < FixedSlotNames.Length ? FixedSlotNames[i] : "";
-            PlayerController matched = FindPlayerBySlot(players, i, slotName);
-
-            bool isLocalSlot = (i == 0) || (matched != null && (!matched.isBot ||
-                                string.Equals(matched.playerName, savedName, StringComparison.OrdinalIgnoreCase)));
-
-            if (matched != null)
-            {
-                string displayName = isLocalSlot ? savedName : (string.IsNullOrEmpty(matched.playerName) ? slotName : matched.playerName);
-                if (isLocalSlot)
-                {
-                    matched.playerName = displayName;
-                }
-
-                txt.text = $"{displayName}: {matched.currentIP} IP";
-            }
-            else if (!string.IsNullOrEmpty(slotName))
-            {
-                string fallbackLabel = isLocalSlot ? savedName : slotName;
-                txt.text = $"{fallbackLabel}: 0 IP";
-            }
-
-            if (isLocalSlot && customAvatar != null)
-            {
-                if (i < rowPlayerAvatarImages.Count && rowPlayerAvatarImages[i] != null)
-                {
-                    rowPlayerAvatarImages[i].sprite = customAvatar;
-                    rowPlayerAvatarImages[i].color = Color.white;
-                }
-                else if (txt.transform.parent != null)
-                {
-                    Image rowImg = txt.transform.parent.GetComponentInChildren<Image>();
-                    if (rowImg != null && rowImg.gameObject != txt.gameObject)
-                    {
-                        rowImg.sprite = customAvatar;
-                        rowImg.color = Color.white;
-                    }
-                }
-            }
-        }
-    }
-
     public void ShowEventCard(string title, string description)
     {
         HideBuyPanel();
@@ -345,22 +201,10 @@ public class GameUIManager : MonoBehaviour
             eventCardPanel.SetActive(true);
             eventCardPanel.transform.SetAsLastSibling();
         }
-        if (cardTitleText != null)
-        {
-            cardTitleText.text = title;
-        }
-        if (cardDescriptionText != null)
-        {
-            cardDescriptionText.text = description;
-        }
-        if (confirmButton != null)
-        {
-            confirmButton.gameObject.SetActive(false);
-        }
-        if (cancelButton != null)
-        {
-            cancelButton.gameObject.SetActive(true);
-        }
+        if (cardTitleText != null) cardTitleText.text = title;
+        if (cardDescriptionText != null) cardDescriptionText.text = description;
+        if (confirmButton != null) confirmButton.gameObject.SetActive(false);
+        if (cancelButton != null) cancelButton.gameObject.SetActive(true);
     }
 
     public void ShowEventCard(string title, string description, bool showConfirm, bool showCancel, Action onConfirm = null, Action onCancel = null)
@@ -369,23 +213,105 @@ public class GameUIManager : MonoBehaviour
         pendingConfirmCallback = onConfirm;
         pendingCancelCallback = onCancel;
 
-        if (confirmButton != null)
-        {
-            confirmButton.gameObject.SetActive(showConfirm);
-        }
-        if (cancelButton != null)
-        {
-            cancelButton.gameObject.SetActive(showCancel || showConfirm);
-        }
+        if (confirmButton != null) confirmButton.gameObject.SetActive(showConfirm);
+        if (cancelButton != null) cancelButton.gameObject.SetActive(showCancel || showConfirm);
     }
 
     public void HideEventCard()
     {
-        if (eventCardPanel != null)
+        if (eventCardPanel != null) eventCardPanel.SetActive(false);
+    }
+
+    // ------------------------------------------------------------------
+    //  Turn message
+    // ------------------------------------------------------------------
+    private void ApplyTurnMessageVisibility(bool visible)
+    {
+        bool finalVisible = visible && isMainCameraMode;
+
+        if (turnMessagePanel != null) turnMessagePanel.SetActive(finalVisible);
+        if (turnMessageText != null)
         {
-            eventCardPanel.SetActive(false);
+            turnMessageText.raycastTarget = false;
+            turnMessageText.gameObject.SetActive(finalVisible);
         }
     }
+
+    public void SetMainCameraMode(bool isMain)
+    {
+        isMainCameraMode = isMain;
+
+        if (!isMainCameraMode) HideCenterTurnMessage();
+        else if (turnMessageText != null && !string.IsNullOrEmpty(turnMessageText.text)) ApplyTurnMessageVisibility(true);
+        else ApplyTurnMessageVisibility(false);
+    }
+
+    [Header("Notifications")]
+    [Tooltip("A notification replaces the turn message for this many seconds, then the turn message comes back. Keeps long texts from covering the Roll Dice button.")]
+    public float notificationSeconds = 2.5f;
+
+    private string baseCenterMessage = "";
+    private Coroutine notifyRoutine;
+
+    public void ShowNotification(string message)
+    {
+        Debug.Log($"[GameUIManager] {message}");
+        if (turnMessageText != null) turnMessageText.text = message;
+        ApplyTurnMessageVisibility(!string.IsNullOrEmpty(message));
+
+        if (notifyRoutine != null) StopCoroutine(notifyRoutine);
+        if (!string.IsNullOrEmpty(message) && isActiveAndEnabled)
+            notifyRoutine = StartCoroutine(RestoreTurnMessageAfter(notificationSeconds));
+    }
+
+    private System.Collections.IEnumerator RestoreTurnMessageAfter(float seconds)
+    {
+        yield return new WaitForSecondsRealtime(Mathf.Max(0.5f, seconds));
+        notifyRoutine = null;
+        if (turnMessageText != null) turnMessageText.text = baseCenterMessage;
+        ApplyTurnMessageVisibility(!string.IsNullOrEmpty(baseCenterMessage));
+    }
+
+    public void SetCenterTurnMessage(string message)
+    {
+        baseCenterMessage = message ?? "";
+        if (notifyRoutine != null) { StopCoroutine(notifyRoutine); notifyRoutine = null; }
+        if (turnMessageText != null) turnMessageText.text = message;
+        ApplyTurnMessageVisibility(!string.IsNullOrEmpty(message));
+    }
+
+    public void HideCenterTurnMessage()
+    {
+        baseCenterMessage = "";
+        if (notifyRoutine != null) { StopCoroutine(notifyRoutine); notifyRoutine = null; }
+        ApplyTurnMessageVisibility(false);
+    }
+
+    // ------------------------------------------------------------------
+    //  Panels / controls
+    // ------------------------------------------------------------------
+    public void ShowOtherPlayersIPPanel()
+    {
+        if (otherPlayersIPPanel != null) otherPlayersIPPanel.SetActive(isMainCameraMode);
+        RefreshAllPlayerHUDs();
+    }
+
+    public void ShowOtherPlayersIPPanel(PlayerController currentPlayer) { ShowOtherPlayersIPPanel(); }
+    public void ShowOtherPlayersIPPanel(PlayerController[] players) { ShowOtherPlayersIPPanel(); }
+
+    public void HideOtherPlayersIPPanel()
+    {
+        if (otherPlayersIPPanel != null) otherPlayersIPPanel.SetActive(false);
+    }
+
+    public void SetRollButtonInteractable(bool interactable)
+    {
+        if (rollDiceButton != null) rollDiceButton.interactable = interactable;
+    }
+
+    /// <summary>Compatibility: values come from the server now, this only refreshes the HUD.</summary>
+    public void UpdateMyHUD(string playerName, int currentIP) { RefreshAllPlayerHUDs(); }
+    public void UpdatePlayerHUD(string playerName, int newIP) { RefreshAllPlayerHUDs(); }
 
     public void SetBuyPanelVisible(bool visible)
     {
@@ -404,10 +330,7 @@ public class GameUIManager : MonoBehaviour
 
     public void HideBuyPanel()
     {
-        if (buyPanel != null)
-        {
-            buyPanel.SetActive(false);
-        }
+        if (buyPanel != null) buyPanel.SetActive(false);
     }
 
     public void SetUpgradePanelVisible(bool visible)
@@ -427,9 +350,6 @@ public class GameUIManager : MonoBehaviour
 
     public void HideUpgradePanel()
     {
-        if (upgradePanel != null)
-        {
-            upgradePanel.SetActive(false);
-        }
+        if (upgradePanel != null) upgradePanel.SetActive(false);
     }
 }
