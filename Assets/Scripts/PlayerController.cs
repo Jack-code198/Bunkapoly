@@ -161,6 +161,7 @@ public class PlayerController : MonoBehaviour
 
             if (!EnsureBoard())
             {
+                canPlayStepSound = false;
                 isMoving = false;
                 continue;
             }
@@ -197,15 +198,12 @@ public class PlayerController : MonoBehaviour
     private IEnumerator MoveSingleStepCoroutine(int direction)
     {
         int totalTiles = boardTiles.Length;
-        if (animator != null) animator.SetBool("IsWalking", true);
-
         int nextTileIndex = (currentTileIndex + direction + totalTiles) % totalTiles;
         Transform targetTile = boardTiles[nextTileIndex];
 
         if (targetTile == null)
         {
             currentTileIndex = nextTileIndex;
-            if (animator != null) animator.SetBool("IsWalking", false);
             yield break;
         }
 
