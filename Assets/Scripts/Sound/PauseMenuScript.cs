@@ -49,14 +49,23 @@ public class PauseMenuScript : MonoBehaviour
         }
     }
 
+    private bool IsMultiplayer()
+{
+    return MatchSessionData.TargetHumanCount > 1;
+}
+
     public void OpenPause()
     {
         pauseMenuContainer.SetActive(true);
         pauseMainButton.SetActive(true);
         settingPanel.SetActive(false);
-        Time.timeScale = 0f;// Pause the game
+        
+        if (!IsMultiplayer())
+        {
+        Time.timeScale = 0f;
         if (bgmSource != null) bgmSource.Pause();
         SetHidden(true);
+        }
     }
 
     public void ResumeGame()
@@ -96,10 +105,18 @@ public class PauseMenuScript : MonoBehaviour
     }
 
     public void ReturnToMainMenu()
+{
+    Time.timeScale = 1f;
+
+    NetworkGameState gs = NetworkGameState.Instance;
+    if (IsMultiplayer() && gs != null && !gs.GameEnded
+        && gs.LocalSeat >= 0 && !gs.IsBankrupt(gs.LocalSeat))
     {
-        Time.timeScale = 1f;
-        SceneManager.LoadScene(mainMenuSceneName);
+        gs.RequestSurrender(); 
     }
+
+    NetworkGameState.LeaveMatchToMenu(mainMenuSceneName);
+}
 
 
 }
