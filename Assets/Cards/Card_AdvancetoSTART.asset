@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CardData
   deck: 0
   title: Advance to START
-  cardArtwork: {fileID: -7411965392407530836, guid: 984a92758ea14184e9ed91b656ba8a68, type: 3}
+  cardArtwork: {fileID: 6894492283998528965, guid: bd3253b33164f844b99b52c09b71a7fc, type: 3}
   cardBackArtwork: {fileID: -5443952875152149016, guid: 9476f95ef7580f84db665db6c5185e1c, type: 3}
   vfxKey: 
   message: Advance to START and collect 200 IP.

@@ -14,11 +14,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CardData
   deck: 1
   title: Smog
-  cardArtwork: {fileID: 6713874152518995683, guid: 158b0f68bc33f9449838c0b3184c292c, type: 3}
+  cardArtwork: {fileID: 5193310118108220758, guid: 1f43ef3dff989cf4581cdae00628711a, type: 3}
   cardBackArtwork: {fileID: 6403796928805454251, guid: 1b5b869269b6b8141bb5d2dfbf265472, type: 3}
   vfxKey: 
   message: Thick smog covers the board! Choose up to 2 heritages of other players and take them over with their buildings. Only one per zone.
-  weight: 16
+  weight: 8
   effects:
   - type: 16
     value: 2

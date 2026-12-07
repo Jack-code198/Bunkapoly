@@ -2048,9 +2048,11 @@ public class NetworkGameState : NetworkBehaviour
             switch ((CardEffectType)types[i])
             {
                 case CardEffectType.DisasterOthers:
+                    if (disasterDelayApplies(ekey)) yield return new WaitForSeconds(delayedDisasterSeconds);
                     ServerDisaster(seat, false, val, v2, ekey, title); break;
 
                 case CardEffectType.DisasterAll:
+                    if (disasterDelayApplies(ekey)) yield return new WaitForSeconds(delayedDisasterSeconds);
                     ServerDisaster(seat, true, val, v2, ekey, title); break;
 
                 case CardEffectType.FogOthers:
@@ -2064,6 +2066,9 @@ public class NetworkGameState : NetworkBehaviour
 
                 case CardEffectType.StealIP:
                     ServerStealIP(seat, val); break;
+
+                case CardEffectType.TyphoonStrike:
+                    ServerTyphoon(seat, val, v2, ekey, title); break;
 
                 case CardEffectType.FreeUpgrade:
                     ServerFreeUpgrade(seat, ekey); break;
@@ -2218,6 +2223,18 @@ public class NetworkGameState : NetworkBehaviour
 
     /// <summary>Every victim's buildings lose 1 level (Lv.1 disappears, the district stays owned). No building = IP fee instead.</summary>
     // The player who drew a disaster card is ALWAYS spared (hard rule, no Inspector switch that could be left off).
+
+    [Header("Disaster timing")]
+    [Tooltip("The Custom Key of a disaster effect whose damage must WAIT (e.g. tsunami: buildings only drop after the water has covered the board). Empty = nobody waits.")]
+    public string delayedDisasterKey = "tsunami";
+    [Tooltip("Seconds between the card being played and the damage / IP fee. Roughly 40% of the tsunami_big 'Flood Seconds' (9 s -> 3.6 s) plus a moment. 0 = no wait.")]
+    public float delayedDisasterSeconds = 4.5f;
+
+    private bool disasterDelayApplies(string key)
+    {
+        return delayedDisasterSeconds > 0f && !string.IsNullOrEmpty(delayedDisasterKey) && !string.IsNullOrEmpty(key) &&
+               string.Equals(key, delayedDisasterKey, System.StringComparison.OrdinalIgnoreCase);
+    }
 
     [Tooltip("ON (default): a player with no buildings pays the card's IP fee. Their owned tiles still burn (particle only).")]
     public bool disasterFinesPlayersWithoutBuildings = true;
@@ -2543,6 +2560,65 @@ public class NetworkGameState : NetworkBehaviour
         TileData t = TileAt(b);
         NotifyAllRpc($"{GetSeatName(seat)}'s {(t != null ? t.tileName : "building")} was upgraded for free!");
         FeedRpc(0, $"{GetSeatName(seat)} got a free upgrade: {(t != null ? t.tileName : "building")} -> Lv.{lv + 1}.", "", "", 0, 0);
+        ServerCheckStatus();
+    }
+
+    /// <summary>Typhoon: EVERY other player loses 1 random building level-chunk: one building (inside a completed zone if possible) drops
+    /// 'levelsDrop' levels (a Lv.1 building simply disappears, no fee). A player with no building at all pays 'ipFee' instead.</summary>
+    private void ServerTyphoon(int drawer, int ipFee, int levelsDrop, string tileVfx, string title)
+    {
+        if (levelsDrop <= 0) levelsDrop = 99;
+        string drawerName = drawer >= 0 && drawer < seats.Count ? GetSeatName(drawer) : "?";
+        int hit = 0, fined = 0;
+        List<string> hurtNames = new List<string>();
+
+        for (int s = 0; s < seats.Count; s++)
+        {
+            if (s == drawer || seatDyn[s].bankrupt) continue;   // the drawer is always spared
+
+            List<int> strong = new List<int>();   // buildings inside a completed zone
+            List<int> any = new List<int>();      // any building of this player (used when no zone is completed)
+            for (int i = 0; i < tileDyn.Count; i++)
+            {
+                if (tileDyn[i].ownerSeat != s || tileDyn[i].level < 1) continue;
+                int bi = tileDyn[i].boardIndex;
+                any.Add(bi);
+                TileData td = TileAt(bi);
+                if (td != null && ZoneCompletedBySeat(s, td)) strong.Add(bi);
+            }
+
+            if (any.Count == 0)
+            {
+                // no building at all -> the loss fee
+                if (ipFee > 0 && disasterFinesPlayersWithoutBuildings)
+                {
+                    ServerAddIP(s, -ipFee);
+                    fined++;
+                    if (!hurtNames.Contains(GetSeatName(s))) hurtNames.Add(GetSeatName(s));
+                    FeedRpc(0, $"{GetSeatName(s)} lost {ipFee} IP in the disaster ({title}).", "", "", 0, 0);
+                }
+                continue;
+            }
+
+            List<int> pool = strong.Count > 0 ? strong : any;
+            int target = pool[UnityEngine.Random.Range(0, pool.Count)];
+            int lv = LevelOf(target);
+            int newLv = Mathf.Max(0, lv - levelsDrop);
+            ServerSetTile(target, s, newLv);     // newLv 0 = the building is gone (the district stays owned), no fee
+            hit++;
+            if (!hurtNames.Contains(GetSeatName(s))) hurtNames.Add(GetSeatName(s));
+            Debug.Log($"[Typhoon] {title}: board tile {target} of seat {s} ({GetSeatName(s)}) Lv.{lv} -> Lv.{newLv}  [card drawn by seat {drawer}]");
+
+            if (!string.IsNullOrEmpty(tileVfx)) PlayVfxRpc(tileVfx, target, drawer, 0);
+            TileData tdt = TileAt(target);
+            string tn = tdt != null ? tdt.tileName : "A building";
+            string what = newLv <= 0 ? "destroyed" : $"Lv.{lv} -> Lv.{newLv}";
+            FeedRpc(0, $"{tn} ({GetSeatName(s)}) was smashed by the typhoon: {what}.", "", "", 0, 0);
+        }
+
+        NotifyAllRpc(hit > 0 || fined > 0
+            ? $"{title} (drawn by {drawerName})! {hit} building(s) smashed, {fined} player(s) fined. Hit: {string.Join(", ", hurtNames)}."
+            : $"{title} (drawn by {drawerName})! Nobody was hurt.");
         ServerCheckStatus();
     }
 

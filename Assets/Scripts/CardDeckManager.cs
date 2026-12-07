@@ -14,6 +14,10 @@ public class CardDeckManager : MonoBehaviour
     [Tooltip("ON = cards come in random order (normal play). OFF = fixed list order (used by the test controller).")]
     public bool shuffleDeck = true;
 
+    [Header("Temporary test")]
+    [Tooltip("ON = the Event deck only draws the 3 disaster cards (Fire, Earthquake, Smog). Turn OFF for normal play.")]
+    public bool onlyDisasterEvents = false;
+
     private List<CardData> chanceSource = new List<CardData>();
     private List<CardData> eventSource = new List<CardData>();
 
@@ -46,7 +50,13 @@ public class CardDeckManager : MonoBehaviour
     private void RebuildPiles()
     {
         drawPile[CardDeck.Chance] = BuildWeighted(chanceSource.ToArray());
-        drawPile[CardDeck.Event] = BuildWeighted(eventSource.ToArray());
+        var evSrc = eventSource;
+        if (onlyDisasterEvents)
+        {
+            var only = evSrc.FindAll(IsDisaster);
+            if (only.Count > 0) evSrc = only;
+        }
+        drawPile[CardDeck.Event] = BuildWeighted(evSrc.ToArray());
         discardPile[CardDeck.Chance] = new List<CardData>();
         discardPile[CardDeck.Event] = new List<CardData>();
         if (shuffleDeck)
@@ -124,6 +134,14 @@ public class CardDeckManager : MonoBehaviour
         drawPile[deck].RemoveAt(pick);
         discardPile[deck].Add(card);
         return card;
+    }
+
+    private static bool IsDisaster(CardData c)
+    {
+        if (c == null || c.effects == null) return false;
+        foreach (var e in c.effects)
+            if (e != null && (e.type == CardEffectType.DisasterOthers || e.type == CardEffectType.DisasterAll || e.type == CardEffectType.StealTiles || e.type == CardEffectType.TyphoonStrike)) return true;
+        return false;
     }
 
     private static List<CardData> BuildWeighted(CardData[] source)

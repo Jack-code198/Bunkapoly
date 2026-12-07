@@ -14,13 +14,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CardData
   deck: 1
   title: Earthquake
-  cardArtwork: {fileID: 3502797719933506757, guid: 68c46437c71e2e9498a8e23d52c1733b, type: 3}
+  cardArtwork: {fileID: 2103503982290428479, guid: 7666d5fa563b26f43936df227c7a5479, type: 3}
   cardBackArtwork: {fileID: 6403796928805454251, guid: 1b5b869269b6b8141bb5d2dfbf265472, type: 3}
-  vfxKey: quake
-  message: An earthquake hits! Every other player's buildings drop 1 level. Players with no buildings pay 300 IP.
-  weight: 17
+  vfxKey: quake_big
+  message: An earthquake hits! Every player's buildings drop 1 level. Players with no buildings pay 300 IP.
+  weight: 8
   effects:
   - type: 10
-    value: 0
+    value: 300
     value2: 0
     customKey: quake

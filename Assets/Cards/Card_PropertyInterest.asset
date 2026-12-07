@@ -14,11 +14,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CardData
   deck: 1
   title: Property Interest
-  cardArtwork: {fileID: 319087177343424196, guid: 0d6944d5d9c972e47a76cc704d851778, type: 3}
+  cardArtwork: {fileID: -3658128986719175258, guid: 61554dc39873d574697bd75cba6e7184, type: 3}
   cardBackArtwork: {fileID: 6403796928805454251, guid: 1b5b869269b6b8141bb5d2dfbf265472, type: 3}
   vfxKey: 
   message: Your property earns interest.
-  weight: 7
+  weight: 12
   effects:
   - type: 0
     value: 100

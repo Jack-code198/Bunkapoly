@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CardData
   deck: 0
   title: Bank Dividend
-  cardArtwork: {fileID: -7389707072377039413, guid: 5814860fdb0fafd45a4271b64bf7873b, type: 3}
+  cardArtwork: {fileID: -5540263200751602865, guid: ef8f2a548b25063449741a0b811ef043, type: 3}
   cardBackArtwork: {fileID: -5443952875152149016, guid: 9476f95ef7580f84db665db6c5185e1c, type: 3}
   vfxKey: 
   message: The bank pays you a dividend.
