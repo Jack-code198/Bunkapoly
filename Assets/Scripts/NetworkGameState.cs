@@ -2476,6 +2476,8 @@ public class NetworkGameState : NetworkBehaviour
     [Rpc(SendTo.SpecifiedInParams)]
     private void StealPickRpc(int maxCount, RpcParams rpcParams = default)
     {
+        // the camera may still be on the dice view: switch to the main board view so the tiles can be seen and picked
+        if (DiceManager.Instance != null) DiceManager.Instance.ForceMainCamera();
         StealTilesUI.Open(maxCount);
     }
 
@@ -2695,13 +2697,38 @@ public class NetworkGameState : NetworkBehaviour
             int botGets = giveIP + TradeWorthOfMask(giveMask, toSeat, from);
             int botLoses = askIP + TradeWorthOfMask(askMask, from, toSeat);
             int botIpAfter = GetIP(toSeat) - askIP + giveIP;
-            bool fair = botGets >= Mathf.CeilToInt(botLoses * Mathf.Max(0.1f, botTradeAcceptRatio));
-            bool keepsReserve = botIpAfter >= botTradeReserveIP || askIP <= giveIP;
+            // debt rescue: a player in debt sells properties for IP only -> the bot pays more and keeps a smaller reserve
+            bool rescue = botRescueDebtors && IsInDebt(from) && giveMask != 0 && askMask == 0 && giveIP == 0 && askIP > 0;
+            bool fair = rescue
+                ? askIP <= Mathf.FloorToInt(botGets * Mathf.Max(1f, botRescuePayRatio))
+                : botGets >= Mathf.CeilToInt(botLoses * Mathf.Max(0.1f, botTradeAcceptRatio));
+            int reserve = rescue ? botRescueReserveIP : botTradeReserveIP;
+            bool keepsReserve = botIpAfter >= reserve || askIP <= giveIP;
 
             if (botLoses == 0 || (fair && keepsReserve))
             {
                 bool ok = ServerExecuteTrade(from, toSeat, giveIP, askIP, giveMask, askMask, out string msg);
                 TradeResultRpc(msg, ok, RpcTarget.Single(senderId, RpcTargetUse.Temp));
+            }
+            else if (rescue)
+            {
+                // too expensive for the bot: it offers the most it can pay (a counter-offer the player can accept in Trades)
+                int maxPay = Mathf.FloorToInt(botGets * Mathf.Max(1f, botRescuePayRatio));
+                maxPay = Mathf.Min(maxPay, GetIP(toSeat) - botRescueReserveIP);
+                maxPay = (maxPay / 10) * 10;
+                if (maxPay >= 10)
+                {
+                    for (int i = offers.Count - 1; i >= 0; i--)
+                        if (offers[i].fromSeat == toSeat && offers[i].toSeat == from) offers.RemoveAt(i);
+                    AddOffer(toSeat, from, maxPay, 0, 0, giveMask);
+                    string after = GetIP(from) + maxPay > 0 ? " That gets you out of debt." : "";
+                    TradeResultRpc($"{GetSeatName(toSeat)} cannot pay {askIP} IP, but would pay {maxPay} IP.{after} (Counter-offer saved to Trades)", false,
+                        RpcTarget.Single(senderId, RpcTargetUse.Temp));
+                }
+                else
+                {
+                    TradeResultRpc($"{GetSeatName(toSeat)} cannot afford to buy it right now.", false, RpcTarget.Single(senderId, RpcTargetUse.Temp));
+                }
             }
             else
             {
@@ -2769,6 +2796,12 @@ public class NetworkGameState : NetworkBehaviour
     public float botTradeAcceptRatio = 1.0f;
     [Tooltip("A bot never spends IP below this amount when buying (it keeps a safety reserve).")]
     public int botTradeReserveIP = 300;
+    [Tooltip("Debt rescue: bots help a player who is in debt (IP 0 or below) get back above 0 by buying the properties they sell.")]
+    public bool botRescueDebtors = true;
+    [Tooltip("Debt rescue: a bot pays up to this x the fair value of a property sold by a player in debt.")]
+    public float botRescuePayRatio = 1.25f;
+    [Tooltip("Debt rescue: a bot keeps at least this much IP after buying from a player in debt.")]
+    public int botRescueReserveIP = 100;
     [Tooltip("Bot offers are the fair value x a random number in this range (a little above fair so humans may agree).")]
     public Vector2 botOfferPremium = new Vector2(1.05f, 1.25f);
 
@@ -2830,9 +2863,13 @@ public class NetworkGameState : NetworkBehaviour
     private void ServerBotTrade(int bot)
     {
         if (offers.Count >= botTradeOfferCap) return;
-        if (UnityEngine.Random.value > botTradeChance) return;
+        bool anyDebtor = false;
+        if (botRescueDebtors)
+            for (int s0 = 0; s0 < seats.Count; s0++)
+                if (s0 != bot && !seats[s0].isBot && IsInDebt(s0)) { anyDebtor = true; break; }
+        if (!anyDebtor && UnityEngine.Random.value > botTradeChance) return;
 
-        int spendable = GetIP(bot) - botTradeReserveIP;
+        int spendable = GetIP(bot) - (anyDebtor ? botRescueReserveIP : botTradeReserveIP);
         if (spendable < 50) return;   // a sensible bot does not shop when it is nearly broke
 
         // Candidate properties: other humans' tiles the bot can actually afford.
@@ -2841,6 +2878,7 @@ public class NetworkGameState : NetworkBehaviour
         for (int s = 0; s < seats.Count; s++)
         {
             if (s == bot || seats[s].isBot || seatDyn[s].bankrupt) continue;
+            if (anyDebtor && !IsInDebt(s)) continue;   // while somebody is in debt the bots only try to help that player
             bool dup = false;
             for (int i = 0; i < offers.Count; i++)
                 if (offers[i].fromSeat == bot && offers[i].toSeat == s) { dup = true; break; }
@@ -2855,7 +2893,7 @@ public class NetworkGameState : NetworkBehaviour
                 int worth = TradeWorth(b, bot, s);
                 if (worth > spendable + 600) continue;   // far out of reach, do not even ask
 
-                float w = 0.5f;   // random property
+                float w = anyDebtor ? 3f : 0.5f;   // random property (debtor's tiles: all equally likely)
                 if (t.tileType == TileType.CulturalBuilding)
                 {
                     ZoneCounts(bot, t.GetZoneKey(), out int bo, out int tot);
@@ -2876,6 +2914,13 @@ public class NetworkGameState : NetworkBehaviour
 
         float premium = UnityEngine.Random.Range(Mathf.Min(botOfferPremium.x, botOfferPremium.y), Mathf.Max(botOfferPremium.x, botOfferPremium.y));
         int price = RoundUp10(Mathf.RoundToInt(TradeWorth(wanted, bot, target) * premium));
+        if (anyDebtor && IsInDebt(target))
+        {
+            // enough to lift the player above 0 if the tile is worth it (at most the rescue ratio x fair value), never below the fair price
+            int cap = RoundUp10(Mathf.RoundToInt(TradeWorth(wanted, bot, target) * Mathf.Max(1f, botRescuePayRatio)));
+            int need = RoundUp10(-GetIP(target) + 50);
+            price = Mathf.Max(price, Mathf.Min(cap, need));
+        }
 
         // If the bot cannot pay the whole price, it adds one of its own cheap, non-essential properties.
         ulong giveMask = 0;
@@ -3062,6 +3107,11 @@ public class NetworkGameState : NetworkBehaviour
             // test debt: set MY IP to exactly 'amount' (negative allowed) and run the normal status check
             ServerSetIP(seat, amount);
             ServerCheckStatus();
+        }
+        else if (mode == 13)
+        {
+            // test the win celebration: this player wins right now
+            ServerFinish(seat, "[TEST] Win celebration test");
         }
         else if (mode == 12)
         {

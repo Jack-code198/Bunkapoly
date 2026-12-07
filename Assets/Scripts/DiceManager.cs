@@ -493,8 +493,16 @@ public class DiceManager : MonoBehaviour
         return gs.IsBot(seat) ? $"Turn: {name} (AI)" : $"Turn: {name}";
     }
 
+    /// <summary>Puts the camera in Main view (free to switch with the camera key afterwards). Used when a window needs the board, e.g. picking tiles to steal.</summary>
+    public void ForceMainCamera()
+    {
+        ApplyCameraModeAndUI("Main");
+    }
+
     private void ApplyCameraModeAndUI(string mode, int followSeat = -1)
     {
+        if (!Setting.AutoCamera && (mode == "Dice" || mode == "PlayerFollow")) mode = "Main";
+        
         NetworkGameState gs = NetworkGameState.Instance;
         int seat = followSeat >= 0 ? followSeat : (gs != null ? gs.CurrentSeat : 0);
         if (seat < 0) seat = 0;

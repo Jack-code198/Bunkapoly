@@ -49,13 +49,26 @@ public class PauseMenuScript : MonoBehaviour
         }
     }
 
+    private bool IsMultiplayer()
+    {
+        var nm = Unity.Netcode.NetworkManager.Singleton;
+        if (nm == null || !nm.IsListening) return false;
+        if (nm.IsServer) return nm.ConnectedClientsIds.Count > 1;
+        return true;
+    }
+
     public void OpenPause()
     {
         pauseMenuContainer.SetActive(true);
         pauseMainButton.SetActive(true);
         settingPanel.SetActive(false);
-        Time.timeScale = 0f;// Pause the game
-        if (bgmSource != null) bgmSource.Pause();
+
+        if (!IsMultiplayer())
+        {
+            Time.timeScale = 0f;
+            if (bgmSource != null) bgmSource.Pause();
+        }
+
         SetHidden(true);
     }
 
@@ -98,8 +111,15 @@ public class PauseMenuScript : MonoBehaviour
     public void ReturnToMainMenu()
     {
         Time.timeScale = 1f;
-        SceneManager.LoadScene(mainMenuSceneName);
-    }
 
+        NetworkGameState gs = NetworkGameState.Instance;
+        if (IsMultiplayer() && gs != null && !gs.GameEnded
+            && gs.LocalSeat >= 0 && !gs.IsBankrupt(gs.LocalSeat))
+        {
+            gs.RequestSurrender();
+        }
+
+        NetworkGameState.LeaveMatchToMenu(mainMenuSceneName);
+    }
 
 }

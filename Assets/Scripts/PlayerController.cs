@@ -169,8 +169,12 @@ public class PlayerController : MonoBehaviour
             int steps = Mathf.Abs(stepCount);
             for (int step = 0; step < steps; step++)
             {
-                yield return MoveSingleStepCoroutine(direction);
-                yield return new WaitForSeconds(0.1f);
+                bool isLastStep = (step == steps - 1);   // CHANGED
+
+                yield return MoveSingleStepCoroutine(direction, !isLastStep);
+
+                if (!isLastStep)
+                    yield return new WaitForSeconds(0.1f);
             }
 
             isMoving = false;
@@ -194,7 +198,7 @@ public class PlayerController : MonoBehaviour
         if (!IsMoving && NetworkGameState.Instance != null) NetworkGameState.Instance.ResyncSeat(playerID);
     }
 
-    private IEnumerator MoveSingleStepCoroutine(int direction)
+    private IEnumerator MoveSingleStepCoroutine(int direction , bool playSound)
     {
         int totalTiles = boardTiles.Length;
         if (animator != null) animator.SetBool("IsWalking", true);
@@ -235,7 +239,7 @@ public class PlayerController : MonoBehaviour
         transform.rotation = targetRotation;
         currentTileIndex = nextTileIndex;
 
-        PlayStepSound();
+        // if (playSound) PlayStepSound();
         if (animator != null) animator.SetBool("IsWalking", false);
     }
 
