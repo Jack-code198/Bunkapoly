@@ -501,6 +501,7 @@ public class DiceManager : MonoBehaviour
 
     private void ApplyCameraModeAndUI(string mode, int followSeat = -1)
     {
+        if (!Setting.AutoCamera && (mode == "Dice" || mode == "PlayerFollow")) mode = "Main";
 
         NetworkGameState gs = NetworkGameState.Instance;
         int seat = followSeat >= 0 ? followSeat : (gs != null ? gs.CurrentSeat : 0);
