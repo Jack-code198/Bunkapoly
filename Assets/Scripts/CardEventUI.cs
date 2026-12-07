@@ -19,11 +19,39 @@ public class CardEventUI : MonoBehaviour
     public TextMeshProUGUI okButtonLabel;
 
     [Header("Deck Styling")]
+    [Header("Deck label (text at the top of the card)")]
+    [Tooltip("Leave empty to hide the label completely.")]
+    public string chanceLabel = "CHANCE CARD";
+    [UnityEngine.Serialization.FormerlySerializedAs("communityLabel")]
+    public string eventLabel = "EVENT CARD";
+
     public Color chanceColor = new Color(1.0f, 0.78f, 0.25f, 1f);
-    public Color communityColor = new Color(0.35f, 0.75f, 1.0f, 1f);
+    [UnityEngine.Serialization.FormerlySerializedAs("communityColor")]
+    public Color eventColor = new Color(0.35f, 0.75f, 1.0f, 1f);
+
+    [Header("Card Layout (art area is a share of the card: 0 = left/bottom, 1 = right/top)")]
+    public Vector2 cardSize = new Vector2(500f, 700f);
+    [Tooltip("The card-back picture has some empty margin, so it looks smaller than the full panel. After the flip the front face is shrunk by this share of the card " +
+             "(x = left+right each, y = top+bottom each) so it matches the size of the visible card back. 0 = off. Raise it if the front is still bigger than the back, lower it if it is smaller.")]
+    public Vector2 frontInset = new Vector2(0.09f, 0.03f);
+    public Vector2 artAnchorMin = new Vector2(0.06f, 0.28f);
+    public Vector2 artAnchorMax = new Vector2(0.94f, 0.82f);
 
     [Header("Pop Animation")]
     public float popDuration = 0.28f;
+
+    [Header("Flip Animation (card appears face-down, then flips)")]
+    public bool useFlip = true;
+    [Tooltip("Seconds the card stays face-down before it flips by itself. The player can also click the card to flip it at once.")]
+    public float flipDelay = 0.8f;
+    public float flipDuration = 0.45f;
+    [Tooltip("Text on the face-down card when the card has no Card Back Artwork.")]
+    public string backText = "?";
+
+    private Image backCover;
+    private Button backCoverButton;
+    private TextMeshProUGUI backCoverLabel;
+    private bool flipRequested;
 
     private Action onDismissed;
     private Coroutine autoCloseRoutine;
@@ -93,7 +121,7 @@ public class CardEventUI : MonoBehaviour
         cardRt.anchorMin = new Vector2(0.5f, 0.5f);
         cardRt.anchorMax = new Vector2(0.5f, 0.5f);
         cardRt.pivot = new Vector2(0.5f, 0.5f);
-        cardRt.sizeDelta = new Vector2(460, 620);
+        cardRt.sizeDelta = cardSize;
 
         var deckGo = new GameObject("DeckLabel");
         deckGo.transform.SetParent(cardGo.transform, false);
@@ -103,8 +131,8 @@ public class CardEventUI : MonoBehaviour
         deckLabelText.fontStyle = FontStyles.Bold;
         deckLabelText.color = new Color(0.12f, 0.12f, 0.12f, 1f);
         var deckRt = deckGo.GetComponent<RectTransform>();
-        deckRt.anchorMin = new Vector2(0.08f, 0.86f);
-        deckRt.anchorMax = new Vector2(0.92f, 0.96f);
+        deckRt.anchorMin = new Vector2(0.08f, 0.91f);
+        deckRt.anchorMax = new Vector2(0.92f, 0.98f);
         deckRt.offsetMin = Vector2.zero;
         deckRt.offsetMax = Vector2.zero;
 
@@ -116,8 +144,8 @@ public class CardEventUI : MonoBehaviour
         titleText.fontStyle = FontStyles.Bold;
         titleText.color = Color.black;
         var titleRt = titleGo.GetComponent<RectTransform>();
-        titleRt.anchorMin = new Vector2(0.08f, 0.72f);
-        titleRt.anchorMax = new Vector2(0.92f, 0.86f);
+        titleRt.anchorMin = new Vector2(0.08f, 0.83f);
+        titleRt.anchorMax = new Vector2(0.92f, 0.91f);
         titleRt.offsetMin = Vector2.zero;
         titleRt.offsetMax = Vector2.zero;
 
@@ -126,8 +154,8 @@ public class CardEventUI : MonoBehaviour
         artworkImage = artGo.AddComponent<Image>();
         artworkImage.preserveAspect = true;
         var artRt = artGo.GetComponent<RectTransform>();
-        artRt.anchorMin = new Vector2(0.14f, 0.36f);
-        artRt.anchorMax = new Vector2(0.86f, 0.70f);
+        artRt.anchorMin = artAnchorMin;
+        artRt.anchorMax = artAnchorMax;
         artRt.offsetMin = Vector2.zero;
         artRt.offsetMax = Vector2.zero;
 
@@ -136,10 +164,13 @@ public class CardEventUI : MonoBehaviour
         descriptionText = descGo.AddComponent<TextMeshProUGUI>();
         descriptionText.alignment = TextAlignmentOptions.Center;
         descriptionText.fontSize = 26;
+        descriptionText.enableAutoSizing = true;   // long descriptions shrink instead of overflowing
+        descriptionText.fontSizeMin = 16;
+        descriptionText.fontSizeMax = 26;
         descriptionText.color = new Color(0.1f, 0.1f, 0.1f, 1f);
         var descRt = descGo.GetComponent<RectTransform>();
-        descRt.anchorMin = new Vector2(0.08f, 0.14f);
-        descRt.anchorMax = new Vector2(0.92f, 0.35f);
+        descRt.anchorMin = new Vector2(0.08f, 0.135f);
+        descRt.anchorMax = new Vector2(0.92f, 0.275f);
         descRt.offsetMin = Vector2.zero;
         descRt.offsetMax = Vector2.zero;
 
@@ -172,7 +203,7 @@ public class CardEventUI : MonoBehaviour
         panelRoot = overlayGo;
     }
 
-    public void ShowCard(CardData card, Action onComplete, float autoCloseSeconds = -1f)
+    public void ShowCard(CardData card, Action onComplete, float autoCloseSeconds = -1f, bool hideRollButton = true)
     {
         if (card == null)
         {
@@ -197,12 +228,15 @@ public class CardEventUI : MonoBehaviour
         isOpen = true;
         onDismissed = onComplete;
 
-        string deckName = card.deck == CardDeck.Chance ? "CHANCE" : "COMMUNITY";
+        string deckName = card.deck == CardDeck.Chance ? chanceLabel : eventLabel;
         string cardTitle = string.IsNullOrEmpty(card.title) ? "Event Card" : card.title;
         string cardDesc = string.IsNullOrEmpty(card.message) ? "" : card.message;
 
         if (deckLabelText != null)
+        {
             deckLabelText.text = deckName;
+            deckLabelText.gameObject.SetActive(!string.IsNullOrEmpty(deckName));
+        }
 
         if (titleText != null)
             titleText.text = cardTitle;
@@ -217,7 +251,7 @@ public class CardEventUI : MonoBehaviour
         }
 
         if (cardBackground != null)
-            cardBackground.color = card.deck == CardDeck.Chance ? chanceColor : communityColor;
+            cardBackground.color = card.deck == CardDeck.Chance ? chanceColor : eventColor;
 
         if (okButtonLabel != null)
             okButtonLabel.text = autoCloseSeconds > 0f ? "Auto..." : "OK";
@@ -226,17 +260,20 @@ public class CardEventUI : MonoBehaviour
         {
             okButton.onClick.RemoveAllListeners();
             okButton.onClick.AddListener(Dismiss);
-            okButton.interactable = autoCloseSeconds <= 0f;
+            okButton.interactable = autoCloseSeconds <= 0f && !useFlip;   // enabled after the flip
         }
 
-        if (GameUIManager.Instance != null && GameUIManager.Instance.rollDiceButton != null)
+        if (useFlip) SetupBackCover(card);
+        else { if (backCover != null) backCover.gameObject.SetActive(false); ApplyPanelSize(false); }
+
+        if (hideRollButton && GameUIManager.Instance != null && GameUIManager.Instance.rollDiceButton != null)
             GameUIManager.Instance.rollDiceButton.gameObject.SetActive(false);
 
         if (panelRoot != null)
         {
             panelRoot.SetActive(true);
             panelRoot.transform.SetAsLastSibling();
-            popRoutine = StartCoroutine(PopCardRoutine());
+            popRoutine = StartCoroutine(ShowSequenceRoutine(autoCloseSeconds > 0f));
         }
 
         string detailLog = string.IsNullOrWhiteSpace(cardDesc)
@@ -246,6 +283,136 @@ public class CardEventUI : MonoBehaviour
 
         if (autoCloseSeconds > 0f)
             autoCloseRoutine = StartCoroutine(AutoDismissAfter(autoCloseSeconds));
+    }
+
+    private void EnsureBackCover()
+    {
+        if (backCover != null || cardBackground == null) return;
+
+        var go = new GameObject("CardBackCover");
+        go.transform.SetParent(cardBackground.transform, false);
+        backCover = go.AddComponent<Image>();
+        backCover.preserveAspect = false;
+        var rt = go.GetComponent<RectTransform>();
+        rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
+        rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
+        go.AddComponent<KeepSquareUI>();
+
+        backCoverButton = go.AddComponent<Button>();
+        backCoverButton.transition = Selectable.Transition.None;
+        backCoverButton.onClick.AddListener(() => flipRequested = true);
+
+        var lblGo = new GameObject("Label");
+        lblGo.transform.SetParent(go.transform, false);
+        backCoverLabel = lblGo.AddComponent<TextMeshProUGUI>();
+        backCoverLabel.alignment = TextAlignmentOptions.Center;
+        backCoverLabel.fontSize = 180;
+        backCoverLabel.fontStyle = FontStyles.Bold;
+        backCoverLabel.color = new Color(1f, 1f, 1f, 0.85f);
+        backCoverLabel.raycastTarget = false;
+        var lrt = lblGo.GetComponent<RectTransform>();
+        lrt.anchorMin = Vector2.zero; lrt.anchorMax = Vector2.one;
+        lrt.offsetMin = Vector2.zero; lrt.offsetMax = Vector2.zero;
+
+        go.SetActive(false);
+    }
+
+    private Vector2 fullPanelSize;
+    private bool fullPanelSizeKnown;
+
+    private void ApplyPanelSize(bool front)
+    {
+        if (cardBackground == null) return;
+        RectTransform rt = cardBackground.rectTransform;
+        if (rt.anchorMin != rt.anchorMax) return;           // stretched panels are left alone
+        if (!fullPanelSizeKnown) { fullPanelSize = rt.sizeDelta; fullPanelSizeKnown = true; }
+        Vector2 k = front ? new Vector2(1f - 2f * Mathf.Clamp(frontInset.x, 0f, 0.4f), 1f - 2f * Mathf.Clamp(frontInset.y, 0f, 0.4f)) : Vector2.one;
+        rt.sizeDelta = new Vector2(fullPanelSize.x * k.x, fullPanelSize.y * k.y);
+    }
+
+    private void RestorePanelColor()
+    {
+        if (cardBackground == null) return;
+        Color c = cardBackground.color;
+        if (c.a > 0.01f) return;
+        cardBackground.color = (currentCardDeck == CardDeck.Chance) ? chanceColor : eventColor;
+    }
+
+    private CardDeck currentCardDeck = CardDeck.Chance;
+    private bool currentBackHasArt;
+
+    private void SetupBackCover(CardData card)
+    {
+        EnsureBackCover();
+        if (backCover == null) return;
+        currentCardDeck = card.deck;
+        currentBackHasArt = card.cardBackArtwork != null;
+        ApplyPanelSize(false);                            // face-down: full size
+
+        backCover.transform.SetAsLastSibling();
+        if (card.cardBackArtwork != null)
+        {
+            backCover.sprite = card.cardBackArtwork;
+            backCover.color = Color.white;
+            backCover.preserveAspect = false;
+            // Face-down: show ONLY the card-back art, no coloured panel (yellow border) around it.
+            if (cardBackground != null) cardBackground.color = new Color(1f, 1f, 1f, 0f);
+            if (backCoverLabel != null) backCoverLabel.gameObject.SetActive(false);
+        }
+        else
+        {
+            Color baseCol = card.deck == CardDeck.Chance ? chanceColor : eventColor;
+            backCover.sprite = null;
+            backCover.color = new Color(baseCol.r * 0.55f, baseCol.g * 0.55f, baseCol.b * 0.55f, 1f);
+            if (backCoverLabel != null)
+            {
+                backCoverLabel.text = backText;
+                backCoverLabel.gameObject.SetActive(!string.IsNullOrEmpty(backText));
+            }
+        }
+        backCover.gameObject.SetActive(true);
+    }
+
+    private IEnumerator ShowSequenceRoutine(bool autoMode)
+    {
+        yield return PopCardRoutine();
+
+        RectTransform rt = cardBackground != null ? cardBackground.rectTransform : null;
+        if (useFlip && rt != null && backCover != null && backCover.gameObject.activeSelf)
+        {
+            // wait face-down (click to flip sooner)
+            float w = 0f;
+            flipRequested = autoMode;   // auto-closing cards (bots' cards) flip right away
+            while (!flipRequested && w < flipDelay) { w += Time.unscaledDeltaTime; yield return null; }
+
+            float half = Mathf.Max(0.05f, flipDuration * 0.5f);
+            float e = 0f;
+            while (e < half)
+            {
+                e += Time.unscaledDeltaTime;
+                float t = Mathf.Clamp01(e / half);
+                rt.localRotation = Quaternion.Euler(0f, Mathf.Lerp(0f, 90f, t * t), 0f);
+                yield return null;
+            }
+
+            backCover.gameObject.SetActive(false);   // now the front is visible
+            RestorePanelColor();                      // the yellow panel comes back behind the front face
+            if (currentBackHasArt) ApplyPanelSize(true);   // front = same size as the visible card back
+
+            e = 0f;
+            while (e < half)
+            {
+                e += Time.unscaledDeltaTime;
+                float t = Mathf.Clamp01(e / half);
+                float ease = 1f - (1f - t) * (1f - t);
+                rt.localRotation = Quaternion.Euler(0f, Mathf.Lerp(-90f, 0f, ease), 0f);
+                yield return null;
+            }
+            rt.localRotation = Quaternion.identity;
+        }
+
+        if (okButton != null && !autoMode) okButton.interactable = true;
+        popRoutine = null;
     }
 
     private IEnumerator PopCardRoutine()
@@ -258,8 +425,9 @@ public class CardEventUI : MonoBehaviour
 
         if (targetRt == null) yield break;
 
+        float startY = (useFlip && backCover != null && backCover.gameObject.activeSelf) ? 0f : 70f;
         targetRt.localScale = Vector3.one * 0.25f;
-        targetRt.localRotation = Quaternion.Euler(0f, 70f, -5f);
+        targetRt.localRotation = Quaternion.Euler(0f, startY, -5f);
 
         float elapsed = 0f;
         while (elapsed < popDuration)
@@ -272,7 +440,7 @@ public class CardEventUI : MonoBehaviour
             targetRt.localScale = Vector3.one * (Mathf.Lerp(0.25f, 1f, easeOut) + bounce);
             targetRt.localRotation = Quaternion.Euler(
                 0f,
-                Mathf.Lerp(70f, 0f, easeOut),
+                Mathf.Lerp(startY, 0f, easeOut),
                 Mathf.Lerp(-5f, 0f, easeOut)
             );
             yield return null;
@@ -280,7 +448,6 @@ public class CardEventUI : MonoBehaviour
 
         targetRt.localScale = Vector3.one;
         targetRt.localRotation = Quaternion.identity;
-        popRoutine = null;
     }
 
     private IEnumerator AutoDismissAfter(float seconds)

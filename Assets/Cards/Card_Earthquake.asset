@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9a47b885de18ef04982048002d37a18c, type: 3}
+  m_Name: Card_Earthquake
+  m_EditorClassIdentifier: Assembly-CSharp::CardData
+  deck: 1
+  title: Earthquake
+  cardArtwork: {fileID: 3502797719933506757, guid: 68c46437c71e2e9498a8e23d52c1733b, type: 3}
+  cardBackArtwork: {fileID: 6403796928805454251, guid: 1b5b869269b6b8141bb5d2dfbf265472, type: 3}
+  vfxKey: quake
+  message: An earthquake hits! Every other player's buildings drop 1 level. Players with no buildings pay 300 IP.
+  weight: 17
+  effects:
+  - type: 10
+    value: 0
+    value2: 0
+    customKey: quake

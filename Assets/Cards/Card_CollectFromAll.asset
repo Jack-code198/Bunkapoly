@@ -13,10 +13,14 @@ MonoBehaviour:
   m_Name: Card_CollectFromAll
   m_EditorClassIdentifier: Assembly-CSharp::CardData
   deck: 1
-  title: Community Chest
+  title: Collect From All
+  cardArtwork: {fileID: -7398268272872696920, guid: 95f0f5c7ec32d8d48a27386524573b10, type: 3}
+  cardBackArtwork: {fileID: 6403796928805454251, guid: 1b5b869269b6b8141bb5d2dfbf265472, type: 3}
+  vfxKey: 
   message: It is your birthday! Collect 25 IP from every player.
-  weight: 1
+  weight: 8
   effects:
   - type: 6
     value: 25
+    value2: 0
     customKey: 

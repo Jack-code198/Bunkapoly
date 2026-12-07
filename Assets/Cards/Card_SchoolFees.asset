@@ -13,10 +13,14 @@ MonoBehaviour:
   m_Name: Card_SchoolFees
   m_EditorClassIdentifier: Assembly-CSharp::CardData
   deck: 1
-  title: Community Chest
+  title: School Fees
+  cardArtwork: {fileID: -8614049305927842326, guid: 480cd6973066c0a48b701c3bdeaad54e, type: 3}
+  cardBackArtwork: {fileID: 6403796928805454251, guid: 1b5b869269b6b8141bb5d2dfbf265472, type: 3}
+  vfxKey: 
   message: Pay school fees.
-  weight: 1
+  weight: 7
   effects:
   - type: 0
     value: -50
+    value2: 0
     customKey: 

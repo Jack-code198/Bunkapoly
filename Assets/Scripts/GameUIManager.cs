@@ -143,7 +143,10 @@ public class GameUIManager : MonoBehaviour
             string marker = "";
             if (pc.isBankrupt) marker = " [OUT]";
             else if (gs != null && gs.CurrentSeat == pc.playerID && !gs.GameEnded) marker = " <";
-            txt.text = $"{pc.playerName}: {pc.currentIP} IP{marker}";
+            if (!pc.isBankrupt && pc.currentIP <= 0)
+                txt.text = $"<color=#FF6B6B>{pc.playerName}: {pc.currentIP} IP (DEBT){marker}</color>";   // 0 or below: must recover before their next turn
+            else
+                txt.text = $"{pc.playerName}: {pc.currentIP} IP{marker}";
 
             Sprite sp = null;
             if (TradeManager.Instance != null) sp = TradeManager.Instance.GetPlayerAvatar(pc);

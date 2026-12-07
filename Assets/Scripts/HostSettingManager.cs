@@ -22,7 +22,6 @@ public class HostSettingManager : MonoBehaviour
     public static HostSettingManager Instance { get; private set; }
 
     [Header("Room Code & Connection UI")]
-    public TMP_InputField customRoomCodeInput;
     public TMP_InputField joinCodeInput;
     public TextMeshProUGUI statusText;
     public Button startHostButton;
@@ -75,7 +74,7 @@ public class HostSettingManager : MonoBehaviour
     public TMP_InputField startingIpInput;
     public Slider rollTimeSlider;
     public TMP_Dropdown startingIPDropdown;
-    public int defaultStartingIP = 2050;
+    public int defaultStartingIP = 2050;   // also the minimum: Starting IP can never be lower than MatchSessionData.MinStartingIP
     public int defaultRollTimeSeconds = 60;
     public int maxPlayers = 4;
 
@@ -154,7 +153,7 @@ public class HostSettingManager : MonoBehaviour
         runner = runnerGo.AddComponent<HostSettingRunner>();
         runner.owner = this;
 
-        StartingIP = MatchSessionData.StartingIP > 0 ? MatchSessionData.StartingIP : defaultStartingIP;
+        StartingIP = Mathf.Max(MatchSessionData.MinStartingIP, MatchSessionData.StartingIP > 0 ? MatchSessionData.StartingIP : defaultStartingIP);
         RollTimeSeconds = MatchSessionData.RollTimeLimit > 0 ? Mathf.RoundToInt(MatchSessionData.RollTimeLimit) : defaultRollTimeSeconds;
 
         if (approvalPanel == null)
@@ -241,6 +240,15 @@ public class HostSettingManager : MonoBehaviour
             leaveButton.onClick.AddListener(LeaveRoom);
         }
 
+        if (startingIpInput != null)
+        {
+            // Too-low values are NOT silently corrected: the status text tells the player and Save & Close refuses.
+            startingIpInput.onEndEdit.RemoveAllListeners();
+            startingIpInput.onEndEdit.AddListener(_ => ValidateStartingIpUI());
+            startingIpInput.onValueChanged.RemoveAllListeners();
+            startingIpInput.onValueChanged.AddListener(_ => ClearStartingIpErrorIfValid());
+        }
+
         if (startingIPDropdown != null)
         {
             startingIPDropdown.onValueChanged.RemoveAllListeners();
@@ -306,7 +314,7 @@ public class HostSettingManager : MonoBehaviour
     {
         ReadAllSettings();
         BindNetworkCallbacks();
-        SetStatus("Ready. Enter a custom room code to Host, or click Join Room.");
+        SetStatus("Ready. Click Host to get a room code, or click Join Room.");
     }
 
     private void OnApplicationQuit()
@@ -820,8 +828,9 @@ public class HostSettingManager : MonoBehaviour
     {
         if (startingIpInput != null && int.TryParse(startingIpInput.text.Trim(), out int inputIp) && inputIp > 0)
         {
-            StartingIP = inputIp;
-            MatchSessionData.StartingIP = inputIp;
+            int clamped = Mathf.Max(MatchSessionData.MinStartingIP, inputIp);
+            StartingIP = clamped;
+            MatchSessionData.StartingIP = clamped;
         }
         else if (startingIPDropdown != null && startingIPDropdown.options != null && startingIPDropdown.options.Count > 0)
         {
@@ -833,17 +842,18 @@ public class HostSettingManager : MonoBehaviour
             }
             if (int.TryParse(digitsOnly, out int parsed) && parsed > 0)
             {
+                parsed = Mathf.Max(MatchSessionData.MinStartingIP, parsed);
                 StartingIP = parsed;
                 MatchSessionData.StartingIP = parsed;
             }
         }
         else if (MatchSessionData.StartingIP > 0)
         {
-            StartingIP = MatchSessionData.StartingIP;
+            StartingIP = Mathf.Max(MatchSessionData.MinStartingIP, MatchSessionData.StartingIP);
         }
         else
         {
-            StartingIP = defaultStartingIP;
+            StartingIP = Mathf.Max(MatchSessionData.MinStartingIP, defaultStartingIP);
         }
 
         if (rollTimeSlider != null)
@@ -858,11 +868,6 @@ public class HostSettingManager : MonoBehaviour
         else
         {
             RollTimeSeconds = defaultRollTimeSeconds;
-        }
-
-        if (customRoomCodeInput != null && !string.IsNullOrWhiteSpace(customRoomCodeInput.text))
-        {
-            CustomRoomCode = customRoomCodeInput.text.Trim().ToUpperInvariant();
         }
     }
 
@@ -968,8 +973,7 @@ public class HostSettingManager : MonoBehaviour
                 : "Host";
             MatchSessionData.PlayerName = hostName;
 
-            string rawCustomCode = customRoomCodeInput != null ? customRoomCodeInput.text.Trim().ToUpperInvariant() : "";
-            CustomRoomCode = rawCustomCode;
+            CustomRoomCode = "";   // custom codes were removed: the Relay join code is the room code
 
             SetStatus("Initializing Relay & starting Host...");
 
@@ -1002,58 +1006,9 @@ public class HostSettingManager : MonoBehaviour
             // Default is 10 s: a guest waiting for the host's manual Approve click would be kicked before the host can react.
             nm.NetworkConfig.ClientConnectionBufferTimeout = Mathf.Max(10, Mathf.RoundToInt(joinWaitSeconds));
 
-            if (!string.IsNullOrEmpty(CustomRoomCode))
-            {
-                if (CustomRoomCode.Length < 3 || CustomRoomCode.Length > 16)
-                {
-                    SetStatus("Custom room code must be 3-16 characters.");
-                    return;
-                }
-
-                // Remove every lobby this player left behind (crashed / stopped sessions) so the code is free.
-                SetStatus("Registering room code...");
-                try { await WithTimeout(CleanupMyLobbiesAsync(), 12000, "Lobby cleanup"); }
-                catch (Exception ce) { Debug.LogWarning($"[HostSettingManager] {ce.Message}"); }
-
-                // Refuse a code that is already taken
-                string existing = await ResolveCustomRoomCodeToRelayCodeAsync(CustomRoomCode);
-                if (!string.IsNullOrEmpty(existing) && await DeleteMyStaleLobbyWithCodeAsync(CustomRoomCode))
-                    existing = await ResolveCustomRoomCodeToRelayCodeAsync(CustomRoomCode);
-                if (!string.IsNullOrEmpty(existing))
-                {
-                    SetStatus($"Room code '{CustomRoomCode}' is already in use. Pick another one.");
-                    return;
-                }
-
-                try
-                {
-                    CreateLobbyOptions options = new CreateLobbyOptions
-                    {
-                        IsPrivate = false,
-                        Data = new Dictionary<string, DataObject>
-                        {
-                            { "customRoomCode", new DataObject(DataObject.VisibilityOptions.Public, CustomRoomCode, DataObject.IndexOptions.S1) },
-                            { "relayJoinCode", new DataObject(DataObject.VisibilityOptions.Public, relayJoinCode, DataObject.IndexOptions.S2) }
-                        }
-                    };
-
-                    Lobby createdLobby = await WithTimeout(LobbyService.Instance.CreateLobbyAsync(
-                        $"Room_{CustomRoomCode}",
-                        Mathf.Max(1, allowedHumans),
-                        options
-                    ), 20000, "Creating the room");
-                    hostedLobbyId = createdLobby.Id;
-
-                    _ = LobbyHeartbeatLoopAsync(hostedLobbyId);
-                }
-                catch (Exception lobbyEx)
-                {
-                    // Custom code can't work without the lobby entry: fall back to the relay code and say so.
-                    Debug.LogWarning($"[HostSettingManager] Lobby register failed: {lobbyEx.Message}");
-                    CustomRoomCode = "";
-                    SetStatus("Custom code unavailable (lobby service error). Use the Relay code instead.");
-                }
-            }
+            // Clear lobbies this player left behind (crashed / stopped sessions).
+            try { await WithTimeout(CleanupMyLobbiesAsync(), 12000, "Lobby cleanup"); }
+            catch (Exception ce) { Debug.LogWarning($"[HostSettingManager] {ce.Message}"); }
 
             // Every room gets a lobby (even without a custom code): guests join it as members, which is what lets
             // them pick a new host if this one leaves during the match.
@@ -1090,14 +1045,7 @@ public class HostSettingManager : MonoBehaviour
             clientNames[nm.LocalClientId] = hostName;
             RoomPlayerState.RegisterKnownName(nm.LocalClientId, hostName);
 
-            if (!string.IsNullOrEmpty(CustomRoomCode))
-            {
-                SetStatus($"Host Active ({allowedHumans}P + {BotCount}B) | Custom Code: {CustomRoomCode} | Relay Code: {RelayJoinCode}");
-            }
-            else
-            {
-                SetStatus($"Host Active ({allowedHumans}P + {BotCount}B) | Room Code: {RelayJoinCode}");
-            }
+            SetStatus($"Host Active ({allowedHumans}P + {BotCount}B) | Room Code: {RelayJoinCode}");
 
             // The host's lobby panel is NOT opened here: it appears only after the host presses Play on a map
             // (PrepareSceneForHostStart). Until then the host stays on the map selection screen.
@@ -1570,6 +1518,31 @@ public class HostSettingManager : MonoBehaviour
             joinStatusText.text = msg;
         }
         SetStatus(msg);
+    }
+
+    public static string StartingIpTooLowMessage => $"Starting IP too low, need at least {MatchSessionData.MinStartingIP} IP";
+
+    /// <summary>Shows a message in the lobby status text (used by the Host Settings popup).</summary>
+    public void ShowMessage(string msg) { SetStatus(msg); }
+
+    private bool StartingIpTextIsValid()
+    {
+        if (startingIpInput == null) return true;
+        return int.TryParse(startingIpInput.text.Trim(), out int v) && v >= MatchSessionData.MinStartingIP;
+    }
+
+    /// <summary>Returns false (and writes the warning into the status text) when Starting IP is below the minimum.</summary>
+    public bool ValidateStartingIpUI()
+    {
+        if (StartingIpTextIsValid()) { ClearStartingIpErrorIfValid(); return true; }
+        SetStatus(StartingIpTooLowMessage);
+        return false;
+    }
+
+    public void ClearStartingIpErrorIfValid()
+    {
+        if (statusText != null && statusText.text == StartingIpTooLowMessage && StartingIpTextIsValid())
+            SetStatus("Ready. Click Host to get a room code, or click Join Room.");
     }
 
     private void SetStatus(string msg)

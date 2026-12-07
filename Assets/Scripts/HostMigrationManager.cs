@@ -82,6 +82,16 @@ public class HostMigrationManager : MonoBehaviour
         else overlayHideAt = -1f;
     }
 
+    public string CurrentLobbyId => lobbyId ?? "";
+
+    /// <summary>A guest that has not found the room lobby by itself joins it with the id the host sent through the game state.</summary>
+    public void EnsureMembership(string id)
+    {
+        if (string.IsNullOrEmpty(id) || iAmLobbyHost || !string.IsNullOrEmpty(lobbyId) || Migrating) return;
+        Debug.Log("[HostMigration] Got the room lobby id from the host; joining the lobby.");
+        _ = JoinLobbyAsync(id);
+    }
+
     public static string NameOfClient(ulong id) => clientNames.TryGetValue(id, out string n) ? n : "";
 
     // ------------------------------------------------------------------
@@ -95,7 +105,7 @@ public class HostMigrationManager : MonoBehaviour
         iAmLobbyHost = true;
         if (heartbeat != null) StopCoroutine(heartbeat);
         heartbeat = StartCoroutine(HeartbeatLoop(id));
-        _ = LockLobbyAsync(id);
+        _ = LockLobbyLaterAsync(id, 45);
     }
 
     /// <summary>Guest: after the host approved me, become a member of the room's lobby too (needed to find a new host later).</summary>
@@ -119,8 +129,12 @@ public class HostMigrationManager : MonoBehaviour
         _ = JoinLobbyAsync(pendingJoinLobbyId);
     }
 
+    private bool joiningLobby;
+
     private async Task JoinLobbyAsync(string id)
     {
+        if (joiningLobby || (!string.IsNullOrEmpty(lobbyId) && lobbyId == id)) return;
+        joiningLobby = true;
         try
         {
             for (int attempt = 0; attempt < 3; attempt++)
@@ -144,6 +158,7 @@ public class HostMigrationManager : MonoBehaviour
         {
             Debug.LogWarning($"[HostMigration] Could not join the room lobby: {e.Message}. Host migration will not be available.");
         }
+        finally { joiningLobby = false; }
     }
 
     private IEnumerator HeartbeatLoop(string id)
@@ -162,6 +177,13 @@ public class HostMigrationManager : MonoBehaviour
     {
         try { await LobbyService.Instance.SendHeartbeatPingAsync(id); }
         catch (Exception e) { Debug.LogWarning($"[HostMigration] Heartbeat failed: {e.Message}"); }
+    }
+
+    /// <summary>Locks the room lobby a while after the match started, so every guest has time to join it first.</summary>
+    private static async Task LockLobbyLaterAsync(string id, int seconds)
+    {
+        await Task.Delay(seconds * 1000);
+        await LockLobbyAsync(id);
     }
 
     private static async Task LockLobbyAsync(string id)
@@ -418,6 +440,8 @@ public class HostMigrationManager : MonoBehaviour
             heartbeat = StartCoroutine(HeartbeatLoop(newLobbyId));
         }
         else lobbyId = "";
+
+        if (NetworkGameState.Instance != null) NetworkGameState.Instance.ServerPublishRoomLobby();
 
         Debug.Log($"[HostMigration] I am the new host. Relay code {joinCode}, generation {gen}.");
     }

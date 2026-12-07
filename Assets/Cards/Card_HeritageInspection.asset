@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9a47b885de18ef04982048002d37a18c, type: 3}
+  m_Name: Card_HeritageInspection
+  m_EditorClassIdentifier: Assembly-CSharp::CardData
+  deck: 0
+  title: Heritage Inspection
+  cardArtwork: {fileID: -7669310155490724351, guid: d985a859710fa1042b6695f9042d109b, type: 3}
+  cardBackArtwork: {fileID: -5443952875152149016, guid: 9476f95ef7580f84db665db6c5185e1c, type: 3}
+  vfxKey: 
+  message: Your site is under review! Go directly to Heritage Inspection. Do not pass START.
+  weight: 1
+  effects:
+  - type: 3
+    value: 0
+    value2: 0
+    customKey: 

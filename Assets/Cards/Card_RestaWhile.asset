@@ -13,10 +13,14 @@ MonoBehaviour:
   m_Name: Card_RestaWhile
   m_EditorClassIdentifier: Assembly-CSharp::CardData
   deck: 1
-  title: Community Chest
+  title: Rest a While
+  cardArtwork: {fileID: 6877930360254360483, guid: 3f699a57bd99ca64da85fa417de9606e, type: 3}
+  cardBackArtwork: {fileID: 6403796928805454251, guid: 1b5b869269b6b8141bb5d2dfbf265472, type: 3}
+  vfxKey: 
   message: Take a rest. Skip your next turn.
-  weight: 1
+  weight: 7
   effects:
   - type: 5
     value: 0
+    value2: 0
     customKey: 

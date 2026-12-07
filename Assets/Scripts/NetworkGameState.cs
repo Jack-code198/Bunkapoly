@@ -38,6 +38,11 @@ public struct SeatDyn : INetworkSerializable, IEquatable<SeatDyn>
     public int jailCards;
     public bool bankrupt;
     public bool skipNext;
+    // Snapshot taken when a player is eliminated (their tiles are released, so the scoreboard needs this).
+    public int finalDistricts;
+    public int finalBuilt;
+    public int finalLv3;
+    public int finalZones;
 
     public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter
     {
@@ -46,10 +51,15 @@ public struct SeatDyn : INetworkSerializable, IEquatable<SeatDyn>
         s.SerializeValue(ref jailCards);
         s.SerializeValue(ref bankrupt);
         s.SerializeValue(ref skipNext);
+        s.SerializeValue(ref finalDistricts);
+        s.SerializeValue(ref finalBuilt);
+        s.SerializeValue(ref finalLv3);
+        s.SerializeValue(ref finalZones);
     }
 
     public bool Equals(SeatDyn o) =>
-        ip == o.ip && tileIndex == o.tileIndex && jailCards == o.jailCards && bankrupt == o.bankrupt && skipNext == o.skipNext;
+        ip == o.ip && tileIndex == o.tileIndex && jailCards == o.jailCards && bankrupt == o.bankrupt && skipNext == o.skipNext
+        && finalDistricts == o.finalDistricts && finalBuilt == o.finalBuilt && finalLv3 == o.finalLv3 && finalZones == o.finalZones;
 }
 
 public struct TileDyn : INetworkSerializable, IEquatable<TileDyn>
@@ -181,6 +191,8 @@ public class NetworkGameState : NetworkBehaviour
 
     [Header("Server Timeouts (seconds)")]
     public float promptTimeout = 45f;
+    [Tooltip("Info-only popups (rent paid, your own tile, corner info ...): closed automatically after this many seconds if the player does not press the button, so the turn never gets stuck.")]
+    public float infoPromptTimeout = 8f;
     public float cardTimeout = 60f;
     public float rollingTimeout = 25f;
     public int botTradeOfferCap = 8;
@@ -197,6 +209,8 @@ public class NetworkGameState : NetworkBehaviour
     private readonly NetworkVariable<int> rollLimit = new NetworkVariable<int>(60);
     private readonly NetworkVariable<int> winnerSeat = new NetworkVariable<int>(-2);
     private readonly NetworkVariable<bool> gameEnded = new NetworkVariable<bool>(false);
+    /// <summary>The room's Lobby id, sent by the host so every guest can join the lobby (needed for host migration) without relying on a search.</summary>
+    private readonly NetworkVariable<FixedString64Bytes> roomLobbyId = new NetworkVariable<FixedString64Bytes>(default);
 
     public int CurrentSeat => currentSeat.Value;
     public int Phase => phase.Value;
@@ -245,6 +259,15 @@ public class NetworkGameState : NetworkBehaviour
     private int[] cardTypes = new int[0];
     private int[] cardValues = new int[0];
     private string cardKeys = "";
+    private int[] cardValues2 = new int[0];
+    private string cardVfx = "";
+
+    // ---- card events: extra turn / fog ----
+    private bool extraTurnPending;
+    private int devForceLandSeat = -1;   // test only: set by DevCommandRpc mode 11
+    private int devForceLandTile = -1;
+    private int fogUntilTurn = -1;
+    private bool fogShown;
 
     // =================================================================
     //  Lifecycle
@@ -273,10 +296,15 @@ public class NetworkGameState : NetworkBehaviour
         turnDirty = true;
 
         if (!IsServer && NetworkManager != null)
+        {
             NetworkManager.OnClientDisconnectCallback += OnLostHost;
+            roomLobbyId.OnValueChanged += OnRoomLobbyChanged;
+            if (roomLobbyId.Value.Length > 0) HostMigrationManager.Ensure().EnsureMembership(roomLobbyId.Value.ToString());
+        }
 
         if (IsServer)
         {
+            ServerPublishRoomLobby();
             NetworkManager.OnClientDisconnectCallback += OnClientGone;
             if (NetworkManager.SceneManager != null)
                 NetworkManager.SceneManager.OnLoadEventCompleted += OnSceneLoadCompleted;
@@ -295,7 +323,10 @@ public class NetworkGameState : NetworkBehaviour
         turnCounter.OnValueChanged -= OnTurnVarChanged;
 
         if (!IsServer && NetworkManager != null)
+        {
             NetworkManager.OnClientDisconnectCallback -= OnLostHost;
+            roomLobbyId.OnValueChanged -= OnRoomLobbyChanged;
+        }
 
         if (IsServer && NetworkManager != null)
         {
@@ -303,6 +334,10 @@ public class NetworkGameState : NetworkBehaviour
             if (NetworkManager.SceneManager != null)
                 NetworkManager.SceneManager.OnLoadEventCompleted -= OnSceneLoadCompleted;
         }
+
+        fogUntilTurn = -1;
+        fogShown = false;
+        BoardFogOverlay.Set(false, 0);
 
         if (Instance == this) Instance = null;
     }
@@ -317,6 +352,13 @@ public class NetworkGameState : NetworkBehaviour
             ApplyAll();
         }
 
+        bool fogged = fogUntilTurn > turnCounter.Value && !gameEnded.Value;
+        if (fogged || fogged != fogShown)
+        {
+            fogShown = fogged;
+            BoardFogOverlay.Set(fogged, fogUntilTurn - turnCounter.Value);
+        }
+
         if (turnDirty)
         {
             turnDirty = false;
@@ -328,6 +370,19 @@ public class NetworkGameState : NetworkBehaviour
             uiDirty = false;
             RefreshUI();
         }
+    }
+
+    private void OnRoomLobbyChanged(FixedString64Bytes oldV, FixedString64Bytes newV)
+    {
+        if (newV.Length > 0) HostMigrationManager.Ensure().EnsureMembership(newV.ToString());
+    }
+
+    /// <summary>Server: tell every guest which lobby belongs to this room. Called at start and again after a host migration.</summary>
+    public void ServerPublishRoomLobby()
+    {
+        if (!IsServer) return;
+        string id = HostMigrationManager.Instance != null ? HostMigrationManager.Instance.CurrentLobbyId : "";
+        roomLobbyId.Value = new FixedString64Bytes(id ?? "");
     }
 
     /// <summary>Guest side: the host closed the game / left / connection died. Nobody can host on, so go back to the menu.</summary>
@@ -458,6 +513,33 @@ public class NetworkGameState : NetworkBehaviour
         return any;
     }
 
+    /// <summary>Districts owned / buildings built / Lv.3 buildings. For an eliminated player returns the snapshot taken when they went out.</summary>
+    public void CountOwned(int seat, out int districts, out int built, out int lv3)
+    {
+        districts = built = lv3 = 0;
+        if (seat >= 0 && seat < seatDyn.Count && seatDyn[seat].bankrupt && seatDyn[seat].finalDistricts > 0)
+        {
+            districts = seatDyn[seat].finalDistricts; built = seatDyn[seat].finalBuilt; lv3 = seatDyn[seat].finalLv3;
+            return;
+        }
+        foreach (TileData t in TileData.All)
+        {
+            if (t == null || t.tileType != TileType.CulturalBuilding || t.boardIndex < 0) continue;
+            if (OwnerSeatOf(t.boardIndex) != seat) continue;
+            districts++;
+            int lv = LevelOf(t.boardIndex);
+            if (lv >= 1) built++;
+            if (lv >= 3) lv3++;
+        }
+    }
+
+    /// <summary>Full zones for the scoreboard (snapshot for eliminated players).</summary>
+    public int ScoreboardZones(int seat)
+    {
+        if (seat >= 0 && seat < seatDyn.Count && seatDyn[seat].bankrupt && seatDyn[seat].finalDistricts > 0) return seatDyn[seat].finalZones;
+        return CountCompletedZones(seat);
+    }
+
     public int CountCompletedZones(int seat)
     {
         HashSet<string> zones = new HashSet<string>();
@@ -525,6 +607,19 @@ public class NetworkGameState : NetworkBehaviour
     public void RequestBuild(TileData tile)
     {
         if (tile != null && tile.boardIndex >= 0) BuildTileRpc(tile.boardIndex);
+    }
+
+    public void RequestSellBuilding(TileData tile)
+    {
+        if (tile != null && tile.boardIndex >= 0) SellBuildingRpc(tile.boardIndex);
+    }
+
+    /// <summary>IP you get back for selling the top level of this tile (0 if there is no building).</summary>
+    public int SellValueOf(TileData t)
+    {
+        if (t == null || t.buildingLevel < 1) return 0;
+        int cost = t.buildingLevel == 1 ? t.upgradeCostLv1 : t.buildingLevel == 2 ? t.upgradeCostLv2 : t.upgradeCostLv3;
+        return Mathf.Max(1, Mathf.RoundToInt(cost * Mathf.Clamp01(sellRefundPercent)));
     }
 
     public void RequestPropose(int toSeat, int giveIP, int askIP, List<TileData> giveTiles, List<TileData> askTiles, int replaceOfferId = 0)
@@ -803,7 +898,13 @@ public class NetworkGameState : NetworkBehaviour
         rollLimit.Value = Mathf.Max(10, Mathf.RoundToInt(MatchSessionData.RollTimeLimit));
 
         yield return new WaitForSeconds(0.8f);
-        ServerBeginTurn(0);
+
+        // The FIRST roller is random (the host does not automatically start); after that the turns follow the seat order.
+        turnOrder.Clear();
+        debtSinceTurn.Clear();
+        int first = seats.Count > 0 ? UnityEngine.Random.Range(0, seats.Count) : 0;
+        NotifyAllRpc($"{GetSeatName(first)} rolls first!");
+        ServerBeginTurn(first);
     }
 
     /// <summary>New host after a host migration: rebuild seats / money / tiles from the last snapshot and go on.</summary>
@@ -912,7 +1013,7 @@ public class NetworkGameState : NetworkBehaviour
         seats.Clear();
         seatDyn.Clear();
 
-        int startIP = Mathf.Max(100, MatchSessionData.StartingIP);
+        int startIP = Mathf.Max(MatchSessionData.MinStartingIP, MatchSessionData.StartingIP);
 
         for (int i = 0; i < humans.Count; i++)
         {
@@ -992,6 +1093,7 @@ public class NetworkGameState : NetworkBehaviour
 
         if (promptOpen && promptSeat == seat) promptOpen = false;
         if (cardOpen && cardSeat == seat) cardOpen = false;
+        if (stealOpen && stealSeat == seat) stealOpen = false;
 
         if (seat == currentSeat.Value)
         {
@@ -1034,39 +1136,108 @@ public class NetworkGameState : NetworkBehaviour
         tileDyn[i] = d;
     }
 
+    /// <summary>Dev test only: while true nobody can win, so you can test with K / G (all zones) without the game ending.</summary>
+    private bool devSuppressWin;
+
     public void ServerCheckStatus()
     {
         if (!IsServer || gameEnded.Value || seats.Count == 0) return;
 
-        for (int s = 0; s < seatDyn.Count; s++)
-        {
-            if (!seatDyn[s].bankrupt && seatDyn[s].ip <= 0)
-            {
-                ServerEliminate(s, "Bankrupt (0 IP)");
-                if (gameEnded.Value) return;
-            }
-        }
+        // IP may go to 0 or below: that is only DEBT now. The player is eliminated if they have not climbed back above 0 IP
+        // (selling buildings / trading) by the start of their next turn, see ServerBeginTurn.
+        DebtUpdateAll();
+        if (gameEnded.Value) return;
 
-        int winIP = PlayerActionsAndTabUI.Instance != null ? PlayerActionsAndTabUI.Instance.targetWinIP : 4000;
-        int winZones = PlayerActionsAndTabUI.Instance != null ? PlayerActionsAndTabUI.Instance.targetWinDistricts : 2;
-        int winLv3 = PlayerActionsAndTabUI.Instance != null ? PlayerActionsAndTabUI.Instance.targetWinMaxLevelBuildings : 4;
+        if (devSuppressWin) return;
 
+        PlayerActionsAndTabUI ui = PlayerActionsAndTabUI.Instance;
+        int winZones = ui != null ? ui.winZonesRequired : 3;
+        int winLv3 = ui != null ? ui.winLv3Required : 1;
+
+        // WIN = enough complete zones AND at least N top-level (Lv.3) buildings. Both are needed, so nobody can
+        // win by chasing only the easiest goal, and selling buildings can never win the game.
         for (int s = 0; s < seatDyn.Count; s++)
         {
             if (seatDyn[s].bankrupt) continue;
-
-            List<string> reasons = new List<string>();
-            if (seatDyn[s].ip >= winIP) reasons.Add($"Reached {seatDyn[s].ip:N0} IP (Goal: {winIP:N0})");
             int zones = CountCompletedZones(s);
-            if (zones >= winZones) reasons.Add($"Full Zones {zones}/{winZones}");
             int lv3 = CountLevel3(s);
-            if (lv3 >= winLv3) reasons.Add($"Lv.3 Buildings {lv3}/{winLv3}");
-
-            if (reasons.Count > 0)
+            if (zones >= winZones && lv3 >= winLv3)
             {
-                ServerFinish(s, string.Join(" | ", reasons));
+                ServerFinish(s, $"Full Zones {zones}/{winZones} + Lv.3 Buildings {lv3}/{winLv3}");
                 return;
             }
+        }
+    }
+
+    // =================================================================
+    //  DEBT : IP can go to 0 or below. Climb back above 0 before your next turn (sell buildings / trade) or you are out.
+    // =================================================================
+    private readonly Dictionary<int, int> debtSinceTurn = new Dictionary<int, int>();
+
+    private int AliveCount()
+    {
+        int c = 0;
+        for (int s = 0; s < seatDyn.Count; s++) if (!seatDyn[s].bankrupt) c++;
+        return c;
+    }
+
+    public bool IsInDebt(int seat) => seat >= 0 && seat < seatDyn.Count && !seatDyn[seat].bankrupt && seatDyn[seat].ip <= 0;
+
+    /// <summary>Starts / ends the debt state of every seat after any IP change, and announces it.</summary>
+    private void DebtUpdateAll()
+    {
+        if (!IsServer) return;
+        for (int s = 0; s < seatDyn.Count; s++)
+        {
+            if (seatDyn[s].bankrupt) { debtSinceTurn.Remove(s); continue; }
+
+            bool inDebt = seatDyn[s].ip <= 0;
+            bool tracked = debtSinceTurn.ContainsKey(s);
+
+            if (inDebt && !tracked)
+            {
+                debtSinceTurn[s] = turnCounter.Value;
+                if (IsBot(s)) ServerBotRecoverFromDebt(s);                    // bots sell buildings straight away
+                if (seatDyn[s].ip > 0) { debtSinceTurn.Remove(s); continue; }  // ... and may climb out at once
+
+                string nm = GetSeatName(s);
+                NotifyAllRpc($"{nm} is in debt!");
+                FeedRpc(0, $"{nm} is in debt ({seatDyn[s].ip} IP).", "", "", 0, 0);
+                NotifyTo(s, "IN DEBT! Sell or trade to get above 0 IP");
+            }
+            else if (!inDebt && tracked)
+            {
+                debtSinceTurn.Remove(s);
+                NotifyAllRpc($"{GetSeatName(s)} is back above 0 IP.");
+                FeedRpc(0, $"{GetSeatName(s)} paid off the debt.", "", "", 0, 0);
+            }
+        }
+    }
+
+    /// <summary>A bot in debt sells building levels (most valuable first) until it is above 0 IP again.</summary>
+    private void ServerBotRecoverFromDebt(int seat)
+    {
+        int guard = 40;
+        while (seat >= 0 && seat < seatDyn.Count && seatDyn[seat].ip <= 0 && guard-- > 0)
+        {
+            int best = -1, bestRefund = 0;
+            foreach (int b in BuiltTilesOf(seat))
+            {
+                TileData t = TileAt(b);
+                if (t == null) continue;
+                int lv = LevelOf(b);
+                int cost = lv == 1 ? t.upgradeCostLv1 : lv == 2 ? t.upgradeCostLv2 : t.upgradeCostLv3;
+                int refund = Mathf.Max(1, Mathf.RoundToInt(cost * Mathf.Clamp01(sellRefundPercent)));
+                if (refund > bestRefund) { best = b; bestRefund = refund; }
+            }
+            if (best < 0) break;   // nothing left to sell
+
+            TileData bt = TileAt(best);
+            int newLv = LevelOf(best) - 1;
+            ServerSetTile(best, seat, newLv);
+            ServerAddIP(seat, bestRefund);
+            string tn = bt != null && !string.IsNullOrEmpty(bt.tileName) ? bt.tileName : $"Tile {best}";
+            FeedRpc(0, $"{GetSeatName(seat)} sold a building on {tn} (now Lv.{newLv}) +{bestRefund} IP to pay its debt.", "", "", 0, 0);
         }
     }
 
@@ -1074,7 +1245,15 @@ public class NetworkGameState : NetworkBehaviour
     {
         if (!IsServer || seat < 0 || seat >= seatDyn.Count || seatDyn[seat].bankrupt) return;
 
-        ServerSetDyn(seat, d => { d.bankrupt = true; d.ip = 0; d.skipNext = false; return d; });
+        // remember what this player owned BEFORE the tiles are released, for the final scoreboard
+        CountOwned(seat, out int snapDistricts, out int snapBuilt, out int snapLv3);
+        int snapZones = CountCompletedZones(seat);
+        ServerSetDyn(seat, d =>
+        {
+            d.bankrupt = true; d.ip = 0; d.skipNext = false;
+            d.finalDistricts = snapDistricts; d.finalBuilt = snapBuilt; d.finalLv3 = snapLv3; d.finalZones = snapZones;
+            return d;
+        });
         if (seat == currentSeat.Value) doublesStreak = 0;
 
         for (int i = 0; i < tileDyn.Count; i++)
@@ -1086,6 +1265,7 @@ public class NetworkGameState : NetworkBehaviour
 
         if (promptOpen && promptSeat == seat) promptOpen = false;
         if (cardOpen && cardSeat == seat) cardOpen = false;
+        if (stealOpen && stealSeat == seat) stealOpen = false;
 
         int alive = 0, last = -1;
         for (int s = 0; s < seatDyn.Count; s++)
@@ -1101,7 +1281,7 @@ public class NetworkGameState : NetworkBehaviour
         {
             turnToken++;
             StopTurnRoutines();
-            StartCoroutine(DelayedBeginTurn(seat + 1, 1.0f, turnToken));
+            StartCoroutine(DelayedBeginTurn(OrderNext(seat), 1.0f, turnToken));
         }
     }
 
@@ -1119,13 +1299,35 @@ public class NetworkGameState : NetworkBehaviour
     // =================================================================
     //  SERVER : turn state machine
     // =================================================================
+    // ---- turn order (random at match start; seats keep their colours / spawn spots) ----
+    private readonly List<int> turnOrder = new List<int>();
+
+    private void EnsureTurnOrder()
+    {
+        if (turnOrder.Count == seats.Count) return;
+        turnOrder.Clear();
+        for (int i = 0; i < seats.Count; i++) turnOrder.Add(i);
+    }
+
+    /// <summary>The seat that plays after 'seat' in the turn order (bankrupt seats are skipped later by NextAliveSeat).</summary>
+    private int OrderNext(int seat)
+    {
+        EnsureTurnOrder();
+        if (turnOrder.Count == 0) return seat + 1;
+        int p = turnOrder.IndexOf(seat);
+        return turnOrder[(p + 1 + turnOrder.Count) % turnOrder.Count];
+    }
+
+    /// <summary>First alive seat in turn order, starting at seat 'from' (inclusive).</summary>
     private int NextAliveSeat(int from)
     {
         int n = seats.Count;
         if (n == 0) return -1;
+        EnsureTurnOrder();
+        int p = Mathf.Max(0, turnOrder.IndexOf(((from % n) + n) % n));
         for (int i = 0; i < n; i++)
         {
-            int s = ((from + i) % n + n) % n;
+            int s = turnOrder[(p + i) % n];
             if (!seatDyn[s].bankrupt) return s;
         }
         return -1;
@@ -1157,9 +1359,29 @@ public class NetworkGameState : NetworkBehaviour
         StopTurnRoutines();
         promptOpen = false;
         cardOpen = false;
+        stealOpen = false;
 
         int seat = NextAliveSeat(from);
         if (seat < 0) { ServerFinish(-1, "No players left"); return; }
+
+        // Debt check: still at 0 IP or below when their NEXT turn begins = out. They always get at least one full lap.
+        DebtUpdateAll();
+        if (gameEnded.Value) return;
+        if (IsInDebt(seat) && IsBot(seat)) { ServerBotRecoverFromDebt(seat); DebtUpdateAll(); }
+        if (IsInDebt(seat))
+        {
+            int since = debtSinceTurn.TryGetValue(seat, out int sv) ? sv : turnCounter.Value;
+            int lap = Mathf.Max(2, AliveCount() - 1);
+            if (turnCounter.Value + 1 - since >= lap)
+            {
+                bool wasCurrent = seat == currentSeat.Value;
+                ServerEliminate(seat, "Still in debt (0 IP or below) when their next turn began");
+                if (gameEnded.Value) return;
+                if (!wasCurrent) ServerBeginTurn(OrderNext(seat));   // ServerEliminate only restarts the flow for the current seat
+                return;
+            }
+            NotifyTo(seat, "STILL IN DEBT! Get above 0 IP now");
+        }
 
         turnToken++;
         int token = turnToken;
@@ -1172,7 +1394,7 @@ public class NetworkGameState : NetworkBehaviour
             ServerSetSkip(seat, false);
             phase.Value = PhaseBetween;
             NotifyAllRpc($"{GetSeatName(seat)} skips a turn.");
-            StartCoroutine(DelayedBeginTurn(seat + 1, 1.5f, token));
+            StartCoroutine(DelayedBeginTurn(OrderNext(seat), 1.5f, token));
             return;
         }
 
@@ -1193,7 +1415,7 @@ public class NetworkGameState : NetworkBehaviour
         phase.Value = PhaseBetween;
         turnToken++;
         StopTurnRoutines();
-        StartCoroutine(DelayedBeginTurn(seat + 1, 0.5f, turnToken));
+        StartCoroutine(DelayedBeginTurn(OrderNext(seat), 0.5f, turnToken));
     }
 
     private IEnumerator BotRollRoutine(int seat, int token)
@@ -1301,6 +1523,17 @@ public class NetworkGameState : NetworkBehaviour
     private IEnumerator MoveAndResolveRoutine(int seat, int steps, int token, bool wasDouble = false)
     {
         yield return new WaitForSeconds(1.6f); // dice result display time on every client
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        if (devForceLandTile >= 0 && devForceLandSeat == seat && boardLength > 0)
+        {
+            // test only: walk exactly to the chosen corner instead of the rolled number
+            int cur = seatDyn[seat].tileIndex;
+            int forced = ((devForceLandTile - cur) % boardLength + boardLength) % boardLength;
+            steps = forced == 0 ? boardLength : forced;
+            devForceLandTile = -1;
+            devForceLandSeat = -1;
+        }
+#endif
         yield return ServerMove(seat, steps);
         yield return ServerResolveLanding(seat);
 
@@ -1310,10 +1543,13 @@ public class NetworkGameState : NetworkBehaviour
             if (token == turnToken && !gameEnded.Value)
             {
                 // Doubles: the same player rolls again (unless they are out or must skip their next turn).
-                if (wasDouble && !IsBankrupt(seat) && !seatDyn[seat].skipNext)
+                bool again = (wasDouble || extraTurnPending) && !IsBankrupt(seat) && !seatDyn[seat].skipNext;
+                bool fromCard = extraTurnPending;
+                extraTurnPending = false;
+                if (again)
                 {
-                    NotifyAllRpc($"Doubles! {GetSeatName(seat)} rolls again.");
-                    FeedRpc(0, $"{GetSeatName(seat)} rolled doubles and rolls again.", "", "", 0, 0);
+                    if (!fromCard || wasDouble) NotifyAllRpc($"Doubles! {GetSeatName(seat)} rolls again.");
+                    if (wasDouble) FeedRpc(0, $"{GetSeatName(seat)} rolled doubles and rolls again.", "", "", 0, 0);
                     phase.Value = PhaseBetween;
                     turnToken++;
                     StopTurnRoutines();
@@ -1403,9 +1639,19 @@ public class NetworkGameState : NetworkBehaviour
 
             default:
                 {
+                    // Corner tiles are often left with Tile Type = Start in the scene: go by the Corner Type (or the tile name) instead.
+                    CornerSpecialType ec = EffectiveCorner(tile);
+                    if (ec != CornerSpecialType.None && ec != CornerSpecialType.ChanceOrCommunity)
+                    {
+                        yield return LandCorner(seat, tile, bot);
+                        break;
+                    }
                     string title = string.IsNullOrEmpty(tile.tileName) ? "Board Event" : tile.tileName;
                     FeedRpc(4, GetSeatName(seat), title, "", 0, 0);
-                    yield return ServerPrompt(seat, title, "Special board tile reached.", false);
+                    if (tile.tileType == TileType.Start || tile.tileType == TileType.CornerSpecial || tile.tileType == TileType.CornerEvent)
+                        yield return new WaitForSeconds(0.8f);   // corner / start tiles: no popup (the board art already says it)
+                    else
+                        yield return ServerPrompt(seat, title, "Special board tile reached.", false);
                     break;
                 }
         }
@@ -1478,62 +1724,155 @@ public class NetworkGameState : NetworkBehaviour
         }
     }
 
+    /// <summary>Corner tile popup: the lander gets the normal prompt, everybody else sees the same card-style popup (like card events).</summary>
+    [Tooltip("On = Heritage Inspection / Expedition Retreat show a card (same flip card as Chance / Event) to EVERYONE, the lander included. Off = no card, only a short notice.")]
+    public bool showCornerCards = true;
+    [Tooltip("How long the corner card stays on screen before it flips and closes by itself.")]
+    public float cornerCardSeconds = 4f;
+    [Tooltip("Picture shown on the Heritage Inspection card (drag a Sprite here).")]
+    public Sprite inspectionCardArtwork;
+    [Tooltip("Picture shown on the Expedition Retreat card (drag a Sprite here).")]
+    public Sprite retreatCardArtwork;
+
+    private IEnumerator CornerShow(int seat, string title, string body, bool hasConfirm)
+    {
+        string[] lines = (body ?? "").Split('\n');
+        bool hasEffect = lines.Length > 1;   // START has only one plain line: no card for it
+
+        if (showCornerCards && hasEffect)
+        {
+            string tl = (title ?? "").ToLowerInvariant();
+            int artKind = tl.Contains("inspection") ? 1 : (tl.Contains("expedition") || tl.Contains("retreat")) ? 2 : 0;
+            CornerCardRpc(title, body, seat, Mathf.Max(2f, cornerCardSeconds), artKind);
+            yield return new WaitForSeconds(Mathf.Max(2f, cornerCardSeconds) + 0.6f);
+            yield break;
+        }
+
+        if (hasEffect)
+            NotifyAllRpc($"{GetSeatName(seat)}: {title}  {string.Join(", ", lines, 1, lines.Length - 1)}");
+        yield return new WaitForSeconds(1.2f);
+    }
+
+    private Sprite CornerCardBackArt()
+    {
+        CardDeckManager m = CardDeckManager.Instance;
+        if (m == null) return null;
+        foreach (CardData c in m.eventCards) if (c != null && c.cardBackArtwork != null) return c.cardBackArtwork;
+        foreach (CardData c in m.chanceCards) if (c != null && c.cardBackArtwork != null) return c.cardBackArtwork;
+        return null;
+    }
+
+    /// <summary>Corner tile card: the same popup / flip animation as a Chance / Event card, shown on every screen.</summary>
+    [Rpc(SendTo.Everyone)]
+    private void CornerCardRpc(string title, string body, int landerSeat, float seconds, int artKind)
+    {
+        if (CardEventUI.Instance == null) return;
+        CardData c = ScriptableObject.CreateInstance<CardData>();
+        c.deck = CardDeck.Event;
+        c.title = LocalSeat == landerSeat ? title : $"{GetSeatName(landerSeat)}: {title}";
+        c.message = body;
+        c.cardBackArtwork = CornerCardBackArt();
+        c.cardArtwork = artKind == 1 ? inspectionCardArtwork : artKind == 2 ? retreatCardArtwork : null;
+        CardEventUI.Instance.ShowCard(c, () => { }, seconds, false);
+    }
+
+    /// <summary>The real corner type of a tile. Uses the Corner Type, and the tile NAME when the type is empty / wrong
+    /// (e.g. a tile called "Heritage Courier" whose Corner Type was left on Cultural Festival).</summary>
+    private static CornerSpecialType EffectiveCorner(TileData t)
+    {
+        if (t == null || t.tileType == TileType.CulturalBuilding) return CornerSpecialType.None;
+        string n = (t.tileName ?? "").ToLowerInvariant();
+        CornerSpecialType c = t.cornerType;
+        if (n.Contains("courier")) return CornerSpecialType.HeritageCourier;
+        if (n.Contains("inspection")) return CornerSpecialType.HeritageInspection;
+        if (n.Contains("expedition")) return CornerSpecialType.ExpeditionRetreat;
+        return c;
+    }
+
+    /// <summary>Corner tiles already show their rule on the board art, so there is NO popup: a short notice at the top, then the turn goes on.</summary>
+    private IEnumerator CornerNote(int seat, string title, string body)
+    {
+        yield return CornerShow(seat, title, body, false);
+    }
+
     private IEnumerator LandCorner(int seat, TileData tile, bool bot)
     {
         string title = string.IsNullOrEmpty(tile.tileName) ? "CORNER EVENT" : tile.tileName;
         string name = GetSeatName(seat);
         FeedRpc(4, name, title, "", 0, 0);
 
-        switch (tile.cornerType)
+        switch (EffectiveCorner(tile))
         {
             case CornerSpecialType.Start:
-                yield return ServerPrompt(seat, title, "Starting point of the heritage board.", false);
+                yield return new WaitForSeconds(0.6f);   // START: nothing to show
                 break;
 
             case CornerSpecialType.HeritageInspection:
+                if (seatDyn[seat].jailCards > 0)
+                {
+                    // Inspection Pass: ignore this inspection once (no fine, no skipped turn).
+                    ServerSetDyn(seat, d => { d.jailCards--; return d; });
+                    NotifyAllRpc($"{name} used an Inspection Pass and passed the Heritage Inspection!");
+                    FeedRpc(0, $"{name} used an Inspection Pass at {title}.", "", "", 0, 0);
+                    yield return CornerNote(seat, title, "You used your Inspection Pass.\nNo fine, no skipped turn!");
+                    break;
+                }
                 ServerAddIP(seat, -tile.inspectionPenaltyIP);
                 ServerSetSkip(seat, true);
                 FeedRpc(3, name, "Heritage Inspection", title, tile.inspectionPenaltyIP, 0);
                 FeedRpc(0, $"{name} will skip the next turn due to {title}", "", "", 0, 0);
-                yield return ServerPrompt(seat, title, $"Evaluation / Fine Zone\n-{tile.inspectionPenaltyIP} IP\nSkip next turn!", false);
+                yield return CornerNote(seat, title, $"Evaluation / Fine Zone\n-{tile.inspectionPenaltyIP} IP\nSkip next turn!");
                 break;
 
             case CornerSpecialType.HeritageCourier:
-                yield return LandCard(seat, tile.boardIndex, bot);
-                break;
+            case CornerSpecialType.CulturalFestival:
+                {
+                    // "Draw 1 Chance / Event card": the courier picks one of the two decks at random.
+                    CardDeck courierDeck = UnityEngine.Random.value < 0.5f ? CardDeck.Chance : CardDeck.Event;
+                    NotifyAllRpc($"{name} meets the Heritage Courier: {courierDeck} card!");
+                    yield return LandCard(seat, tile.boardIndex, bot, (int)courierDeck);
+                    break;
+                }
 
             case CornerSpecialType.ExpeditionRetreat:
                 ServerAddIP(seat, tile.retreatRewardIP);
                 FeedRpc(0, $"{name} gained +{tile.retreatRewardIP} IP at {title}", "", "", 0, 0);
-                yield return ServerPrompt(seat, title, $"Study & Rest Zone\n+{tile.retreatRewardIP} IP", false);
+                yield return CornerNote(seat, title, $"Study & Rest Zone\n+{tile.retreatRewardIP} IP");
                 break;
 
             default:
-                yield return ServerPrompt(seat, title, "Corner Event triggered!", false);
+                yield return new WaitForSeconds(0.6f);
                 break;
         }
     }
 
     [Header("Rent")]
-    [Tooltip("Rent = max(tile Base Rent, purchase cost x this) x level multiplier x full-district bonus x global multiplier.")]
-    public float minRentPercentOfCost = 0.15f;
-    [Tooltip("Multiplier for building level 0 (no building), Lv.1, Lv.2, Lv.3.")]
-    public float[] rentLevelMultipliers = new float[] { 1f, 3f, 6f, 10f };
-    [Tooltip("Extra multiplier when the owner holds the whole district.")]
-    public float fullDistrictRentBonus = 2f;
+    [Tooltip("Rent per building level: index 0 = no building (0 = use the tile's Base Rent), 1 = Lv.1, 2 = Lv.2, 3 = Lv.3.")]
+    public int[] rentByLevel = new int[] { 0, 200, 300, 500 };
+    [Tooltip("Used for level 0 when rentByLevel[0] is 0: max(tile Base Rent, purchase cost x this).")]
+    public float minRentPercentOfCost = 0.1f;
+    [Tooltip("Extra multiplier when the owner holds the whole district. 1 = no bonus (rent is exactly rentByLevel).")]
+    public float completeDistrictRentBonus = 1f;
     public float globalRentMultiplier = 1f;
 
     private int ComputeRent(TileData tile, int ownerSeat, int level)
     {
-        int cost = tile.purchaseCost > 0 ? tile.purchaseCost : 200;
-        float baseRent = Mathf.Max(tile.baseRent, cost * Mathf.Max(0f, minRentPercentOfCost));
+        float rent;
+        if (rentByLevel != null && level >= 1 && level < rentByLevel.Length && rentByLevel[level] > 0)
+        {
+            rent = rentByLevel[level];
+        }
+        else
+        {
+            int cost = tile.purchaseCost > 0 ? tile.purchaseCost : 200;
+            float baseRent = (rentByLevel != null && rentByLevel.Length > 0 && rentByLevel[0] > 0)
+                ? rentByLevel[0]
+                : Mathf.Max(tile.baseRent, cost * Mathf.Max(0f, minRentPercentOfCost));
+            rent = baseRent;
+        }
 
-        float mult = 1f;
-        if (rentLevelMultipliers != null && rentLevelMultipliers.Length > 0)
-            mult = rentLevelMultipliers[Mathf.Clamp(level, 0, rentLevelMultipliers.Length - 1)];
-
-        if (ZoneCompletedBySeat(ownerSeat, tile)) mult *= Mathf.Max(1f, fullDistrictRentBonus);
-        return Mathf.Max(1, Mathf.RoundToInt(baseRent * mult * Mathf.Max(0.1f, globalRentMultiplier)));
+        if (ZoneCompletedBySeat(ownerSeat, tile)) rent *= Mathf.Max(1f, completeDistrictRentBonus);
+        return Mathf.Max(1, Mathf.RoundToInt(rent * Mathf.Max(0.1f, globalRentMultiplier)));
     }
 
     private bool ServerDoBuy(int seat, TileData tile)
@@ -1582,8 +1921,14 @@ public class NetworkGameState : NetworkBehaviour
         ulong cid = ClientIdOfSeat(seat);
         ShowPromptRpc(title, body, hasConfirm, RpcTarget.Single(cid, RpcTargetUse.Temp));
 
+        // Buy / build questions wait at most one round time (the host's roll time limit); info popups only a few seconds.
+        // When the time is up the popup is closed as "Cancel" (nothing is bought) and the turn goes on to the next player.
+        float limit = hasConfirm
+            ? Mathf.Min(promptTimeout, Mathf.Max(10f, rollLimit.Value))
+            : Mathf.Min(promptTimeout, Mathf.Max(2f, infoPromptTimeout));
+
         float t = 0f;
-        while (promptOpen && t < promptTimeout) { t += Time.deltaTime; yield return null; }
+        while (promptOpen && t < limit) { t += Time.deltaTime; yield return null; }
 
         if (promptOpen)
         {
@@ -1599,9 +1944,11 @@ public class NetworkGameState : NetworkBehaviour
     }
 
     // ---- cards ----
-    private IEnumerator LandCard(int seat, int tileBoardIndex, bool bot)
+    private IEnumerator LandCard(int seat, int tileBoardIndex, bool bot, int forceDeck = -1)
     {
-        CardDeck deck = ((tileBoardIndex / 10) % 2 == 0) ? CardDeck.Chance : CardDeck.Community;
+        CardDeck deck = forceDeck >= 0
+            ? (CardDeck)forceDeck
+            : (((tileBoardIndex / 10) % 2 == 0) ? CardDeck.Chance : CardDeck.Event);
         string name = GetSeatName(seat);
 
         if (bot || !ClientConnected(seat))
@@ -1618,9 +1965,11 @@ public class NetworkGameState : NetworkBehaviour
 
             FeedRpc(4, name, card.title, "", 0, 0);
             NotifyAllRpc($"{name} drew: {card.title}");
+            BotCardShownRpc((int)deck, card.title ?? "", seat);   // every human sees the card animation
 
             List<int> types = new List<int>();
             List<int> values = new List<int>();
+            List<int> values2 = new List<int>();
             List<string> keys = new List<string>();
             if (card.effects != null)
             {
@@ -1629,12 +1978,13 @@ public class NetworkGameState : NetworkBehaviour
                     if (eff == null) continue;
                     types.Add((int)eff.type);
                     values.Add(eff.value);
+                    values2.Add(eff.value2);
                     keys.Add(eff.customKey ?? "");
                 }
             }
 
-            yield return new WaitForSeconds(1.5f);
-            yield return ServerApplyCard(seat, card.title, types.ToArray(), values.ToArray(), keys.ToArray());
+            yield return new WaitForSeconds(2.8f);   // time for the pop + flip + reading
+            yield return ServerApplyCard(seat, card.title, types.ToArray(), values.ToArray(), values2.ToArray(), keys.ToArray(), card.vfxKey ?? "");
             yield break;
         }
 
@@ -1645,6 +1995,8 @@ public class NetworkGameState : NetworkBehaviour
         cardTypes = new int[0];
         cardValues = new int[0];
         cardKeys = "";
+        cardValues2 = new int[0];
+        cardVfx = "";
         DrawCardRpc((int)deck, RpcTarget.Single(ClientIdOfSeat(seat), RpcTargetUse.Temp));
 
         float t = 0f;
@@ -1664,20 +2016,64 @@ public class NetworkGameState : NetworkBehaviour
 
         FeedRpc(4, name, cardTitle, "", 0, 0);
         string[] keyArr = string.IsNullOrEmpty(cardKeys) ? new string[0] : cardKeys.Split('|');
-        yield return ServerApplyCard(seat, cardTitle, cardTypes, cardValues, keyArr);
+        yield return ServerApplyCard(seat, cardTitle, cardTypes, cardValues, cardValues2, keyArr, cardVfx);
     }
 
-    private IEnumerator ServerApplyCard(int seat, string title, int[] types, int[] values, string[] keys)
+    private IEnumerator ServerApplyCard(int seat, string title, int[] types, int[] values, int[] values2, string[] keys, string vfxKey)
     {
         string name = GetSeatName(seat);
         bool willMove = false, useTarget = false, jail = false;
         int moveSteps = 0, moveTarget = -1;
 
+        // Card-level particle: plays for everybody, EXCEPT when a smog-type effect (fog / steal) on the card uses the same key:
+        // that effect plays it for everyone but the player who drew the card, so the drawer's screen stays clear.
+        if (!string.IsNullOrEmpty(vfxKey))
+        {
+            bool smogOwnsKey = false;
+            for (int k = 0; k < types.Length; k++)
+            {
+                CardEffectType et = (CardEffectType)types[k];
+                string ek = (keys != null && k < keys.Length) ? keys[k] : "";
+                if ((et == CardEffectType.FogOthers || et == CardEffectType.StealTiles) &&
+                    string.Equals(ek, vfxKey, System.StringComparison.OrdinalIgnoreCase)) smogOwnsKey = true;
+            }
+            if (!smogOwnsKey) PlayVfxRpc(vfxKey, -1, seat, 0);   // otherwise the effect itself plays it (for everyone but the drawer)
+        }
+
         for (int i = 0; i < types.Length; i++)
         {
             int val = i < values.Length ? values[i] : 0;
+            int v2 = (values2 != null && i < values2.Length) ? values2[i] : 0;
+            string ekey = (keys != null && i < keys.Length) ? keys[i] : "";
             switch ((CardEffectType)types[i])
             {
+                case CardEffectType.DisasterOthers:
+                    ServerDisaster(seat, false, val, v2, ekey, title); break;
+
+                case CardEffectType.DisasterAll:
+                    ServerDisaster(seat, true, val, v2, ekey, title); break;
+
+                case CardEffectType.FogOthers:
+                    ServerFog(seat, val, ekey); break;
+
+                case CardEffectType.ExtraTurn:
+                    extraTurnPending = true;
+                    NotifyAllRpc($"{name} gets an extra turn!");
+                    FeedRpc(0, $"{name} gets an extra turn ({title}).", "", "", 0, 0);
+                    break;
+
+                case CardEffectType.StealIP:
+                    ServerStealIP(seat, val); break;
+
+                case CardEffectType.FreeUpgrade:
+                    ServerFreeUpgrade(seat, ekey); break;
+
+                case CardEffectType.RepairFee:
+                    ServerRepairFee(seat, val); break;
+
+                case CardEffectType.StealTiles:
+                    yield return ServerStealTiles(seat, val > 0 ? val : 2, ekey, title); break;
+
                 case CardEffectType.Money:
                     ServerAddIP(seat, val);
                     if (val < 0) FeedRpc(3, name, "Card Penalty", title, Mathf.Abs(val), 0);
@@ -1689,10 +2085,10 @@ public class NetworkGameState : NetworkBehaviour
                 case CardEffectType.MoveToTile:
                     willMove = true; useTarget = true; moveTarget = val; break;
 
-                case CardEffectType.GoToJail:
-                    willMove = true; useTarget = true; moveTarget = 10; jail = true; break;
+                case CardEffectType.HeritageInspection:
+                    willMove = true; useTarget = true; moveTarget = FindInspectionTileIndex(); jail = true; break;
 
-                case CardEffectType.GetOutOfJail:
+                case CardEffectType.InspectionPass:
                     ServerSetDyn(seat, d => { d.jailCards++; return d; }); break;
 
                 case CardEffectType.SkipTurn:
@@ -1702,7 +2098,7 @@ public class NetworkGameState : NetworkBehaviour
                     for (int s = 0; s < seatDyn.Count; s++)
                     {
                         if (s == seat || seatDyn[s].bankrupt) continue;
-                        ServerSetDyn(s, d => { d.ip = Mathf.Max(0, d.ip - val); return d; });
+                        ServerSetDyn(s, d => { d.ip -= val; return d; });
                         ServerAddIP(seat, val);
                         FeedRpc(3, GetSeatName(s), name, "Collected", val, 0);
                     }
@@ -1744,8 +2140,7 @@ public class NetworkGameState : NetworkBehaviour
         {
             if (jail)
             {
-                if (seatDyn[seat].jailCards > 0) ServerSetDyn(seat, d => { d.jailCards--; return d; });
-                else ServerSetSkip(seat, true);
+                NotifyAllRpc($"{name} is sent to Heritage Inspection!");
                 ServerTeleport(seat, moveTarget);
                 yield return new WaitForSeconds(0.3f);
                 yield return ServerResolveLanding(seat);
@@ -1801,6 +2196,382 @@ public class NetworkGameState : NetworkBehaviour
         }
     }
 
+    // =================================================================
+    //  SERVER : card events (disasters, fog, steal, free upgrade ...)
+    // =================================================================
+    private static void ShuffleInts(List<int> list)
+    {
+        for (int i = list.Count - 1; i > 0; i--)
+        {
+            int j = UnityEngine.Random.Range(0, i + 1);
+            int t = list[i]; list[i] = list[j]; list[j] = t;
+        }
+    }
+
+    private List<int> BuiltTilesOf(int seat)
+    {
+        List<int> built = new List<int>();
+        for (int i = 0; i < tileDyn.Count; i++)
+            if (tileDyn[i].ownerSeat == seat && tileDyn[i].level >= 1) built.Add(tileDyn[i].boardIndex);
+        return built;
+    }
+
+    /// <summary>Every victim's buildings lose 1 level (Lv.1 disappears, the district stays owned). No building = IP fee instead.</summary>
+    // The player who drew a disaster card is ALWAYS spared (hard rule, no Inspector switch that could be left off).
+
+    [Tooltip("ON (default): a player with no buildings pays the card's IP fee. Their owned tiles still burn (particle only).")]
+    public bool disasterFinesPlayersWithoutBuildings = true;
+
+    private List<int> OwnedTilesOf(int seat)
+    {
+        List<int> owned = new List<int>();
+        for (int i = 0; i < tileDyn.Count; i++)
+            if (tileDyn[i].ownerSeat == seat) owned.Add(tileDyn[i].boardIndex);
+        return owned;
+    }
+
+    private void ServerDisaster(int drawer, bool includeDrawer, int ipFee, int maxBuildings, string tileVfx, string title)
+    {
+        int hitBuildings = 0, finedPlayers = 0;
+        includeDrawer = false;
+        List<string> hurtNames = new List<string>();
+        string drawerName = drawer >= 0 && drawer < seats.Count ? GetSeatName(drawer) : "?";
+
+        for (int s = 0; s < seats.Count; s++)
+        {
+            if (seatDyn[s].bankrupt) continue;
+            if (s == drawer) continue;   // never the player who drew the card
+
+            List<int> built = BuiltTilesOf(s);
+            if (built.Count == 0)
+            {
+                // No building yet: the fire still burns on every tile this player OWNS (same spot as a building would
+                // stand). A tile nobody owns (empty owner) never burns.
+                List<int> owned = OwnedTilesOf(s);
+                if (!string.IsNullOrEmpty(tileVfx))
+                {
+                    ShuffleInts(owned);
+                    int burn = maxBuildings <= 0 ? owned.Count : Mathf.Min(maxBuildings, owned.Count);
+                    for (int k = 0; k < burn; k++) PlayVfxRpc(tileVfx, owned[k], drawer, 0);
+                }
+                if (owned.Count > 0 && !hurtNames.Contains(GetSeatName(s))) hurtNames.Add(GetSeatName(s));
+
+                if (ipFee > 0 && disasterFinesPlayersWithoutBuildings)
+                {
+                    int loss = ipFee;   // the full fee: IP may go below 0 (debt), the player has until their next turn to recover
+                    if (loss > 0)
+                    {
+                        ServerAddIP(s, -loss);
+                        finedPlayers++;
+                        if (!hurtNames.Contains(GetSeatName(s))) hurtNames.Add(GetSeatName(s));
+                        FeedRpc(0, $"{GetSeatName(s)} lost {loss} IP in the disaster ({title}).", "", "", 0, 0);
+                    }
+                }
+                continue;
+            }
+
+            ShuffleInts(built);
+            int count = maxBuildings <= 0 ? built.Count : Mathf.Min(maxBuildings, built.Count);
+            for (int k = 0; k < count; k++)
+            {
+                int b = built[k];
+                int lv = LevelOf(b);
+                ServerSetTile(b, s, Mathf.Max(0, lv - 1));
+                hitBuildings++;
+                if (!hurtNames.Contains(GetSeatName(s))) hurtNames.Add(GetSeatName(s));
+                Debug.Log($"[Disaster] {title}: board tile {b} of seat {s} ({GetSeatName(s)}) Lv.{lv} -> Lv.{Mathf.Max(0, lv - 1)}  [card drawn by seat {drawer}]");
+
+                if (!string.IsNullOrEmpty(tileVfx)) PlayVfxRpc(tileVfx, b, drawer, 0);
+                TileData td = TileAt(b);
+                string tn = td != null ? td.tileName : "A building";
+                string what = lv > 1 ? $"Lv.{lv} -> Lv.{lv - 1}" : "destroyed";
+                FeedRpc(0, $"{tn} ({GetSeatName(s)}) was hit: {what}.", "", "", 0, 0);
+            }
+
+            // The same player's other owned tiles that have no building at all burn too (particles only).
+            if (!string.IsNullOrEmpty(tileVfx))
+            {
+                foreach (int ob in OwnedTilesOf(s))
+                    if (!built.Contains(ob)) PlayVfxRpc(tileVfx, ob, drawer, 0);
+            }
+        }
+
+        Debug.Log($"[Disaster] '{title}' finished: {hitBuildings} building(s) damaged, {finedPlayers} player(s) fined (drawer seat {drawer}, includeDrawer={includeDrawer}).");
+        NotifyAllRpc(hitBuildings > 0 || finedPlayers > 0
+            ? $"{title} (drawn by {drawerName})! {hitBuildings} building(s) damaged. Hit: {string.Join(", ", hurtNames)}."
+            : $"{title} (drawn by {drawerName})! Nobody was hurt.");
+        ServerCheckStatus();
+    }
+
+
+    // =================================================================
+    //  SMOG : the player who drew the card steals up to 2 heritages (one per zone), with their building level
+    // =================================================================
+    [Header("Smog steal")]
+    [Tooltip("How long a human has to pick the tiles before the best ones are taken automatically.")]
+    public float stealTimeout = 45f;
+    [Tooltip("Optional particle key played on every stolen tile (leave empty for none).")]
+    public string stolenTileVfxKey = "";
+    [Tooltip("ON: the stolen tile keeps its building level. OFF: it comes over empty (Lv.0), like a normal trade.")]
+    public bool stealKeepsBuildingLevel = true;
+
+    private bool stealOpen;
+    private int stealSeat = -1;
+    private int stealMax = 2;
+    private int[] stealPicked = new int[0];
+    private bool stealAnswered;
+
+    private bool CanStealTile(int thief, TileData t)
+    {
+        if (t == null || t.tileType != TileType.CulturalBuilding || t.boardIndex < 0) return false;
+        int owner = OwnerSeatOf(t.boardIndex);
+        return owner >= 0 && owner != thief && !IsBankrupt(owner);
+    }
+
+    private int TileWorth(TileData t)
+    {
+        int lv = LevelOf(t.boardIndex);
+        int w = t.purchaseCost > 0 ? t.purchaseCost : 200;
+        if (lv >= 1) w += t.upgradeCostLv1;
+        if (lv >= 2) w += t.upgradeCostLv2;
+        if (lv >= 3) w += t.upgradeCostLv3;
+        return w;
+    }
+
+    /// <summary>Best tiles for a bot / timeout: highest worth first, +1000 when it completes a zone, one tile per zone.</summary>
+    private List<int> AutoPickStealTiles(int thief, int max)
+    {
+        List<TileData> cands = new List<TileData>();
+        foreach (TileData t in TileData.All) if (CanStealTile(thief, t)) cands.Add(t);
+
+        Dictionary<TileData, int> score = new Dictionary<TileData, int>();
+        foreach (TileData t in cands)
+        {
+            int sc = TileWorth(t);
+            string zk = t.GetZoneKey();
+            bool completes = !string.IsNullOrEmpty(zk);
+            if (completes)
+                foreach (TileData o in TileData.All)
+                {
+                    if (o == null || o == t || o.tileType != TileType.CulturalBuilding || o.GetZoneKey() != zk) continue;
+                    if (OwnerSeatOf(o.boardIndex) != thief) { completes = false; break; }
+                }
+            if (completes) sc += 1000;
+            score[t] = sc;
+        }
+        cands.Sort((a, b) => score[b].CompareTo(score[a]));
+
+        List<int> result = new List<int>();
+        HashSet<string> usedZones = new HashSet<string>();
+        foreach (TileData t in cands)
+        {
+            if (result.Count >= max) break;
+            string zk = t.GetZoneKey();
+            if (!string.IsNullOrEmpty(zk) && usedZones.Contains(zk)) continue;
+            if (!string.IsNullOrEmpty(zk)) usedZones.Add(zk);
+            result.Add(t.boardIndex);
+        }
+        return result;
+    }
+
+    private IEnumerator ServerStealTiles(int thief, int max, string vfxKey, string title)
+    {
+        string thiefName = GetSeatName(thief);
+        // The smog covers everybody EXCEPT the player who drew the card, so he can see the board and aim.
+        if (!string.IsNullOrEmpty(vfxKey))
+        {
+            PlayVfxRpc(vfxKey, -1, thief, 1);
+            FogRpc(thief, 1);   // full-screen fog for everyone else until this turn ends (the particles alone never cover the whole screen)
+        }
+
+        bool any = false;
+        foreach (TileData t in TileData.All) if (CanStealTile(thief, t)) { any = true; break; }
+        if (!any)
+        {
+            // Nobody owns a tile that can be taken yet: the smog still rolls in (same as a normal steal), and the drawer is paid back with an extra turn.
+            yield return new WaitForSeconds(1.5f);
+            extraTurnPending = true;
+            NotifyAllRpc($"{thiefName} found nothing to steal - extra turn!");
+            FeedRpc(0, $"{title}: nothing to steal, {thiefName} gets an extra turn.", "", "", 0, 0);
+            yield break;
+        }
+
+        yield return new WaitForSeconds(1.2f);   // let the smog roll in
+
+        List<int> chosen;
+        bool human = !IsBot(thief) && ClientConnected(thief);
+        if (!human)
+        {
+            yield return new WaitForSeconds(1.0f);
+            chosen = AutoPickStealTiles(thief, max);
+        }
+        else
+        {
+            stealOpen = true;
+            stealSeat = thief;
+            stealMax = max;
+            stealPicked = new int[0];
+            stealAnswered = false;
+            NotifyAllRpc($"{thiefName} is choosing what to steal...");
+            StealPickRpc(max, RpcTarget.Single(ClientIdOfSeat(thief), RpcTargetUse.Temp));
+
+            float t = 0f;
+            while (stealOpen && t < stealTimeout) { t += Time.deltaTime; yield return null; }
+            stealOpen = false;
+
+            // Answered = the player confirmed / skipped. Timeout or a seat swap (bot takeover) = best tiles automatically.
+            chosen = stealAnswered ? new List<int>(stealPicked) : AutoPickStealTiles(thief, max);
+            if (IsBankrupt(thief)) chosen = new List<int>();
+        }
+
+        // Server-side validation (never trust the client): other players' tiles, max N, one per zone.
+        List<int> valid = new List<int>();
+        HashSet<string> zones = new HashSet<string>();
+        foreach (int b in chosen)
+        {
+            if (valid.Count >= max) break;
+            TileData td = TileAt(b);
+            if (!CanStealTile(thief, td) || valid.Contains(b)) continue;
+            string zk = td.GetZoneKey();
+            if (!string.IsNullOrEmpty(zk) && zones.Contains(zk)) continue;
+            if (!string.IsNullOrEmpty(zk)) zones.Add(zk);
+            valid.Add(b);
+        }
+
+        if (valid.Count == 0)
+        {
+            NotifyAllRpc($"{thiefName} took nothing.");
+            FeedRpc(0, $"{title}: {thiefName} took nothing.", "", "", 0, 0);
+            yield break;
+        }
+
+        foreach (int b in valid)
+        {
+            TileData td = TileAt(b);
+            int victim = OwnerSeatOf(b);
+            bool hadFullZone = victim >= 0 && ZoneCompletedBySeat(victim, td);   // checked BEFORE the tile changes hands
+            int lv = stealKeepsBuildingLevel ? LevelOf(b) : 0;
+            ServerSetTile(b, thief, lv);   // the property changes hands (with or without its building)
+            if (!string.IsNullOrEmpty(stolenTileVfxKey)) PlayVfxRpc(stolenTileVfxKey, b, thief, 0);
+
+            string tn = string.IsNullOrEmpty(td.tileName) ? $"Tile {b}" : td.tileName;
+            string lvTxt = lv > 0 ? $" (Lv.{lv})" : "";
+            string zoneLabel = td.zoneID > 0 ? $"Zone {td.zoneID}" : td.GetZoneKey();
+
+            NotifyAllRpc($"{thiefName} stole {tn}{lvTxt} from {GetSeatName(victim)}!");
+            FeedRpc(0, $"{thiefName} stole {tn}{lvTxt} ({zoneLabel}) from {GetSeatName(victim)} ({title}).", "", "", 0, 0);
+            yield return new WaitForSeconds(0.7f);
+
+            // A message just for the victim: which zone / heritage was taken, and whether their full zone is now broken.
+            NotifyTo(victim, $"Your {zoneLabel} heritage \"{tn}\"{lvTxt} was stolen by {thiefName}!" +
+                             (hadFullZone ? $" Your full {zoneLabel} is broken." : ""));
+            yield return new WaitForSeconds(0.7f);
+        }
+
+        PruneOffers();
+        ServerCheckStatus();
+    }
+
+    /// <summary>Opens the "choose tiles to steal" window on the player who drew the Smog card.</summary>
+    [Rpc(SendTo.SpecifiedInParams)]
+    private void StealPickRpc(int maxCount, RpcParams rpcParams = default)
+    {
+        StealTilesUI.Open(maxCount);
+    }
+
+    /// <summary>The picked board indices (empty = skip). Only accepted from the player who drew the card.</summary>
+    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+    public void StealSubmitRpc(int[] boardIndices, RpcParams rpcParams = default)
+    {
+        if (!stealOpen) return;
+        if (SeatOfClient(rpcParams.Receive.SenderClientId) != stealSeat) return;
+        stealPicked = boardIndices ?? new int[0];
+        stealAnswered = true;
+        stealOpen = false;
+    }
+
+    /// <summary>Client helper: tiles the local player may pick.</summary>
+    public bool CanLocalStealTile(TileData t) => LocalSeat >= 0 && CanStealTile(LocalSeat, t);
+
+    private void ServerFog(int drawer, int turns, string vfxKey)
+    {
+        turns = turns <= 0 ? 4 : turns;
+        FogRpc(drawer, turns);
+        if (!string.IsNullOrEmpty(vfxKey)) PlayVfxRpc(vfxKey, -1, drawer, 1);   // mode 1: everybody except the player who drew the card
+        NotifyAllRpc($"A thick smog covers the board! Only {GetSeatName(drawer)} can see.");
+        FeedRpc(0, $"Smog: everyone except {GetSeatName(drawer)} cannot see the board for {turns} turns.", "", "", 0, 0);
+    }
+
+    private void ServerStealIP(int seat, int amount)
+    {
+        List<int> victims = new List<int>();
+        for (int s = 0; s < seats.Count; s++)
+            if (s != seat && !seatDyn[s].bankrupt && GetIP(s) > 1) victims.Add(s);
+        if (victims.Count == 0 || amount <= 0) return;
+
+        int v = victims[UnityEngine.Random.Range(0, victims.Count)];
+        int take = Mathf.Min(amount, GetIP(v) - 1);
+        ServerAddIP(v, -take);
+        ServerAddIP(seat, take);
+        NotifyAllRpc($"{GetSeatName(seat)} stole {take} IP from {GetSeatName(v)}!");
+        FeedRpc(3, GetSeatName(v), GetSeatName(seat), "Stolen", take, 0);
+        ServerCheckStatus();
+    }
+
+    private void ServerFreeUpgrade(int seat, string vfxKey)
+    {
+        List<int> options = new List<int>();
+        for (int i = 0; i < tileDyn.Count; i++)
+        {
+            if (tileDyn[i].ownerSeat != seat || tileDyn[i].level >= 3) continue;
+            TileData td = TileAt(tileDyn[i].boardIndex);
+            if (td != null && ZoneCompletedBySeat(seat, td)) options.Add(tileDyn[i].boardIndex);
+        }
+
+        if (options.Count == 0)
+        {
+            NotifyAllRpc($"{GetSeatName(seat)} has no building that can be upgraded.");
+            return;
+        }
+
+        int b = options[UnityEngine.Random.Range(0, options.Count)];
+        int lv = LevelOf(b);
+        ServerSetTile(b, seat, lv + 1);
+        if (!string.IsNullOrEmpty(vfxKey)) PlayVfxRpc(vfxKey, b, seat, 0);
+        TileData t = TileAt(b);
+        NotifyAllRpc($"{GetSeatName(seat)}'s {(t != null ? t.tileName : "building")} was upgraded for free!");
+        FeedRpc(0, $"{GetSeatName(seat)} got a free upgrade: {(t != null ? t.tileName : "building")} -> Lv.{lv + 1}.", "", "", 0, 0);
+        ServerCheckStatus();
+    }
+
+    private void ServerRepairFee(int seat, int perBuilding)
+    {
+        int count = BuiltTilesOf(seat).Count;
+        if (count == 0 || perBuilding <= 0)
+        {
+            NotifyAllRpc($"{GetSeatName(seat)} has no buildings to repair.");
+            return;
+        }
+
+        int fee = Mathf.Min(count * perBuilding, Mathf.Max(0, GetIP(seat) - 1));
+        ServerAddIP(seat, -fee);
+        NotifyAllRpc($"{GetSeatName(seat)} paid {fee} IP for repairs ({count} buildings).");
+        FeedRpc(3, GetSeatName(seat), "Repairs", "Restoration fund", fee, 0);
+        ServerCheckStatus();
+    }
+
+    /// <summary>Board index of the Heritage Inspection corner (falls back to 10).</summary>
+    private int FindInspectionTileIndex()
+    {
+        for (int i = 0; i < boardLength; i++)
+        {
+            TileData t = TileAt(i);
+            if (t != null && EffectiveCorner(t) == CornerSpecialType.HeritageInspection)
+                return i;
+        }
+        return 10;
+    }
+
     private static bool TitleMentionsStart(string title)
     {
         if (string.IsNullOrEmpty(title)) return false;
@@ -1815,7 +2586,7 @@ public class NetworkGameState : NetworkBehaviour
         int t = ((target % boardLength) + boardLength) % boardLength;
         if (t == 0) return true;
         TileData td = TileAt(t);
-        if (td != null && (td.tileType == TileType.Start || td.cornerType == CornerSpecialType.Start)) return true;
+        if (td != null && (td.cornerType == CornerSpecialType.Start || (td.tileType == TileType.Start && EffectiveCorner(td) == CornerSpecialType.None))) return true;
         if (title != null && title.ToLowerInvariant().Contains("start")) return true;
         return false;
     }
@@ -1920,19 +2691,38 @@ public class NetworkGameState : NetworkBehaviour
 
         if (IsBot(toSeat))
         {
-            int offered = giveIP + PopCount(giveMask) * 150;
-            int asked = askIP + PopCount(askMask) * 150;
+            // The bot judges the deal by what the properties are really worth (price + buildings), not a flat number.
+            int botGets = giveIP + TradeWorthOfMask(giveMask, toSeat, from);
+            int botLoses = askIP + TradeWorthOfMask(askMask, from, toSeat);
+            int botIpAfter = GetIP(toSeat) - askIP + giveIP;
+            bool fair = botGets >= Mathf.CeilToInt(botLoses * Mathf.Max(0.1f, botTradeAcceptRatio));
+            bool keepsReserve = botIpAfter >= botTradeReserveIP || askIP <= giveIP;
 
-            if (asked > 0 && offered < asked)
-            {
-                AddOffer(toSeat, from, askIP, giveIP, askMask, giveMask);
-                TradeResultRpc($"{GetSeatName(toSeat)} wants to review/counter this offer. (Saved to Trades)", false,
-                    RpcTarget.Single(senderId, RpcTargetUse.Temp));
-            }
-            else
+            if (botLoses == 0 || (fair && keepsReserve))
             {
                 bool ok = ServerExecuteTrade(from, toSeat, giveIP, askIP, giveMask, askMask, out string msg);
                 TradeResultRpc(msg, ok, RpcTarget.Single(senderId, RpcTargetUse.Temp));
+            }
+            else
+            {
+                int gap = Mathf.CeilToInt(botLoses * Mathf.Max(0.1f, botTradeAcceptRatio)) - botGets;
+                gap = Mathf.Max(10, RoundUp10(gap));
+                if (!keepsReserve && fair) gap = 0;
+
+                // counter-offer: same properties, but the human adds the missing IP (only if they can afford it)
+                if (gap > 0 && GetIP(from) >= giveIP + gap)
+                {
+                    for (int i = offers.Count - 1; i >= 0; i--)
+                        if (offers[i].fromSeat == toSeat && offers[i].toSeat == from) offers.RemoveAt(i);
+                    AddOffer(toSeat, from, askIP, giveIP + gap, askMask, giveMask);
+                    TradeResultRpc($"{GetSeatName(toSeat)} says: not enough. They would do it if you add {gap} IP. (Counter-offer saved to Trades)", false,
+                        RpcTarget.Single(senderId, RpcTargetUse.Temp));
+                }
+                else
+                {
+                    TradeResultRpc($"{GetSeatName(toSeat)} declined: the offer is worth about {botGets} IP to them but they would give up about {botLoses} IP.", false,
+                        RpcTarget.Single(senderId, RpcTargetUse.Temp));
+                }
             }
             return;
         }
@@ -1972,11 +2762,82 @@ public class NetworkGameState : NetworkBehaviour
         offers.RemoveAt(idx);
     }
 
+    [Header("Bot Trading")]
+    [Tooltip("Chance (0-1) that a bot tries to buy a property from a human at the start of its turn.")]
+    public float botTradeChance = 0.4f;
+    [Tooltip("A bot accepts a human's offer when what it gets is worth at least this fraction of what it gives up.")]
+    public float botTradeAcceptRatio = 1.0f;
+    [Tooltip("A bot never spends IP below this amount when buying (it keeps a safety reserve).")]
+    public int botTradeReserveIP = 300;
+    [Tooltip("Bot offers are the fair value x a random number in this range (a little above fair so humans may agree).")]
+    public Vector2 botOfferPremium = new Vector2(1.05f, 1.25f);
+
+    private static int RoundUp10(int v) { return ((Mathf.Max(0, v) + 9) / 10) * 10; }
+
+    /// <summary>What a property is worth: purchase price + every upgrade already built on it.</summary>
+    private int TradeBaseValue(int boardIndex)
+    {
+        TileData t = TileAt(boardIndex);
+        if (t == null) return 0;
+        int v = t.purchaseCost;
+        int lv = LevelOf(boardIndex);
+        if (lv >= 1) v += t.upgradeCostLv1;
+        if (lv >= 2) v += t.upgradeCostLv2;
+        if (lv >= 3) v += t.upgradeCostLv3;
+        return v;
+    }
+
+    private void ZoneCounts(int seat, string zone, out int owned, out int total)
+    {
+        owned = 0; total = 0;
+        foreach (TileData t in TileData.All)
+        {
+            if (t == null || t.tileType != TileType.CulturalBuilding || t.boardIndex < 0) continue;
+            if (t.GetZoneKey() != zone) continue;
+            total++;
+            if (OwnerSeatOf(t.boardIndex) == seat) owned++;
+        }
+    }
+
+    /// <summary>Worth of one property in a deal: base value, x1.6 if it completes the buyer's district, x1.4 if the seller breaks a full district.</summary>
+    private int TradeWorth(int boardIndex, int buyerSeat, int sellerSeat)
+    {
+        TileData t = TileAt(boardIndex);
+        if (t == null) return 0;
+        float v = TradeBaseValue(boardIndex);
+        if (t.tileType == TileType.CulturalBuilding)
+        {
+            string zone = t.GetZoneKey();
+            if (!string.IsNullOrEmpty(zone))
+            {
+                ZoneCounts(buyerSeat, zone, out int bo, out int tot);
+                if (tot > 1 && bo == tot - 1) v *= 1.6f;
+                ZoneCounts(sellerSeat, zone, out int so, out int tot2);
+                if (tot2 > 1 && so == tot2) v *= 1.4f;
+            }
+        }
+        return Mathf.RoundToInt(v);
+    }
+
+    private int TradeWorthOfMask(ulong mask, int buyerSeat, int sellerSeat)
+    {
+        int sum = 0;
+        for (int b = 0; b < 64; b++)
+            if (((mask >> b) & 1UL) != 0) sum += TradeWorth(b, buyerSeat, sellerSeat);
+        return sum;
+    }
+
     private void ServerBotTrade(int bot)
     {
         if (offers.Count >= botTradeOfferCap) return;
+        if (UnityEngine.Random.value > botTradeChance) return;
 
-        List<int> targets = new List<int>();
+        int spendable = GetIP(bot) - botTradeReserveIP;
+        if (spendable < 50) return;   // a sensible bot does not shop when it is nearly broke
+
+        // Candidate properties: other humans' tiles the bot can actually afford.
+        List<int> cand = new List<int>();
+        List<float> weight = new List<float>();
         for (int s = 0; s < seats.Count; s++)
         {
             if (s == bot || seats[s].isBot || seatDyn[s].bankrupt) continue;
@@ -1986,30 +2847,77 @@ public class NetworkGameState : NetworkBehaviour
             if (dup) continue;
 
             for (int i = 0; i < tileDyn.Count; i++)
-                if (tileDyn[i].ownerSeat == s) { targets.Add(s); break; }
+            {
+                if (tileDyn[i].ownerSeat != s) continue;
+                int b = tileDyn[i].boardIndex;
+                TileData t = TileAt(b);
+                if (t == null) continue;
+                int worth = TradeWorth(b, bot, s);
+                if (worth > spendable + 600) continue;   // far out of reach, do not even ask
+
+                float w = 0.5f;   // random property
+                if (t.tileType == TileType.CulturalBuilding)
+                {
+                    ZoneCounts(bot, t.GetZoneKey(), out int bo, out int tot);
+                    if (tot > 1 && bo == tot - 1) w = 4f;      // completes a district
+                    else if (bo > 0) w = 2f;                    // same district as something it owns
+                }
+                cand.Add(b); weight.Add(w);
+            }
         }
-        if (targets.Count == 0) return;
+        if (cand.Count == 0) return;
 
-        int target = targets[UnityEngine.Random.Range(0, targets.Count)];
+        float total = 0f; foreach (float w in weight) total += w;
+        float r = UnityEngine.Random.value * total;
+        int pick = 0;
+        for (int i = 0; i < cand.Count; i++) { r -= weight[i]; if (r <= 0f) { pick = i; break; } }
+        int wanted = cand[pick];
+        int target = OwnerSeatOf(wanted);
 
-        List<int> targetTiles = new List<int>();
-        List<int> botTiles = new List<int>();
-        for (int i = 0; i < tileDyn.Count; i++)
-        {
-            if (tileDyn[i].ownerSeat == target) targetTiles.Add(tileDyn[i].boardIndex);
-            else if (tileDyn[i].ownerSeat == bot) botTiles.Add(tileDyn[i].boardIndex);
-        }
+        float premium = UnityEngine.Random.Range(Mathf.Min(botOfferPremium.x, botOfferPremium.y), Mathf.Max(botOfferPremium.x, botOfferPremium.y));
+        int price = RoundUp10(Mathf.RoundToInt(TradeWorth(wanted, bot, target) * premium));
 
-        int wanted = targetTiles[UnityEngine.Random.Range(0, targetTiles.Count)];
+        // If the bot cannot pay the whole price, it adds one of its own cheap, non-essential properties.
         ulong giveMask = 0;
-        if (botTiles.Count > 0 && UnityEngine.Random.value < 0.35f)
-            giveMask |= 1UL << botTiles[UnityEngine.Random.Range(0, botTiles.Count)];
+        int offerIP = price;
+        if (offerIP > spendable)
+        {
+            int bestTile = -1, bestWorth = 0;
+            for (int i = 0; i < tileDyn.Count; i++)
+            {
+                if (tileDyn[i].ownerSeat != bot) continue;
+                int b = tileDyn[i].boardIndex;
+                TileData t = TileAt(b);
+                if (t == null) continue;
+                if (t.tileType == TileType.CulturalBuilding)
+                {
+                    ZoneCounts(bot, t.GetZoneKey(), out int bo, out int tot);
+                    if (tot > 1 && bo == tot) continue;   // never gives away part of a full district
+                }
+                int w = TradeWorth(b, target, bot);
+                if (w > price) continue;                   // would overpay the human
+                if (w > bestWorth) { bestWorth = w; bestTile = b; }
+            }
+            if (bestTile < 0) return;
+            giveMask = 1UL << bestTile;
+            offerIP = RoundUp10(Mathf.Max(0, price - bestWorth));
+            if (offerIP > spendable) return;               // still cannot afford it: no offer
+        }
 
-        int offerIP = Mathf.Min(GetIP(bot) / 4, 150);
         AddOffer(bot, target, offerIP, 0, giveMask, 1UL << wanted);
 
         TileData wt = TileAt(wanted);
-        NotifyTo(target, $"{GetSeatName(bot)} sent you a trade offer for {(wt != null ? wt.tileName : "a property")}.");
+        string wname = wt != null ? wt.tileName : "a property";
+        string deal = giveMask != 0
+            ? $"{offerIP} IP + {TileAt(MaskFirst(giveMask))?.tileName ?? "a property"}"
+            : $"{offerIP} IP";
+        NotifyTo(target, $"{GetSeatName(bot)} offers {deal} for {wname}. (see Trades)");
+    }
+
+    private static int MaskFirst(ulong mask)
+    {
+        for (int b = 0; b < 64; b++) if (((mask >> b) & 1UL) != 0) return b;
+        return -1;
     }
 
     // =================================================================
@@ -2041,7 +2949,7 @@ public class NetworkGameState : NetworkBehaviour
     }
 
     [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
-    public void CardResultRpc(string title, int[] types, int[] values, string keys, RpcParams rpcParams = default)
+    public void CardResultRpc(string title, int[] types, int[] values, int[] values2, string keys, string vfxKey, RpcParams rpcParams = default)
     {
         if (!cardOpen) return;
         if (SeatOfClient(rpcParams.Receive.SenderClientId) != cardSeat) return;
@@ -2049,7 +2957,9 @@ public class NetworkGameState : NetworkBehaviour
         cardTitle = title ?? "";
         cardTypes = types ?? new int[0];
         cardValues = values ?? new int[0];
+        cardValues2 = values2 ?? new int[0];
         cardKeys = keys ?? "";
+        cardVfx = vfxKey ?? "";
         cardOpen = false;
     }
 
@@ -2089,6 +2999,43 @@ public class NetworkGameState : NetworkBehaviour
             NotifyToRpc("Cannot build here (need the full zone, enough IP and level < 3).", RpcTarget.Single(cid, RpcTargetUse.Temp));
     }
 
+    [Header("Selling buildings")]
+    [Tooltip("Share of the building cost you get back when you sell one level (0.5 = half).")]
+    [Range(0f, 1f)] public float sellRefundPercent = 0.5f;
+
+    /// <summary>Sell ONE building level of your own tile (works even with a full zone): the level drops by 1 and you get IP.</summary>
+    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+    public void SellBuildingRpc(int boardIndex, RpcParams rpcParams = default)
+    {
+        ulong cid = rpcParams.Receive.SenderClientId;
+        int seat = SeatOfClient(cid);
+        if (gameEnded.Value || seat < 0 || IsBankrupt(seat)) return;
+
+        if (seat == currentSeat.Value && (phase.Value == PhaseLanding || phase.Value == PhaseMoving))
+        {
+            NotifyToRpc("Please finish your move first.", RpcTarget.Single(cid, RpcTargetUse.Temp));
+            return;
+        }
+
+        TileData tile = TileAt(boardIndex);
+        if (tile == null || OwnerSeatOf(boardIndex) != seat || tile.buildingLevel < 1)
+        {
+            NotifyToRpc("You can only sell a building on your own tile.", RpcTarget.Single(cid, RpcTargetUse.Temp));
+            return;
+        }
+
+        int refund = SellValueOf(tile);
+        int newLevel = tile.buildingLevel - 1;
+        ServerSetTile(boardIndex, seat, newLevel);
+        ServerAddIP(seat, refund);
+
+        string name = GetSeatName(seat);
+        string tn = string.IsNullOrEmpty(tile.tileName) ? $"Tile {boardIndex}" : tile.tileName;
+        NotifyAllRpc($"{name} sold a building on {tn} (now Lv.{newLevel}) for +{refund} IP.");
+        FeedRpc(0, $"{name} sold a building on {tn} (Lv.{newLevel + 1} > Lv.{newLevel}) +{refund} IP", "", "", 0, 0);
+        ServerCheckStatus();
+    }
+
     /// <summary>
     /// DEV / TEST ONLY (Editor and Development Builds). mode 0 = give one zone, 1 = give all tiles,
     /// 2 = add IP, 3 = raise IP to at least `amount`. Applies to the sender's seat.
@@ -2110,8 +3057,171 @@ public class NetworkGameState : NetworkBehaviour
             }
         }
         else if (mode == 2) ServerAddIP(seat, amount);
+        else if (mode == 9)
+        {
+            // test debt: set MY IP to exactly 'amount' (negative allowed) and run the normal status check
+            ServerSetIP(seat, amount);
+            ServerCheckStatus();
+        }
+        else if (mode == 12)
+        {
+            // test the victim's view: the first alive BOT plays the Smog (steal tiles) card right now
+            int bot = -1;
+            for (int bs = 0; bs < seatDyn.Count; bs++)
+                if (bs != seat && IsBot(bs) && !IsBankrupt(bs)) { bot = bs; break; }
+            CardData smog = null;
+            CardDeckManager dm = CardDeckManager.Instance;
+            if (dm != null)
+                foreach (CardData[] list in new[] { dm.eventCards, dm.chanceCards })
+                {
+                    if (list == null || smog != null) continue;
+                    foreach (CardData c in list)
+                    {
+                        if (c == null || c.effects == null) continue;
+                        foreach (CardEffect ce in c.effects) if (ce != null && ce.type == CardEffectType.StealTiles) { smog = c; break; }
+                        if (smog != null) break;
+                    }
+                }
+            if (bot < 0 || smog == null) NotifyTo(seat, "[TEST] Need an alive bot and a Smog (Steal Tiles) card in CardDeckManager.");
+            else
+            {
+                int n = smog.effects.Length;
+                int[] ty = new int[n], v1 = new int[n], v2 = new int[n]; string[] ks = new string[n];
+                for (int i = 0; i < n; i++) { ty[i] = (int)smog.effects[i].type; v1[i] = smog.effects[i].value; v2[i] = smog.effects[i].value2; ks[i] = smog.effects[i].customKey ?? ""; }
+                NotifyTo(seat, $"[TEST] {GetSeatName(bot)} plays {smog.title} now - you are the victim.");
+                StartCoroutine(ServerApplyCard(bot, smog.title, ty, v1, v2, ks, smog.vfxKey ?? ""));
+            }
+        }
+        else if (mode == 11)
+        {
+            // test corner tiles: the NEXT roll of this player ends exactly on the corner of type 'amount' (a CornerSpecialType number)
+            int target = -1;
+            for (int ci = 0; ci < boardLength; ci++)
+                if ((int)EffectiveCorner(TileAt(ci)) == amount) { target = ci; break; }
+            if (target < 0) NotifyTo(seat, $"[TEST] No tile of corner type {(CornerSpecialType)amount} found on this board.");
+            else
+            {
+                devForceLandSeat = seat;
+                devForceLandTile = target;
+                NotifyTo(seat, $"[TEST] Your next roll lands on {(CornerSpecialType)amount} (tile {target}). Roll now!");
+            }
+        }
+        else if (mode == 10)
+        {
+            // test debt on a BOT: set the first alive bot's IP to exactly 'amount'
+            for (int bs = 0; bs < seatDyn.Count; bs++)
+            {
+                if (bs == seat || !IsBot(bs) || IsBankrupt(bs)) continue;
+                ServerSetIP(bs, amount);
+                break;
+            }
+            ServerCheckStatus();
+        }
         else if (mode == 3) ServerSetDyn(seat, d => { if (d.ip < amount) d.ip = amount; return d; });
+        else if (mode == 5)
+        {
+            devSuppressWin = amount != 0;
+            NotifyAllRpc(devSuppressWin ? "[TEST] Win conditions are OFF." : "[TEST] Win conditions are ON.");
+        }
+        else if (mode == 7)
+        {
+            // test timers: roll limit + prompt / card timeouts (amount = seconds, 0 = back to defaults)
+            int secs = amount > 0 ? Mathf.Clamp(amount, 10, 36000) : Mathf.Max(10, Mathf.RoundToInt(MatchSessionData.RollTimeLimit));
+            rollLimit.Value = secs;
+            promptTimeout = amount > 0 ? secs : 45f;
+            cardTimeout = amount > 0 ? secs : 60f;
+            NotifyAllRpc(amount > 0 ? $"[TEST] Timers set to {secs}s (applies from the next turn)." : "[TEST] Timers back to normal.");
+        }
+        else if (mode == 8)
+        {
+            // give every bot some full zones, fully upgraded (Lv.3), so disasters / downgrades can be tested.
+            // Zones you already own are left alone. amount = building level (default 3).
+            int lvl = amount > 0 ? Mathf.Clamp(amount, 1, 3) : 3;
+            List<int> bots = new List<int>();
+            for (int s = 0; s < seatDyn.Count; s++)
+                if (s != seat && IsBot(s) && !IsBankrupt(s)) bots.Add(s);
+
+            if (bots.Count == 0) { NotifyAllRpc("[TEST] No bots to give buildings to."); }
+            else
+            {
+                var zoneOrder = new List<int>();
+                foreach (TileData t in TileData.All)
+                    if (t != null && t.tileType == TileType.CulturalBuilding && t.boardIndex >= 0 && !zoneOrder.Contains(t.zoneID))
+                        zoneOrder.Add(t.zoneID);
+                zoneOrder.Sort();
+
+                int given = 0;
+                for (int zi = 0; zi < zoneOrder.Count; zi++)
+                {
+                    int zone8 = zoneOrder[zi];
+                    int botSeat = bots[zi % bots.Count];
+
+                    // skip a zone if I own any tile in it
+                    bool mine = false;
+                    foreach (TileData t in TileData.All)
+                        if (t != null && t.tileType == TileType.CulturalBuilding && t.zoneID == zone8 && t.boardIndex >= 0 && OwnerSeatOf(t.boardIndex) == seat) { mine = true; break; }
+                    if (mine) continue;
+
+                    foreach (TileData t in TileData.All)
+                    {
+                        if (t == null || t.tileType != TileType.CulturalBuilding || t.zoneID != zone8 || t.boardIndex < 0) continue;
+                        ServerSetTile(t.boardIndex, botSeat, lvl);
+                        given++;
+                    }
+                }
+
+                foreach (int b in bots) ServerSetDyn(b, d => { if (d.ip < 5000) d.ip = 5000; return d; });
+                NotifyAllRpc($"[TEST] Bots received {given} building(s) at Lv.{lvl}.");
+            }
+        }
+        else if (mode == 6)
+        {
+            // refill every bot / other player's IP (so test cards cannot bankrupt them)
+            for (int s = 0; s < seatDyn.Count; s++)
+                if (!seatDyn[s].bankrupt) ServerSetDyn(s, d => { if (d.ip < amount) d.ip = amount; return d; });
+        }
+        else if (mode == 4)
+        {
+            // force a card (zone = card index): only on your own turn, before rolling
+            if (currentSeat.Value == seat && phase.Value == PhaseWaitRoll)
+                StartCoroutine(DevForceCardRoutine(seat, zone));
+            else
+                NotifyToRpc("[TEST] Card not played: it must be YOUR turn and you must not have rolled yet.", RpcTarget.Single(rpcParams.Receive.SenderClientId, RpcTargetUse.Temp));
+        }
 #endif
+    }
+
+    private IEnumerator DevForceCardRoutine(int seat, int cardIndex)
+    {
+        CardData card = CardDeckManager.Instance != null ? CardDeckManager.Instance.GetCardByIndex(cardIndex) : null;
+        if (card == null) yield break;
+
+        phase.Value = PhaseBetween;   // blocks rolling while the card plays
+        string name = GetSeatName(seat);
+        FeedRpc(4, name, card.title, "", 0, 0);
+        NotifyAllRpc($"[TEST] {name} drew: {card.title}");
+        BotCardShownRpc((int)card.deck, card.title ?? "", seat);
+
+        List<int> types = new List<int>();
+        List<int> values = new List<int>();
+        List<int> values2 = new List<int>();
+        List<string> keys = new List<string>();
+        if (card.effects != null)
+            foreach (var eff in card.effects)
+            {
+                if (eff == null) continue;
+                types.Add((int)eff.type); values.Add(eff.value); values2.Add(eff.value2); keys.Add(eff.customKey ?? "");
+            }
+
+        Debug.Log($"[DevCard] Playing '{card.title}' for seat {seat}: {types.Count} effect(s): " + string.Join(", ", types.ConvertAll(t => ((CardEffectType)t).ToString())));
+        if (types.Count == 0) NotifyAllRpc($"[TEST] The card '{card.title}' has NO effects set (open the card asset and check the Effects list).");
+
+        yield return new WaitForSeconds(2.8f);
+        yield return ServerApplyCard(seat, card.title, types.ToArray(), values.ToArray(), values2.ToArray(), keys.ToArray(), card.vfxKey ?? "");
+
+        // give the turn back so you can roll normally (a test card may have moved you)
+        if (!gameEnded.Value && currentSeat.Value == seat && !IsBankrupt(seat) && phase.Value != PhaseGameOver)
+            phase.Value = PhaseWaitRoll;
     }
 
     [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
@@ -2201,21 +3311,24 @@ public class NetworkGameState : NetworkBehaviour
 
         if (CardDeckManager.Instance == null || CardEventUI.Instance == null)
         {
-            CardResultRpc("", new int[0], new int[0], "");
+            CardResultRpc("", new int[0], new int[0], new int[0], "", "");
             yield break;
         }
 
         CardData card = CardDeckManager.Instance.Draw((CardDeck)deck);
         if (card == null)
         {
-            CardResultRpc("", new int[0], new int[0], "");
+            CardResultRpc("", new int[0], new int[0], new int[0], "", "");
             yield break;
         }
+
+        AnnounceCardRpc((int)card.deck, card.title ?? "");   // everybody else gets to see what was drawn
 
         CardEventUI.Instance.ShowCard(card, () =>
         {
             List<int> types = new List<int>();
             List<int> values = new List<int>();
+            List<int> values2 = new List<int>();
             List<string> keys = new List<string>();
             if (card.effects != null)
             {
@@ -2224,11 +3337,34 @@ public class NetworkGameState : NetworkBehaviour
                     if (eff == null) continue;
                     types.Add((int)eff.type);
                     values.Add(eff.value);
+                    values2.Add(eff.value2);
                     keys.Add(eff.customKey ?? "");
                 }
             }
-            CardResultRpc(card.title ?? "Card", types.ToArray(), values.ToArray(), string.Join("|", keys));
+            CardResultRpc(card.title ?? "Card", types.ToArray(), values.ToArray(), values2.ToArray(), string.Join("|", keys), card.vfxKey ?? "");
         });
+    }
+
+    /// <summary>A human drew a card: tell the server, which shows the same card to every OTHER player.</summary>
+    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+    private void AnnounceCardRpc(int deck, string title, RpcParams rpcParams = default)
+    {
+        if (!cardOpen) return;
+        int seat = SeatOfClient(rpcParams.Receive.SenderClientId);
+        if (seat < 0 || seat != cardSeat) return;
+        NotifyAllRpc($"{GetSeatName(seat)} drew: {title}");
+        SpectateCardRpc(deck, title, seat);
+    }
+
+    /// <summary>Everyone except the drawer sees the card pop up (auto closes).</summary>
+    [Rpc(SendTo.Everyone)]
+    private void SpectateCardRpc(int deck, string title, int drawerSeat)
+    {
+        if (LocalSeat == drawerSeat) return;
+        if (CardEventUI.Instance == null || CardDeckManager.Instance == null) return;
+        CardData card = CardDeckManager.Instance.FindCard((CardDeck)deck, title);
+        if (card == null) { Debug.LogWarning($"[Card] Spectate: card '{title}' not found in this client's deck lists (deck {deck})."); return; }
+        CardEventUI.Instance.ShowCard(card, () => { }, 4f, false);
     }
 
     [Rpc(SendTo.Everyone)]
@@ -2267,6 +3403,34 @@ public class NetworkGameState : NetworkBehaviour
     {
         OnTradeResult?.Invoke(msg, ok);
         if (TradeManager.Instance != null) TradeManager.Instance.NotifyTradeStatus(msg, ok);
+    }
+
+    /// <summary>Particle effect for a card event. mode 0 = everybody, mode 1 = everybody except 'seat'.</summary>
+    [Rpc(SendTo.Everyone)]
+    private void PlayVfxRpc(string key, int tileIndex, int seat, int mode)
+    {
+        if (mode == 1 && LocalSeat == seat) return;
+        CardVfxManager.Play(key, tileIndex, seat);
+    }
+
+    /// <summary>Smog: every player except the one who drew the card loses sight of the board for a few turns.</summary>
+    [Rpc(SendTo.Everyone)]
+    private void FogRpc(int drawerSeat, int turns)
+    {
+        int me = LocalSeat;
+        if (me < 0 || me == drawerSeat) return;
+        fogUntilTurn = turnCounter.Value + Mathf.Max(1, turns);
+    }
+
+    /// <summary>A bot (or offline player) drew a card: every human client plays the same card animation, then it closes by itself.</summary>
+    [Rpc(SendTo.Everyone)]
+    private void BotCardShownRpc(int deck, string title, int drawerSeat)
+    {
+        if (CardEventUI.Instance == null || CardDeckManager.Instance == null) return;
+        CardData card = CardDeckManager.Instance.FindCard((CardDeck)deck, title);
+        if (card == null) { Debug.LogWarning($"[Card] Bot card '{title}' not found in this client's deck lists (deck {deck})."); return; }
+        // empty callback: closing this view must not touch the turn flow. Roll button is left alone.
+        CardEventUI.Instance.ShowCard(card, () => { }, 2.4f, false);
     }
 
     [Rpc(SendTo.Everyone)]

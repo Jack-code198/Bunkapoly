@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9a47b885de18ef04982048002d37a18c, type: 3}
+  m_Name: Card_InspectionPass
+  m_EditorClassIdentifier: Assembly-CSharp::CardData
+  deck: 0
+  title: Inspection Pass
+  cardArtwork: {fileID: -8073530725930389360, guid: d9086e5e8489fd84e9e31cabef5a9459, type: 3}
+  cardBackArtwork: {fileID: -5443952875152149016, guid: 9476f95ef7580f84db665db6c5185e1c, type: 3}
+  vfxKey: 
+  message: Keep this card. It lets you skip one Heritage Inspection.
+  weight: 1
+  effects:
+  - type: 4
+    value: 1
+    value2: 0
+    customKey: 

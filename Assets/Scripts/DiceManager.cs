@@ -179,6 +179,10 @@ public class DiceManager : MonoBehaviour
         {
             SetRollButtonVisible(false);
             if (rollTime != null) rollTime.HideTimer();
+
+            // Keep showing whose round it is while they move / land / buy (the "is rolling..." text has its own event).
+            if (GameUIManager.Instance != null && seat >= 0 && phase != NetworkGameState.PhaseRolling && phase != NetworkGameState.PhaseGameOver)
+                GameUIManager.Instance.SetCenterTurnMessage(TurnLabel(gs, seat));
         }
     }
 
@@ -481,6 +485,14 @@ public class DiceManager : MonoBehaviour
     // ------------------------------------------------------------------
     //  Camera + UI
     // ------------------------------------------------------------------
+    /// <summary>"Your Turn (Jack)" on my turn, "Turn: Bot 1 (AI)" / "Turn: Friend" on everybody else's. Always built from the seat list.</summary>
+    private static string TurnLabel(NetworkGameState gs, int seat)
+    {
+        string name = gs.GetSeatName(seat);
+        if (gs.IsMyTurn) return $"Your Turn ({name})";
+        return gs.IsBot(seat) ? $"Turn: {name} (AI)" : $"Turn: {name}";
+    }
+
     private void ApplyCameraModeAndUI(string mode, int followSeat = -1)
     {
         NetworkGameState gs = NetworkGameState.Instance;
@@ -491,18 +503,17 @@ public class DiceManager : MonoBehaviour
 
         bool isMainCamera = mode == "Main";
         PlayerController local = PlayerController.Local;
-        bool showButtons = isMainCamera && local != null && !local.isBot && !local.isBankrupt;
+        // Trade / Properties stay available while the dice roll and while pieces move (any camera mode): rolling must not
+        // close or hide them. They are only hidden for bots, eliminated players or before the local player exists.
+        bool showButtons = local != null && !local.isBot && !local.isBankrupt;
         SetActionButtonsVisible(showButtons);
 
         if (GameUIManager.Instance == null) return;
         GameUIManager.Instance.SetMainCameraMode(isMainCamera);
 
-        if (isMainCamera && gs != null && playerController != null)
+        if (isMainCamera && gs != null)
         {
-            string label = gs.IsMyTurn
-                ? $"Your Turn ({playerController.playerName})"
-                : (playerController.isBot ? $"Turn: {playerController.playerName} (AI)" : $"Turn: {playerController.playerName}");
-            GameUIManager.Instance.SetCenterTurnMessage(label);
+            GameUIManager.Instance.SetCenterTurnMessage(TurnLabel(gs, seat));
             GameUIManager.Instance.ShowOtherPlayersIPPanel(allPlayers);
         }
         else if (!isMainCamera)

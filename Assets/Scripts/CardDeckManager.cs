@@ -7,7 +7,15 @@ public class CardDeckManager : MonoBehaviour
 
     [Header("Assign CardData assets here")]
     public CardData[] chanceCards;
-    public CardData[] communityCards;
+    [UnityEngine.Serialization.FormerlySerializedAs("communityCards")]
+    public CardData[] eventCards;
+
+    [Header("Shuffle")]
+    [Tooltip("ON = cards come in random order (normal play). OFF = fixed list order (used by the test controller).")]
+    public bool shuffleDeck = true;
+
+    private List<CardData> chanceSource = new List<CardData>();
+    private List<CardData> eventSource = new List<CardData>();
 
     private readonly Dictionary<CardDeck, List<CardData>> drawPile = new();
     private readonly Dictionary<CardDeck, List<CardData>> discardPile = new();
@@ -17,12 +25,84 @@ public class CardDeckManager : MonoBehaviour
         if (Instance != null && Instance != this) { Destroy(gameObject); return; }
         Instance = this;
 
-        drawPile[CardDeck.Chance] = BuildWeighted(chanceCards);
-        drawPile[CardDeck.Community] = BuildWeighted(communityCards);
+        // Each card goes to the deck written on the CARD ITSELF (CardData.deck), no matter which list
+        // it was dropped into, so a card in the wrong list can no longer end up in the wrong deck.
+        var all = new List<CardData>();
+        if (chanceCards != null) all.AddRange(chanceCards);
+        if (eventCards != null) all.AddRange(eventCards);
+        var chanceList = new List<CardData>();
+        var eventList = new List<CardData>();
+        var seen = new HashSet<CardData>();
+        foreach (var c in all)
+        {
+            if (c == null || !seen.Add(c)) continue;
+            if (c.deck == CardDeck.Chance) chanceList.Add(c); else eventList.Add(c);
+        }
+        chanceSource = chanceList;
+        eventSource = eventList;
+        RebuildPiles();
+    }
+
+    private void RebuildPiles()
+    {
+        drawPile[CardDeck.Chance] = BuildWeighted(chanceSource.ToArray());
+        drawPile[CardDeck.Event] = BuildWeighted(eventSource.ToArray());
         discardPile[CardDeck.Chance] = new List<CardData>();
-        discardPile[CardDeck.Community] = new List<CardData>();
-        Shuffle(drawPile[CardDeck.Chance]);
-        Shuffle(drawPile[CardDeck.Community]);
+        discardPile[CardDeck.Event] = new List<CardData>();
+        if (shuffleDeck)
+        {
+            Shuffle(drawPile[CardDeck.Chance]);
+            Shuffle(drawPile[CardDeck.Event]);
+        }
+    }
+
+    /// <summary>Turn random shuffling on / off and restart both decks. Testing only.</summary>
+    public void SetShuffle(bool on)
+    {
+        if (shuffleDeck == on) return;
+        shuffleDeck = on;
+        RebuildPiles();
+        Debug.Log("[CardDeck] Shuffle " + (on ? "ON (random order)" : "OFF (list order, testing)"));
+    }
+
+    /// <summary>Finds a card by deck + title (used to replay a bot's card on every client).</summary>
+    public CardData FindCard(CardDeck deck, string title)
+    {
+        foreach (var list in new[] { chanceCards, eventCards })
+        {
+            if (list == null) continue;
+            foreach (var c in list)
+                if (c != null && c.deck == deck && c.title == title) return c;
+        }
+        return null;
+    }
+
+    /// <summary>All cards in a stable order (chance list, then event list). Used by the dev test keys.</summary>
+    public int CardCount
+    {
+        get
+        {
+            int n = 0;
+            if (chanceCards != null) foreach (var c in chanceCards) if (c != null) n++;
+            if (eventCards != null) foreach (var c in eventCards) if (c != null) n++;
+            return n;
+        }
+    }
+
+    public CardData GetCardByIndex(int index)
+    {
+        int n = 0;
+        foreach (var list in new[] { chanceCards, eventCards })
+        {
+            if (list == null) continue;
+            foreach (var c in list)
+            {
+                if (c == null) continue;
+                if (n == index) return c;
+                n++;
+            }
+        }
+        return null;
     }
 
     public CardData Draw(CardDeck deck)
@@ -33,14 +113,15 @@ public class CardDeckManager : MonoBehaviour
             {
                 drawPile[deck].AddRange(discardPile[deck]);
                 discardPile[deck].Clear();
-                Shuffle(drawPile[deck]);
+                if (shuffleDeck) Shuffle(drawPile[deck]);
             }
             else return null;
         }
 
-        int last = drawPile[deck].Count - 1;
-        CardData card = drawPile[deck][last];
-        drawPile[deck].RemoveAt(last);
+        // shuffled: take from the end. not shuffled: take from the front so cards come in list order.
+        int pick = shuffleDeck ? drawPile[deck].Count - 1 : 0;
+        CardData card = drawPile[deck][pick];
+        drawPile[deck].RemoveAt(pick);
         discardPile[deck].Add(card);
         return card;
     }

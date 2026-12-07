@@ -90,6 +90,8 @@ public class MapSelectionMenuUI : MonoBehaviour
         if (closeHostButton != null)
             closeHostButton.onClick.AddListener(() =>
             {
+                // Starting IP below the minimum: show the warning in the status text and keep the popup open.
+                if (!CheckStartingIp()) return;
                 SaveHostSettings();
                 CloseAllPopups();
             });
@@ -344,10 +346,34 @@ public class MapSelectionMenuUI : MonoBehaviour
         }
     }
 
+    /// <summary>True when Starting IP is a number >= MinStartingIP. Otherwise shows the warning in the status text.</summary>
+    private bool CheckStartingIp()
+    {
+        TMP_InputField field = startingIPInput;
+        if (field == null && HostSettingManager.Instance != null) field = HostSettingManager.Instance.startingIpInput;
+        if (field == null) return true;
+
+        if (int.TryParse(field.text.Trim(), out int ip) && ip >= MatchSessionData.MinStartingIP)
+        {
+            if (HostSettingManager.Instance != null) HostSettingManager.Instance.ClearStartingIpErrorIfValid();
+            return true;
+        }
+
+        string msg = $"Starting IP too low, need at least {MatchSessionData.MinStartingIP} IP";
+        if (HostSettingManager.Instance != null) HostSettingManager.Instance.ShowMessage(msg);
+        else Debug.LogWarning("[MapSelection] " + msg);
+        return false;
+    }
+
     public void SaveHostSettings()
     {
-        if (startingIPInput != null && int.TryParse(startingIPInput.text.Trim(), out int ip))
-            MatchSessionData.StartingIP = ip;
+        if (startingIPInput != null)
+        {
+            if (int.TryParse(startingIPInput.text.Trim(), out int ip) && ip >= MatchSessionData.MinStartingIP)
+                MatchSessionData.StartingIP = ip;
+            else
+                startingIPInput.SetTextWithoutNotify(MatchSessionData.StartingIP.ToString());   // keep the last valid value
+        }
 
         if (rollTimeSlider != null)
             MatchSessionData.RollTimeLimit = rollTimeSlider.value;
@@ -437,12 +463,15 @@ public static class MatchSessionData
         }
     }
 
+    /// <summary>Starting IP can never be set below this value.</summary>
+    public const int MinStartingIP = 2050;
+
     public static int StartingIP
     {
-        get => PlayerPrefs.GetInt(KeyStartingIP, 2050);
+        get => Mathf.Max(MinStartingIP, PlayerPrefs.GetInt(KeyStartingIP, MinStartingIP));
         set
         {
-            PlayerPrefs.SetInt(KeyStartingIP, Mathf.Max(100, value));
+            PlayerPrefs.SetInt(KeyStartingIP, Mathf.Max(MinStartingIP, value));
             PlayerPrefs.Save();
         }
     }

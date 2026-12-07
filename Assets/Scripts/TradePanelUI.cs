@@ -234,7 +234,7 @@ public class TradePanelUI : MonoBehaviour
                 }
             }
         }
-        if (selectPlayerPanel != null && selectPlayerPanel.activeSelf) BuildPlayerList();
+        RefreshPlayerListIfChanged();
     }
 
     private void HandleTradeResult(string message, bool ok)
@@ -260,6 +260,12 @@ public class TradePanelUI : MonoBehaviour
 
     private void Update()
     {
+        if (selectPlayerPanel != null && selectPlayerPanel.activeSelf && Time.unscaledTime >= nextListWatch)
+        {
+            nextListWatch = Time.unscaledTime + 0.3f;
+            WatchPlayerList();
+        }
+
         if (localPlayer == null && TradeManager.Instance != null)
         {
             localPlayer = PlayerController.Local;
@@ -613,116 +619,38 @@ public class TradePanelUI : MonoBehaviour
             }
         }
 
+        // Uses YOUR list container: the "Player List Content" field if assigned, otherwise the first child of the
+        // Select Player panel whose name looks like a list. Nothing is created or re-laid-out here.
         if (playerListContent == null && selectPlayerPanel != null)
         {
-            Transform[] children = selectPlayerPanel.GetComponentsInChildren<Transform>(true);
-            foreach (Transform child in children)
+            string[] hints = { "playerlist", "player list", "list", "container", "content", "players" };
+            foreach (string hint in hints)
             {
-                if (child == selectPlayerPanel.transform) continue;
-                if (child.name.IndexOf("PlayerList", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    child.name.IndexOf("Player List", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    child.name.IndexOf("Content", StringComparison.OrdinalIgnoreCase) >= 0)
+                foreach (Transform child in selectPlayerPanel.GetComponentsInChildren<Transform>(true))
                 {
-                    playerListContent = child;
-                    break;
+                    if (child == selectPlayerPanel.transform) continue;
+                    string n = child.name.ToLowerInvariant();
+                    if (n.Contains("close") || n.Contains("trades") || n.Contains("btn") || n.Contains("button")) continue;
+                    if (child.GetComponent<Button>() != null) continue;
+                    if (n.Contains(hint)) { playerListContent = child; break; }
                 }
+                if (playerListContent != null) break;
             }
 
-            if (playerListContent == null)
+            if (playerListContent != null)
+                Debug.Log($"[TradePanel] 'Player List Content' was empty; using '{playerListContent.name}'. Please drag it into the slot.");
+            else
             {
-                GameObject listGo = new GameObject("PlayerListContent");
-                listGo.transform.SetParent(selectPlayerPanel.transform, false);
-                playerListContent = listGo.transform;
+                var names = new System.Text.StringBuilder();
+                foreach (Transform child in selectPlayerPanel.GetComponentsInChildren<Transform>(true))
+                    if (child != selectPlayerPanel.transform) names.Append(child.name).Append(" | ");
+                Debug.LogError($"[TradePanel] No player list container found under '{selectPlayerPanel.name}'. Assign 'Player List Content'. Children: {names}");
             }
-        }
-
-        if (playerListContent != null)
-        {
-            RectTransform listRt = playerListContent.GetComponent<RectTransform>();
-            if (listRt != null)
-            {
-                listRt.anchorMin = new Vector2(0.5f, 0.5f);
-                listRt.anchorMax = new Vector2(0.5f, 0.5f);
-                listRt.pivot = new Vector2(0.5f, 0.5f);
-                listRt.anchoredPosition = new Vector2(0f, -15f);
-                listRt.sizeDelta = new Vector2(300f, 190f);
-            }
-
-            VerticalLayoutGroup vlg = playerListContent.GetComponent<VerticalLayoutGroup>();
-            if (vlg == null) vlg = playerListContent.gameObject.AddComponent<VerticalLayoutGroup>();
-            vlg.spacing = 12f;
-            vlg.padding = new RectOffset(0, 0, 4, 4);
-            vlg.childAlignment = TextAnchor.MiddleCenter;
-            vlg.childControlWidth = true;
-            vlg.childControlHeight = false;
-            vlg.childForceExpandWidth = true;
-            vlg.childForceExpandHeight = false;
-        }
-
-        if (playerButtonPrefab == null)
-        {
-            GameObject templateGo = new GameObject("RuntimePlayerButtonTemplate");
-            templateGo.transform.SetParent(transform, false);
-            templateGo.SetActive(false);
-
-            RectTransform rt = templateGo.AddComponent<RectTransform>();
-            rt.sizeDelta = new Vector2(260f, 42f);
-
-            Image img = templateGo.AddComponent<Image>();
-            img.color = new Color(0.22f, 0.45f, 0.78f, 1f);
-
-            LayoutElement le = templateGo.AddComponent<LayoutElement>();
-            le.preferredWidth = 260f;
-            le.preferredHeight = 42f;
-
-            Button btn = templateGo.AddComponent<Button>();
-            btn.targetGraphic = img;
-
-            GameObject txtGo = new GameObject("Label");
-            txtGo.transform.SetParent(templateGo.transform, false);
-            RectTransform txtRt = txtGo.AddComponent<RectTransform>();
-            txtRt.anchorMin = Vector2.zero;
-            txtRt.anchorMax = Vector2.one;
-            txtRt.sizeDelta = Vector2.zero;
-
-            TextMeshProUGUI tmp = txtGo.AddComponent<TextMeshProUGUI>();
-            tmp.text = "Player";
-            tmp.fontSize = 18f;
-            tmp.fontStyle = FontStyles.Bold;
-            tmp.color = Color.white;
-            tmp.alignment = TextAlignmentOptions.Center;
-
-            playerButtonPrefab = templateGo;
         }
     }
 
-    private void AlignSelectPlayerPopupLayout()
-    {
-        if (selectPlayerPanel == null) return;
-
-        RectTransform panelRt = selectPlayerPanel.GetComponent<RectTransform>();
-        if (panelRt != null)
-        {
-            panelRt.anchorMin = new Vector2(0.5f, 0.5f);
-            panelRt.anchorMax = new Vector2(0.5f, 0.5f);
-            panelRt.pivot = new Vector2(0.5f, 0.5f);
-            panelRt.anchoredPosition = new Vector2(0f, 15f);
-            if (panelRt.sizeDelta.x < 340f) panelRt.sizeDelta = new Vector2(360f, 380f);
-        }
-
-        if (closeSelectPlayerButton != null)
-        {
-            RectTransform closeRt = closeSelectPlayerButton.GetComponent<RectTransform>();
-            if (closeRt != null)
-            {
-                closeRt.anchorMin = new Vector2(0.5f, 0.5f);
-                closeRt.anchorMax = new Vector2(0.5f, 0.5f);
-                closeRt.pivot = new Vector2(0.5f, 0.5f);
-                closeRt.sizeDelta = new Vector2(220f, 40f);
-                closeRt.anchoredPosition = new Vector2(0f, -150f);
-            }
-        }
-    }
+    // Your own Select Player popup layout is left untouched.
+    private void AlignSelectPlayerPopupLayout() { }
 
     private Sprite GetCircleSprite()
     {
@@ -1312,6 +1240,8 @@ public class TradePanelUI : MonoBehaviour
         }
 
         localPlayer = PlayerController.Local;
+        if (localPlayer == null && NetworkGameState.Instance != null && NetworkGameState.Instance.LocalSeat >= 0)
+            localPlayer = NetworkGameState.Instance.GetPlayer(NetworkGameState.Instance.LocalSeat);
         if (localPlayer == null)
         {
             Debug.LogWarning("[TradePanelUI] Local player (Me) not found!");
@@ -1328,7 +1258,6 @@ public class TradePanelUI : MonoBehaviour
         if (playerListContent != null)
         {
             playerListContent.gameObject.SetActive(true);
-            playerListContent.SetAsLastSibling();
         }
 
         if (PlayerActionsAndTabUI.Instance != null)
@@ -1357,69 +1286,197 @@ public class TradePanelUI : MonoBehaviour
         return 100;
     }
 
-    private void BuildPlayerList()
+    // The player buttons that are on screen right now (used to refresh them in place instead of rebuilding every network tick).
+    private readonly List<PlayerController> listedPlayers = new List<PlayerController>();
+    private readonly List<GameObject> listedButtons = new List<GameObject>();
+    private string lastPlayerListSig = "";
+
+    private List<PlayerController> CollectTradeTargets(NetworkGameState gsList)
+    {
+        if (localPlayer == null) localPlayer = PlayerController.Local;
+        if (localPlayer == null && gsList != null && gsList.LocalSeat >= 0) localPlayer = gsList.GetPlayer(gsList.LocalSeat);
+
+        List<PlayerController> others = TradeManager.Instance != null
+            ? TradeManager.Instance.GetOtherPlayers(localPlayer)
+            : new List<PlayerController>();
+        if (others == null) others = new List<PlayerController>();
+
+        // Bots must always be listed: add every active, not-bankrupt seat (bots included) that is not me,
+        // reading the seat list from the server state so a bot is never lost because of a missing reference.
+        if (gsList != null)
+        {
+            int mySeat = gsList.LocalSeat;
+            for (int s = 0; s < gsList.SeatCount; s++)
+            {
+                if (s == mySeat || gsList.IsBankrupt(s)) continue;
+                PlayerController pc = gsList.GetPlayer(s);
+                if (pc != null && pc != localPlayer && !others.Contains(pc)) others.Add(pc);
+            }
+        }
+
+        if (others.Count == 0)
+        {
+            PlayerController[] fallbackAll = UnityEngine.Object.FindObjectsByType<PlayerController>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            foreach (PlayerController p in fallbackAll)
+            {
+                if (p != null && p != localPlayer && !p.isBankrupt)
+                    others.Add(p);
+            }
+        }
+
+        others.Sort((a, b) => GetPlayerOrderRank(a).CompareTo(GetPlayerOrderRank(b)));
+        return others;
+    }
+
+    private string PlayerListName(PlayerController other, NetworkGameState gsList)
+    {
+        string displayName = string.IsNullOrEmpty(other.playerName) ? other.name : other.playerName;
+        if (gsList != null && other.playerID >= 0 && other.playerID < gsList.SeatCount)
+        {
+            string seatName = gsList.GetSeatName(other.playerID);
+            if (!string.IsNullOrEmpty(seatName)) displayName = seatName;
+        }
+        return displayName;
+    }
+
+    private static void SetPlayerButtonText(GameObject btnObj, string text)
+    {
+        if (btnObj == null) return;
+        TMP_Text tmp = btnObj.GetComponentInChildren<TMP_Text>(true);
+        if (tmp != null) { tmp.text = text; tmp.alignment = TextAlignmentOptions.Center; return; }
+        Text legacyTxt = btnObj.GetComponentInChildren<Text>(true);
+        if (legacyTxt != null) { legacyTxt.text = text; legacyTxt.alignment = TextAnchor.MiddleCenter; }
+    }
+
+    /// <summary>
+    /// Called on every network state change while the Select Player popup is open. It used to destroy and re-create all the
+    /// player buttons each time (dozens of times while the dice roll), so they flickered / vanished. Now the buttons are only
+    /// rebuilt when the set of players really changes; IP changes just update the labels in place.
+    /// </summary>
+    private void RefreshPlayerListIfChanged()
+    {
+        if (selectPlayerPanel == null || !selectPlayerPanel.activeSelf) return;
+        BuildPlayerList(false);
+    }
+
+    private float nextListWatch;
+
+    /// <summary>
+    /// Safety net: while the Select Player popup is open, check a few times a second that its player buttons really exist and are
+    /// visible. If anything (another script, a layout rebuild, a scene object ...) destroyed / hid them, they are rebuilt at once
+    /// and the reason is written to the Console as "[TradePanel] player list repaired: ...".
+    /// </summary>
+    private void WatchPlayerList()
+    {
+        if (selectPlayerPanel == null || !selectPlayerPanel.activeInHierarchy || playerListContent == null) return;
+
+        string why = null;
+        if (!playerListContent.gameObject.activeSelf) why = "list container was inactive";
+        else
+        {
+            int shown = 0;
+            foreach (GameObject g in listedButtons)
+            {
+                if (g == null) { why = "a button was destroyed"; break; }
+                if (!g.activeInHierarchy) { why = "a button was inactive"; break; }
+                shown++;
+            }
+            if (why == null && listedButtons.Count == 0 && listedPlayers.Count == 0 && lastPlayerListSig != "") why = "list was empty";
+            if (why == null && listedButtons.Count > 0 && playerListContent.childCount == 0) why = "container has no children";
+        }
+
+        CanvasGroup cg = playerListContent.GetComponentInParent<CanvasGroup>();
+        if (cg != null && cg.alpha < 0.05f)
+        {
+            Debug.LogWarning($"[TradePanel] player list repaired: CanvasGroup '{cg.name}' had alpha 0");
+            cg.alpha = 1f;
+        }
+
+        if (why == null) return;
+        Debug.LogWarning($"[TradePanel] player list repaired: {why}");
+        playerListContent.gameObject.SetActive(true);
+        BuildPlayerList(true);
+    }
+
+    private void BuildPlayerList(bool force = true)
     {
         EnsurePlayerListReferences();
         AlignSelectPlayerPopupLayout();
-        if (playerListContent == null || playerButtonPrefab == null || TradeManager.Instance == null) return;
+        if (playerListContent == null || TradeManager.Instance == null)
+        {
+            Debug.LogWarning($"[TradePanel] Cannot build the player list (assign 'Player List Content' on TradePanelUI): content={(playerListContent != null)}, TradeManager={(TradeManager.Instance != null)}, selectPlayerPanel={(selectPlayerPanel != null)}");
+            return;
+        }
+
+        NetworkGameState gsList = NetworkGameState.Instance;
+        List<PlayerController> others = CollectTradeTargets(gsList);
+
+        // Which players are listed (not their IP): this decides whether the buttons must be rebuilt.
+        System.Text.StringBuilder sigSb = new System.Text.StringBuilder();
+        foreach (PlayerController o in others)
+            if (o != null) sigSb.Append(o.playerID).Append(':').Append(PlayerListName(o, gsList)).Append('|');
+        string sig = sigSb.ToString();
+
+        bool buttonsAlive = listedButtons.Count > 0;
+        foreach (GameObject g in listedButtons) if (g == null) { buttonsAlive = false; break; }
+
+        if (!force)
+        {
+            // A moment where the players could not be read must never wipe a list that is already on screen.
+            if (others.Count == 0 && buttonsAlive) return;
+
+            if (buttonsAlive && sig == lastPlayerListSig && listedButtons.Count == others.Count)
+            {
+                for (int i = 0; i < others.Count; i++)
+                    if (others[i] != null) SetPlayerButtonText(listedButtons[i], $"{PlayerListName(others[i], gsList)} ({others[i].currentIP} IP)");
+                playerListContent.gameObject.SetActive(true);
+                return;
+            }
+        }
 
         for (int i = playerListContent.childCount - 1; i >= 0; i--)
         {
             Transform child = playerListContent.GetChild(i);
             if (child != null && child.gameObject != playerButtonPrefab)
             {
+                child.gameObject.SetActive(false);   // gone right now (Destroy only happens at the end of the frame)
                 Destroy(child.gameObject);
             }
         }
+        listedPlayers.Clear();
+        listedButtons.Clear();
+        lastPlayerListSig = sig;
 
-        List<PlayerController> others = TradeManager.Instance.GetOtherPlayers(localPlayer);
-        if (others == null || others.Count == 0)
-        {
-            PlayerController[] fallbackAll = UnityEngine.Object.FindObjectsByType<PlayerController>(FindObjectsSortMode.None);
-            others = new List<PlayerController>();
-            foreach (PlayerController p in fallbackAll)
-            {
-                if (p != null && p != localPlayer)
-                    others.Add(p);
-            }
-        }
+        Debug.Log($"[TradePanel] player list: {others.Count} player(s) (seats={(gsList != null ? gsList.SeatCount : -1)}, localPlayer={(localPlayer != null ? localPlayer.playerName : "null")})");
 
-        others.Sort((a, b) => GetPlayerOrderRank(a).CompareTo(GetPlayerOrderRank(b)));
-
+        bool hasLayoutGroup = playerListContent.GetComponent<LayoutGroup>() != null;
+        int rowIndex = 0;
+        float rowH = 40f;
         foreach (PlayerController other in others)
         {
             if (other == null) continue;
 
-            GameObject btnObj = Instantiate(playerButtonPrefab, playerListContent);
-            btnObj.SetActive(true);
-
-            RectTransform btnRt = btnObj.GetComponent<RectTransform>();
-            if (btnRt != null)
+            GameObject btnObj;
+            if (playerButtonPrefab != null)
             {
-                btnRt.sizeDelta = new Vector2(260f, 40f);
+                btnObj = Instantiate(playerButtonPrefab, playerListContent);   // your own button prefab / template
+                btnObj.name = "PlayerBtn";
+                btnObj.SetActive(true);
             }
+            else btnObj = CreateRuntimePlayerButton(playerListContent);        // only when no button prefab is assigned
 
-            LayoutElement le = btnObj.GetComponent<LayoutElement>();
-            if (le == null) le = btnObj.AddComponent<LayoutElement>();
-            le.preferredWidth = 260f;
-            le.preferredHeight = 40f;
+            RectTransform br = btnObj.GetComponent<RectTransform>();
+            if (br != null && br.rect.height > 1f) rowH = br.rect.height;
+            if (!hasLayoutGroup && br != null)
+            {
+                // Your container has no Layout Group: stack the buttons by hand so they do not overlap.
+                br.anchorMin = br.anchorMax = new Vector2(0.5f, 1f);
+                br.pivot = new Vector2(0.5f, 1f);
+                br.anchoredPosition = new Vector2(0f, -(rowIndex * (rowH + RowSpacing)));
+            }
+            rowIndex++;
 
-            TMP_Text tmp = btnObj.GetComponentInChildren<TMP_Text>(true);
-            string displayName = string.IsNullOrEmpty(other.playerName) ? other.name : other.playerName;
-            if (tmp != null)
-            {
-                tmp.text = $"{displayName} ({other.currentIP} IP)";
-                tmp.alignment = TextAlignmentOptions.Center;
-            }
-            else
-            {
-                Text legacyTxt = btnObj.GetComponentInChildren<Text>(true);
-                if (legacyTxt != null)
-                {
-                    legacyTxt.text = $"{displayName} ({other.currentIP} IP)";
-                    legacyTxt.alignment = TextAnchor.MiddleCenter;
-                }
-            }
+            SetPlayerButtonText(btnObj, $"{PlayerListName(other, gsList)} ({other.currentIP} IP)");
 
             Button btn = btnObj.GetComponent<Button>();
             if (btn != null)
@@ -1429,7 +1486,25 @@ public class TradePanelUI : MonoBehaviour
                 btn.onClick.RemoveAllListeners();
                 btn.onClick.AddListener(() => OpenTradeWithPlayer(capturedTarget));
             }
+
+            listedPlayers.Add(other);
+            listedButtons.Add(btnObj);
         }
+
+        if (others.Count == 0)
+        {
+            GameObject emptyGo = new GameObject("NoPlayersLabel");
+            emptyGo.transform.SetParent(playerListContent, false);
+            LayoutElement el = emptyGo.AddComponent<LayoutElement>();
+            el.preferredHeight = 40f;
+            TextMeshProUGUI et = emptyGo.AddComponent<TextMeshProUGUI>();
+            et.text = "No other players to trade with.";
+            et.fontSize = 18f;
+            et.color = Color.white;
+            et.alignment = TextAlignmentOptions.Center;
+        }
+
+        playerListContent.gameObject.SetActive(true);
 
         Canvas.ForceUpdateCanvases();
         if (playerListContent is RectTransform listRt)
@@ -1437,10 +1512,103 @@ public class TradePanelUI : MonoBehaviour
             LayoutRebuilder.ForceRebuildLayoutImmediate(listRt);
         }
 
-        if (PlayerActionsAndTabUI.Instance != null)
+        LayoutSelectPlayerPopup(Mathf.Max(1, others.Count), rowH);
+    }
+
+    private const float RowSpacing = 16f;   // space between player buttons
+    private const float SectionGap = 28f;   // space between Trades / list / Close Select
+
+    /// <summary>Stacks the popup top to bottom: Trades button, player list, Close Select. Nothing overlaps whatever the player count.</summary>
+    private void LayoutSelectPlayerPopup(int rows, float rowH)
+    {
+        RectTransform panelRt = selectPlayerPanel != null ? selectPlayerPanel.GetComponent<RectTransform>() : null;
+        RectTransform listRt = playerListContent as RectTransform;
+        if (panelRt == null || listRt == null) return;
+
+        float spacing = RowSpacing;
+        float pad = 0f;
+        VerticalLayoutGroup vlg = playerListContent.GetComponent<VerticalLayoutGroup>();
+        if (vlg != null)
         {
-            PlayerActionsAndTabUI.Instance.EnsurePendingTradesButtonAbovePlayer1();
+            if (vlg.spacing < RowSpacing) vlg.spacing = RowSpacing;   // your container had no gap between the buttons
+            spacing = vlg.spacing;
+            pad = vlg.padding.top + vlg.padding.bottom;
         }
+        float listH = rows * rowH + (rows - 1) * spacing + pad;
+
+        RectTransform tradesRt = null;
+        if (PlayerActionsAndTabUI.Instance != null && PlayerActionsAndTabUI.Instance.pendingTradesButton != null)
+            tradesRt = PlayerActionsAndTabUI.Instance.pendingTradesButton.GetComponent<RectTransform>();
+        RectTransform closeRt = closeSelectPlayerButton != null ? closeSelectPlayerButton.GetComponent<RectTransform>() : null;
+
+        const float gap = SectionGap;
+        float tradesH = tradesRt != null ? Mathf.Max(40f, tradesRt.rect.height) : 0f;
+        float closeH = closeRt != null ? Mathf.Max(40f, closeRt.rect.height) : 0f;
+        float total = (tradesH > 0f ? tradesH + gap : 0f) + listH + (closeH > 0f ? gap + closeH : 0f);
+
+        if (panelRt.rect.height < total + 40f)
+            panelRt.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, total + 40f);
+
+        float y = total * 0.5f;
+
+        if (tradesRt != null)
+        {
+            tradesRt.anchorMin = tradesRt.anchorMax = new Vector2(0.5f, 0.5f);
+            tradesRt.pivot = new Vector2(0.5f, 0.5f);
+            tradesRt.sizeDelta = new Vector2(Mathf.Max(220f, tradesRt.sizeDelta.x), tradesH);
+            tradesRt.anchoredPosition = new Vector2(0f, y - tradesH * 0.5f);
+            y -= tradesH + gap;
+        }
+
+        listRt.anchorMin = listRt.anchorMax = new Vector2(0.5f, 0.5f);
+        listRt.pivot = new Vector2(0.5f, 1f);
+        listRt.sizeDelta = new Vector2(Mathf.Max(300f, listRt.sizeDelta.x), listH);
+        listRt.anchoredPosition = new Vector2(0f, y);
+        y -= listH + gap;
+
+        if (closeRt != null)
+        {
+            closeRt.anchorMin = closeRt.anchorMax = new Vector2(0.5f, 0.5f);
+            closeRt.pivot = new Vector2(0.5f, 0.5f);
+            closeRt.anchoredPosition = new Vector2(0f, y - closeH * 0.5f);
+        }
+
+        if (tradesRt != null) tradesRt.SetAsLastSibling();
+        LayoutRebuilder.ForceRebuildLayoutImmediate(listRt);
+    }
+
+    private GameObject CreateRuntimePlayerButton(Transform parent)
+    {
+        GameObject go = new GameObject("PlayerBtn", typeof(RectTransform));
+        go.transform.SetParent(parent, false);
+        RectTransform rt = go.GetComponent<RectTransform>();
+        rt.sizeDelta = new Vector2(260f, 40f);
+
+        Image img = go.AddComponent<Image>();
+        img.color = new Color(0.22f, 0.45f, 0.78f, 1f);
+
+        LayoutElement le = go.AddComponent<LayoutElement>();
+        le.preferredWidth = 260f;
+        le.preferredHeight = 40f;
+
+        Button btn = go.AddComponent<Button>();
+        btn.targetGraphic = img;
+
+        GameObject txtGo = new GameObject("Label", typeof(RectTransform));
+        txtGo.transform.SetParent(go.transform, false);
+        RectTransform txtRt = txtGo.GetComponent<RectTransform>();
+        txtRt.anchorMin = Vector2.zero;
+        txtRt.anchorMax = Vector2.one;
+        txtRt.sizeDelta = Vector2.zero;
+
+        TextMeshProUGUI tmp = txtGo.AddComponent<TextMeshProUGUI>();
+        tmp.text = "Player";
+        tmp.fontSize = 18f;
+        tmp.fontStyle = FontStyles.Bold;
+        tmp.color = Color.white;
+        tmp.alignment = TextAlignmentOptions.Center;
+        tmp.raycastTarget = false;
+        return go;
     }
 
     public void OpenTradeWithPlayer(PlayerController other)

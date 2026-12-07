@@ -26,16 +26,18 @@ public class PlayerActionsAndTabUI : MonoBehaviour
     public GameObject tabPanel;
     public TextMeshProUGUI objectiveText;
 
-    [TextArea(3, 6)]
-    public string objectiveSummary =
-        "WIN: 4,000 IP | 2 Full Zones | 4 Lv.3 Buildings\n" +
-        "LOSE: 0 IP (Bankrupt) or Surrender";
-
-    [Header("Win / Lose Conditions Targets")]
-    public int targetWinIP = 4000;
-    public int targetWinDistricts = 2;
-    public int targetWinMaxLevelBuildings = 4;
+    [Header("Win / Lose Conditions Targets (the host's values are used)")]
+    [Tooltip("WIN needs BOTH: this many full zones ...")]
+    public int winZonesRequired = 3;
+    [Tooltip("... AND at least this many Lv.3 buildings.")]
+    public int winLv3Required = 1;
     public int loseAtOrBelowIP = 0;
+
+    private string ObjectiveSummary()
+    {
+        return $"WIN: {winZonesRequired} Full Zones + {winLv3Required} Lv.3 Building{(winLv3Required > 1 ? "s" : "")}\n" +
+               "LOSE: still at 0 IP or below when your next turn begins (sell buildings / trade to recover), or Surrender";
+    }
 
     [Header("End Game Card Popup")]
     public GameObject endCardPanel;
@@ -1062,19 +1064,19 @@ public class PlayerActionsAndTabUI : MonoBehaviour
             objectiveText.gameObject.SetActive(true);
             ResolvePlayers();
 
-            string summaryText = string.IsNullOrWhiteSpace(objectiveSummary)
-                ? "WIN: 4,000 IP | 2 Full Zones | 4 Lv.3 Buildings\nLOSE: 0 IP (Bankrupt) or Surrender"
-                : objectiveSummary;
-
             StringBuilder sb = new StringBuilder();
-            sb.AppendLine(summaryText);
+            sb.AppendLine(ObjectiveSummary());
 
             if (currentPlayer != null)
             {
                 int completedDistricts = CountCompletedDistricts(currentPlayer);
                 int lv3Count = CountLv3Buildings(currentPlayer);
 
-                sb.AppendLine($"IP: {currentPlayer.currentIP:N0}/{targetWinIP:N0} | Zones: {completedDistricts}/{targetWinDistricts} | Lv.3: {lv3Count}/{targetWinMaxLevelBuildings}");
+                sb.AppendLine($"Zones: {Mathf.Min(completedDistricts, winZonesRequired)}/{winZonesRequired} | Lv.3: {Mathf.Min(lv3Count, winLv3Required)}/{winLv3Required}");
+                if (currentPlayer.currentIP <= 0)
+                    sb.AppendLine($"<color=#FF6B6B>IP: {currentPlayer.currentIP:N0}  (DEBT)</color>");
+                else
+                    sb.AppendLine($"IP: {currentPlayer.currentIP:N0}");
             }
 
             objectiveText.text = sb.ToString();
@@ -1199,23 +1201,14 @@ public class PlayerActionsAndTabUI : MonoBehaviour
     {
         NetworkGameState gs = NetworkGameState.Instance;
         System.Text.StringBuilder sb = new System.Text.StringBuilder();
-        sb.Append($"<size=85%><color=#B8C4DA>Goal: {targetWinIP:N0} IP  |  {targetWinDistricts} full zones  |  {targetWinMaxLevelBuildings} Lv.3</color></size>\n");
+        sb.Append($"<size=85%><color=#B8C4DA>Goal: {winZonesRequired} full zones + {winLv3Required} Lv.3" + "</color></size>\n");
         if (gs == null) return sb.ToString();
 
         for (int s = 0; s < gs.SeatCount; s++)
         {
-            int districts = 0, built = 0, lv3 = 0;
-            foreach (TileData t in TileData.All)
-            {
-                if (t == null || t.tileType != TileType.CulturalBuilding || t.boardIndex < 0) continue;
-                if (gs.OwnerSeatOf(t.boardIndex) != s) continue;
-                districts++;
-                int lv = gs.LevelOf(t.boardIndex);
-                if (lv >= 1) built++;
-                if (lv >= 3) lv3++;
-            }
+            gs.CountOwned(s, out int districts, out int built, out int lv3);
 
-            int zones = gs.CountCompletedZones(s);
+            int zones = gs.ScoreboardZones(s);
             string star = (gs.WinnerSeat == s) ? "\u2605 " : "";
             string mark = gs.IsBankrupt(s) ? " [OUT]" : "";
             bool mine = me != null && me.playerID == s;
@@ -1628,7 +1621,7 @@ public class PlayerActionsAndTabUI : MonoBehaviour
     {
         gameEnded = false;
         ResolvePlayers();
-        TriggerVictory(currentPlayer, "Reached 4,000 IP (Goal: 4,000)");
+        TriggerVictory(currentPlayer, "Full Zones 3/3 + Lv.3 Buildings 1/1");
     }
 
     [ContextMenu("Test: Show YOU LOSE Card")]
@@ -1636,6 +1629,6 @@ public class PlayerActionsAndTabUI : MonoBehaviour
     {
         gameEnded = false;
         ResolvePlayers();
-        TriggerDefeat("Bankrupt (0 IP <= 0 IP)", true);
+        TriggerDefeat("Still in debt when the next turn began", true);
     }
 }

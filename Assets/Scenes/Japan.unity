@@ -5481,6 +5481,10 @@ MonoBehaviour:
   currentZoneIndex: 1
   autoAdvanceZoneAfterGrant: 1
   addIPAmount: 5000
+  longTimersOnStart: 1
+  longTimerSeconds: 900
+  disableWinOnStart: 1
+  orderedCardsOnStart: 1
 --- !u!4 &80907614
 Transform:
   m_ObjectHideFlags: 0
@@ -13131,7 +13135,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Chance/Community
+  m_text: Chance / Event
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 5302535af1044152a457ed104f1f4b91, type: 2}
   m_sharedMaterial: {fileID: 2164040, guid: 5302535af1044152a457ed104f1f4b91, type: 2}
@@ -22615,6 +22619,8 @@ MonoBehaviour:
   upgradeButton: {fileID: 1007358910}
   upgradeButtonText: {fileID: 1391453628}
   closeButton: {fileID: 748098195}
+  sellButton: {fileID: 0}
+  sellButtonText: {fileID: 0}
   targetCamera: {fileID: 1535356935}
   requireCompletedDistrictToUpgrade: 1
 --- !u!114 &397340656
@@ -22633,10 +22639,8 @@ MonoBehaviour:
   buyPanel: {fileID: 1499241416}
   tabPanel: {fileID: 396909210}
   objectiveText: {fileID: 829237740}
-  objectiveSummary: 
-  targetWinIP: 4000
-  targetWinDistricts: 2
-  targetWinMaxLevelBuildings: 4
+  winZonesRequired: 3
+  winLv3Required: 1
   loseAtOrBelowIP: 0
   endCardPanel: {fileID: 0}
   endCardFrame: {fileID: 0}
@@ -22903,9 +22907,9 @@ RectTransform:
   - {fileID: 770394234}
   m_Father: {fileID: 698777689}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 220, y: -50}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: -770, y: -370.3}
   m_SizeDelta: {x: 350, y: 300}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &401881971
@@ -23463,7 +23467,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Chance/Community
+  m_text: Chance / Event
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 5302535af1044152a457ed104f1f4b91, type: 2}
   m_sharedMaterial: {fileID: 2164040, guid: 5302535af1044152a457ed104f1f4b91, type: 2}
@@ -38660,9 +38664,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 20
   boardIndex: -1
-  tileName: Heritage Courier
-  tileType: 0
-  cornerType: 3
+  tileName: Expedition Retreat
+  tileType: 7
+  cornerType: 6
   zoneID: 1
   colorGroup: Corner_20
   purchaseCost: 200
@@ -39186,6 +39190,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::NetworkGameState
   ShowTopMostFoldoutHeaderGroup: 1
   promptTimeout: 45
+  infoPromptTimeout: 8
   cardTimeout: 60
   rollingTimeout: 25
   botTradeOfferCap: 8
@@ -39194,6 +39199,23 @@ MonoBehaviour:
   doublesPenaltyTile: 10
   teleportToStartCards: 1
   teleportToStartPaysSalary: 1
+  showCornerCards: 1
+  cornerCardSeconds: 4
+  inspectionCardArtwork: {fileID: -7669310155490724351, guid: a33967508a3760b4db8f4beaefa8dcfc, type: 3}
+  retreatCardArtwork: {fileID: 4813076359720222581, guid: 73a0d663c6fd41042acd1576066e9ab6, type: 3}
+  rentByLevel: 00000000c80000002c010000f4010000i
+  minRentPercentOfCost: 0.15
+  completeDistrictRentBonus: 1
+  globalRentMultiplier: 1
+  disasterFinesPlayersWithoutBuildings: 1
+  stealTimeout: 45
+  stolenTileVfxKey: 
+  stealKeepsBuildingLevel: 1
+  botTradeChance: 0.4
+  botTradeAcceptRatio: 1
+  botTradeReserveIP: 300
+  botOfferPremium: {x: 1.05, y: 1.25}
+  sellRefundPercent: 0.5
 --- !u!4 &647810985
 Transform:
   m_ObjectHideFlags: 0
@@ -40020,6 +40042,73 @@ Material:
     - _Color: {r: 0.29999995, g: 0.29999995, b: 0.29999995, a: 0.5}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
+--- !u!1 &675220963
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 675220965}
+  - component: {fileID: 675220964}
+  m_Layer: 0
+  m_Name: CardVfxManager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &675220964
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 675220963}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1e5df1561e7d3894dbba9521a974c133, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CardVfxManager
+  boardCenter: {fileID: 0}
+  entries:
+  - key: fire
+    prefab: {fileID: 1165285977853741501, guid: 2b0411beb6715ee4397b9bab8d3af949, type: 3}
+    where: 1
+    lifetime: 3
+    offset: {x: 0, y: 1, z: 0}
+    cameraDistance: 0
+    scale: 1
+  - key: quake
+    prefab: {fileID: 440941792585318792, guid: fbb8ccf61d8595141b27dc569acecea2, type: 3}
+    where: 1
+    lifetime: 6
+    offset: {x: 0, y: 0.03, z: 0}
+    cameraDistance: 0
+    scale: 1
+  - key: smog
+    prefab: {fileID: 5082290912457961436, guid: fa8fd572a56689d48b7dcda91cb6fa24, type: 3}
+    where: 2
+    lifetime: 18
+    offset: {x: 0, y: 0, z: 0}
+    cameraDistance: 4
+    scale: 1
+--- !u!4 &675220965
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 675220963}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.08026, y: 0.02, z: 8.28814}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &680151118
 GameObject:
   m_ObjectHideFlags: 0
@@ -41326,9 +41415,19 @@ MonoBehaviour:
   artworkImage: {fileID: 0}
   okButton: {fileID: 0}
   okButtonLabel: {fileID: 0}
+  chanceLabel: CHANCE CARD
+  eventLabel: EVENT CARD
   chanceColor: {r: 1, g: 0.78, b: 0.25, a: 1}
-  communityColor: {r: 0.35, g: 0.75, b: 1, a: 1}
+  eventColor: {r: 0.35, g: 0.75, b: 1, a: 1}
+  cardSize: {x: 500, y: 700}
+  frontInset: {x: 0.09, y: 0.03}
+  artAnchorMin: {x: 0.06, y: 0.28}
+  artAnchorMax: {x: 0.94, y: 0.82}
   popDuration: 0.28
+  useFlip: 1
+  flipDelay: 0.8
+  flipDuration: 0.45
+  backText: '?'
 --- !u!114 &709939827
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -41344,11 +41443,23 @@ MonoBehaviour:
   chanceCards:
   - {fileID: 11400000, guid: 3d0f0b87297056344a0f58783deacc98, type: 2}
   - {fileID: 11400000, guid: 1ff2691241053154485b89fe3463569f, type: 2}
-  - {fileID: 11400000, guid: 8fe79bc2ab03e434ea8def0497f571e8, type: 2}
-  communityCards:
-  - {fileID: 11400000, guid: 06b1450130365224cbd95087ab6d76e5, type: 2}
-  - {fileID: 11400000, guid: 1577e0b7dcb642643a108e4989d1b647, type: 2}
+  - {fileID: 11400000, guid: 8f02209a10b143741816739d99634655, type: 2}
+  - {fileID: 11400000, guid: 7cb01da4f7a38d6428269c41ca332b2e, type: 2}
   - {fileID: 11400000, guid: 694ad659ad3837245a80a68c8e94fcfe, type: 2}
+  - {fileID: 11400000, guid: b0631ae06b06e824aaf574bfa0f2e9cc, type: 2}
+  - {fileID: 11400000, guid: 8091592aefe3a824e8213b0d59a2820a, type: 2}
+  eventCards:
+  - {fileID: 11400000, guid: 8fe79bc2ab03e434ea8def0497f571e8, type: 2}
+  - {fileID: 11400000, guid: c2915b337c7f25d4f85cae1d8a7a15f1, type: 2}
+  - {fileID: 11400000, guid: 74dd5adcb01316b4eb041106bb2e88ef, type: 2}
+  - {fileID: 11400000, guid: 7611ddb56843b5f42aaa1ccf99a24f40, type: 2}
+  - {fileID: 11400000, guid: d0a28a8e122cd23478962ba72a7e2e2f, type: 2}
+  - {fileID: 11400000, guid: 8e1db893c0e39c644bf4901ef370a58d, type: 2}
+  - {fileID: 11400000, guid: 13465e82a101cfe4cac06b4d1750c698, type: 2}
+  - {fileID: 11400000, guid: 7923629a51ec7f0499d60c018dca89bf, type: 2}
+  - {fileID: 11400000, guid: 8a179008ef8504a46be574ea5ceef8ce, type: 2}
+  - {fileID: 11400000, guid: f48d47817b6875e42bfc977041f7054b, type: 2}
+  shuffleDeck: 1
 --- !u!1 &710328094
 GameObject:
   m_ObjectHideFlags: 0
@@ -42271,7 +42382,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TradePanelUI
   selectPlayerPanel: {fileID: 1240965175}
   playerListContent: {fileID: 912918035}
-  playerButtonPrefab: {fileID: 1145644498}
+  playerButtonPrefab: {fileID: 2497481436107508876, guid: 8c5ecfa9fed8b6d4db2d93cac08792bc, type: 3}
   closeSelectPlayerButton: {fileID: 192391223}
   tradePanel: {fileID: 513590048}
   tradeHeaderText: {fileID: 0}
@@ -43466,10 +43577,10 @@ RectTransform:
   - {fileID: 826483646}
   m_Father: {fileID: 401881970}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 1, y: 0}
+  m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -200, y: 250}
-  m_SizeDelta: {x: 380, y: 60}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &770394235
 MonoBehaviour:
@@ -53790,10 +53901,10 @@ MonoBehaviour:
   m_Padding:
     m_Left: 0
     m_Right: 0
-    m_Top: -20
+    m_Top: 0
     m_Bottom: 0
   m_ChildAlignment: 1
-  m_Spacing: 0
+  m_Spacing: 16
   m_ChildForceExpandWidth: 1
   m_ChildForceExpandHeight: 1
   m_ChildControlWidth: 0
@@ -61175,6 +61286,119 @@ Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 0d931311b089e5845830bbd2d4eb62f3, type: 3}
   m_PrefabInstance: {fileID: 974902776}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &981535967
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 981535968}
+  - component: {fileID: 981535971}
+  - component: {fileID: 981535970}
+  - component: {fileID: 981535969}
+  m_Layer: 0
+  m_Name: Quad
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &981535968
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 981535967}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: -0.38268343, w: 0.92387956}
+  m_LocalPosition: {x: 0, y: -0, z: -0.1}
+  m_LocalScale: {x: 0.8, y: 0.5, z: 0.5}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1617407084}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: -45}
+--- !u!64 &981535969
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 981535967}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 0
+  m_CookingOptions: 30
+  m_Mesh: {fileID: 10210, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!23 &981535970
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 981535967}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 557dc38b255afc043be3251e2b8fdb37, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!33 &981535971
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 981535967}
+  m_Mesh: {fileID: 10210, guid: 0000000000000000e000000000000000, type: 0}
 --- !u!1 &983029400
 GameObject:
   m_ObjectHideFlags: 0
@@ -66049,7 +66273,7 @@ MonoBehaviour:
   tileIndex: 10
   boardIndex: -1
   tileName: Heritage Inspection
-  tileType: 0
+  tileType: 7
   cornerType: 2
   zoneID: 1
   colorGroup: Corner_10
@@ -73542,7 +73766,7 @@ MonoBehaviour:
   m_VertexBufferAutoSizeReduction: 0
   m_useMaxVisibleDescender: 1
   m_pageToDisplay: 1
-  m_margin: {x: 0, y: 0, z: 0, w: 0}
+  m_margin: {x: 20, y: 0, z: 0, w: 0}
   m_isUsingLegacyAnimationComponent: 0
   m_isVolumetricText: 0
   m_hasFontAssetChanged: 0
@@ -95887,6 +96111,7 @@ Transform:
   - {fileID: 2138932727}
   - {fileID: 480071987}
   - {fileID: 1333299027}
+  - {fileID: 981535968}
   m_Father: {fileID: 1431309598}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!23 &1617407085
@@ -101475,9 +101700,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 30
   boardIndex: -1
-  tileName: Expedition Retreat
-  tileType: 0
-  cornerType: 4
+  tileName: Heritage Courier
+  tileType: 7
+  cornerType: 3
   zoneID: 1
   colorGroup: Corner_30
   purchaseCost: 200
@@ -121983,7 +122208,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Chance/Community
+  m_text: Chance / Event
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 5302535af1044152a457ed104f1f4b91, type: 2}
   m_sharedMaterial: {fileID: 2164040, guid: 5302535af1044152a457ed104f1f4b91, type: 2}
@@ -127657,7 +127882,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Chance/Community
+  m_text: Chance / Event
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 5302535af1044152a457ed104f1f4b91, type: 2}
   m_sharedMaterial: {fileID: 2164040, guid: 5302535af1044152a457ed104f1f4b91, type: 2}
@@ -130464,3 +130689,4 @@ SceneRoots:
   - {fileID: 80019249}
   - {fileID: 647810985}
   - {fileID: 622461688}
+  - {fileID: 675220965}

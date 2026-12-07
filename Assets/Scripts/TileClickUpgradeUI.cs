@@ -17,6 +17,10 @@ public class TileClickUpgradeUI : MonoBehaviour
     public TextMeshProUGUI upgradeButtonText;
     public Button closeButton;
 
+    [Header("Sell building (optional - if left empty a copy of the Upgrade button is created under it)")]
+    public Button sellButton;
+    public TextMeshProUGUI sellButtonText;
+
     [Header("Camera")]
     public Camera targetCamera;
 
@@ -50,6 +54,66 @@ public class TileClickUpgradeUI : MonoBehaviour
             closeButton.onClick.RemoveAllListeners();
             closeButton.onClick.AddListener(HidePanel);
         }
+
+        EnsureSellButton();
+        if (sellButton != null)
+        {
+            sellButton.onClick.RemoveAllListeners();
+            sellButton.onClick.AddListener(OnClickSell);
+        }
+    }
+
+    private Vector2 closeBasePos;
+    private Vector2 panelBaseSize;
+    private bool layoutCaptured;
+    private const float SellGap = 10f;
+
+    private void EnsureSellButton()
+    {
+        if (upgradeButton == null) return;
+        if (sellButton == null)
+        {
+            GameObject copy = Instantiate(upgradeButton.gameObject, upgradeButton.transform.parent);
+            copy.name = "SellButton_Auto";
+            RectTransform rt = copy.GetComponent<RectTransform>();
+            RectTransform src = upgradeButton.GetComponent<RectTransform>();
+            rt.anchoredPosition = src.anchoredPosition + new Vector2(0f, -(src.rect.height + SellGap));
+            sellButton = copy.GetComponent<Button>();
+            sellButtonText = copy.GetComponentInChildren<TextMeshProUGUI>(true);
+            Image img = copy.GetComponent<Image>();
+            if (img != null) img.color = new Color(0.75f, 0.28f, 0.22f, 1f);
+        }
+        CaptureLayout();
+    }
+
+    private void CaptureLayout()
+    {
+        if (layoutCaptured) return;
+        if (closeButton != null) closeBasePos = closeButton.GetComponent<RectTransform>().anchoredPosition;
+        if (upgradePanel != null)
+        {
+            RectTransform prt = upgradePanel.GetComponent<RectTransform>();
+            if (prt != null) panelBaseSize = prt.sizeDelta;
+        }
+        layoutCaptured = true;
+    }
+
+    // Pushes Close (and the panel) down when the Sell button is visible so they never overlap.
+    private void ApplySellLayout(bool sellVisible)
+    {
+        if (sellButton == null || upgradeButton == null) return;
+        CaptureLayout();
+        float step = upgradeButton.GetComponent<RectTransform>().rect.height + SellGap;
+        if (closeButton != null)
+        {
+            RectTransform crt = closeButton.GetComponent<RectTransform>();
+            crt.anchoredPosition = closeBasePos + new Vector2(0f, sellVisible ? -step : 0f);
+        }
+        if (upgradePanel != null)
+        {
+            RectTransform prt = upgradePanel.GetComponent<RectTransform>();
+            if (prt != null) prt.sizeDelta = panelBaseSize + new Vector2(0f, sellVisible ? step : 0f);
+        }
     }
 
     private void OnEnable() { NetworkGameState.OnStateChanged += HandleStateChanged; }
@@ -63,6 +127,8 @@ public class TileClickUpgradeUI : MonoBehaviour
 
     private void Update()
     {
+        if (StealTilesUI.IsOpen) return;   // the Smog picker is using board clicks
+
         if ((upgradePanel != null && upgradePanel.activeSelf) ||
             (TileBuyUI.Instance != null && TileBuyUI.Instance.buyPanel != null && TileBuyUI.Instance.buyPanel.activeSelf) ||
             (GameUIManager.Instance != null && GameUIManager.Instance.eventCardPanel != null && GameUIManager.Instance.eventCardPanel.activeSelf))
@@ -193,6 +259,22 @@ public class TileClickUpgradeUI : MonoBehaviour
             else if (!hasBuilding) upgradeButtonText.text = $"Buy Lv.1 ({cost} IP)";
             else upgradeButtonText.text = $"Upgrade ({cost} IP)";
         }
+
+        if (sellButton != null)
+        {
+            bool canSell = mine && hasBuilding && !movingNow;
+            sellButton.gameObject.SetActive(mine && hasBuilding);
+            ApplySellLayout(mine && hasBuilding);
+            sellButton.interactable = canSell;
+            if (sellButtonText != null)
+                sellButtonText.text = gs != null ? $"Sell Lv.{selectedTile.buildingLevel} building (+{gs.SellValueOf(selectedTile)} IP)" : "Sell building";
+        }
+    }
+
+    private void OnClickSell()
+    {
+        if (selectedTile == null || NetworkGameState.Instance == null) return;
+        NetworkGameState.Instance.RequestSellBuilding(selectedTile);
     }
 
     private void OnClickUpgradeOrBuyBuilding()

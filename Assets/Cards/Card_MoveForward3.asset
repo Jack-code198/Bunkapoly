@@ -13,10 +13,14 @@ MonoBehaviour:
   m_Name: Card_MoveForward3
   m_EditorClassIdentifier: Assembly-CSharp::CardData
   deck: 0
-  title: Chance
+  title: Move Forward 3
+  cardArtwork: {fileID: 2816317511917450368, guid: 3b278ef92736cca4a8f985bb2f94b863, type: 3}
+  cardBackArtwork: {fileID: -5443952875152149016, guid: 9476f95ef7580f84db665db6c5185e1c, type: 3}
+  vfxKey: 
   message: Move forward 3 spaces.
   weight: 1
   effects:
   - type: 2
     value: 3
+    value2: 0
     customKey: 

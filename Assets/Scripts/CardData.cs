@@ -1,11 +1,31 @@
 using System;
 using UnityEngine;
 
-public enum CardDeck { Chance, Community }
+public enum CardDeck { Chance, Event }
 
 public enum CardEffectType
 {
-    Money, MoveToTile, MoveSteps, GoToJail, GetOutOfJail, SkipTurn, CollectFromEachPlayer, PayEachPlayer, Custom
+    Money, MoveToTile, MoveSteps, HeritageInspection, InspectionPass, SkipTurn, CollectFromEachPlayer, PayEachPlayer, Custom,
+
+    // ---- disasters / events (always add new ones at the END so existing card assets keep their meaning) ----
+    /// <summary>Fire, flood ... : every OTHER player's buildings lose 1 level (Lv.1 disappears). Players with no building pay 'value' IP.
+    /// value2 = max buildings hit per player (0 = all). customKey = particle key played on each damaged tile.</summary>
+    DisasterOthers,
+    /// <summary>Earthquake ... : same as DisasterOthers but it hits EVERY player including the one who drew the card.</summary>
+    DisasterAll,
+    /// <summary>Smog / fog: all OTHER players cannot see the board for 'value' turns. customKey = particle key (played for them only).</summary>
+    FogOthers,
+    /// <summary>The player who drew the card rolls again right after this turn.</summary>
+    ExtraTurn,
+    /// <summary>Take 'value' IP from one random other player.</summary>
+    StealIP,
+    /// <summary>One of your buildings (full district owned, level below 3) is upgraded 1 level for free. customKey = particle key.</summary>
+    FreeUpgrade,
+    /// <summary>Pay 'value' IP for every building you own (restoration fund).</summary>
+    RepairFee,
+    /// <summary>Smog: the player who drew the card picks up to 'value' (default 2) heritages of OTHER players and takes them over
+    /// with their building level. Only ONE tile per zone. customKey = particle key (e.g. smog). Bots / timeouts pick automatically.</summary>
+    StealTiles
 }
 
 [Serializable]
@@ -13,6 +33,9 @@ public class CardEffect
 {
     public CardEffectType type;
     public int value;
+    [Tooltip("Second number, used by some effects (e.g. DisasterOthers: max buildings hit per player, 0 = all).")]
+    public int value2;
+    [Tooltip("Custom effect key, or the particle-effect key for disaster / fog / upgrade effects (see CardVfxManager).")]
     public string customKey;
 }
 
@@ -23,6 +46,9 @@ public class CardData : ScriptableObject
     public string title = "Chance";
     public Sprite cardArtwork;
     public Sprite cardBackArtwork;
+
+    [Tooltip("Optional particle-effect key (see CardVfxManager) played once on the board centre for everyone when this card is resolved.")]
+    public string vfxKey = "";
 
     [TextArea(2, 4)]
     public string message = "You found a lucky coin! Collect 100 IP.";

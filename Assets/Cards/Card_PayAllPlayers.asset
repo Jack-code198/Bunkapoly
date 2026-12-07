@@ -13,10 +13,14 @@ MonoBehaviour:
   m_Name: Card_PayAllPlayers
   m_EditorClassIdentifier: Assembly-CSharp::CardData
   deck: 1
-  title: Community Chest
+  title: Pay All Players
+  cardArtwork: {fileID: -3849654083975480167, guid: be0ad5b40d7c7cf4a957b34bd4732a4f, type: 3}
+  cardBackArtwork: {fileID: 6403796928805454251, guid: 1b5b869269b6b8141bb5d2dfbf265472, type: 3}
+  vfxKey: 
   message: You host a feast. Pay 25 IP to every player.
-  weight: 1
+  weight: 7
   effects:
   - type: 7
     value: 25
+    value2: 0
     customKey: 
