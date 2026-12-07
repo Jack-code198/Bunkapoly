@@ -22,11 +22,17 @@ public class Setting : MonoBehaviour
     public TMP_Dropdown resolutionDropdown;
     public Toggle fullscreenToggle;
 
+    [Header("Camera (Optional)")]
+    public Toggle autoCameraToggle;
+
+    public static bool AutoCamera => PlayerPrefs.GetInt(AUTOCAM_KEY, 1) == 1;
     private const string SFX_KEY = "SFXVolume";
     private const string BGM_KEY = "BGMVolume";
     private const string FPS_KEY = "TargetFPS";
     private const string RES_KEY = "ResolutionIndex";
     private const string FULLSCREEN_KEY = "Fullscreen";
+
+    private const string AUTOCAM_KEY = "AutoCamera";
 
     private int[] fpsValues = { 30, 60, 120 };
     private Vector2Int[] resolutions =
@@ -45,6 +51,7 @@ public class Setting : MonoBehaviour
         int savedFps = PlayerPrefs.GetInt(FPS_KEY, 1);
         int savedRes = PlayerPrefs.GetInt(RES_KEY, 0);
         bool savedFs = PlayerPrefs.GetInt(FULLSCREEN_KEY, Screen.fullScreen ? 1 : 0) == 1;
+        bool savedAutoCam = PlayerPrefs.GetInt(AUTOCAM_KEY, 1) == 1;
 
         if (sfxSlider != null)
         {
@@ -78,6 +85,12 @@ public class Setting : MonoBehaviour
         {
             fullscreenToggle.isOn = savedFs;
             fullscreenToggle.onValueChanged.AddListener(OnFullscreenChanged);
+        }
+
+        if (autoCameraToggle != null)
+        {
+            autoCameraToggle.isOn = savedAutoCam;
+            autoCameraToggle.onValueChanged.AddListener(OnAutoCameraChanged);
         }
 
         OnSfxVolumeChanged(savedSfx);
@@ -164,6 +177,12 @@ public class Setting : MonoBehaviour
 
         Screen.SetResolution(res.x, res.y, isFullscreen);
         PlayerPrefs.SetInt(FULLSCREEN_KEY, isFullscreen ? 1 : 0);
+        PlayerPrefs.Save();
+    }
+
+    public void OnAutoCameraChanged(bool isOn)
+    {
+        PlayerPrefs.SetInt(AUTOCAM_KEY, isOn ? 1 : 0);
         PlayerPrefs.Save();
     }
 }

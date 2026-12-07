@@ -13,6 +13,7 @@ public class DayNightCycle : MonoBehaviour
     [Header("Sunlight Setting")]
     public Light directionalLight;
     public float maxIntensity = 2f;
+    public float minIntensity = 0.3f;
 
     [Header("Night Light Setting")]
     [Tooltip("When the sun's elevation is below this value, it is considered night (0 is the horizon, recommend around 0.1 to turn on lights early)")]
@@ -53,8 +54,9 @@ public class DayNightCycle : MonoBehaviour
     {
         if (directionalLight == null) return;
 
-        float dot = Vector3.Dot(transform.forward, Vector3.down);
-        directionalLight.intensity = Mathf.Clamp01(dot) * maxIntensity;
+        float dot = Vector3.Dot(transform.forward, Vector3.down);   // ← 加回这行
+        float t = Mathf.Clamp01(dot);
+        directionalLight.intensity = (dot < nightThreshold) ? 0f : Mathf.Lerp(minIntensity, maxIntensity, t);
 
         bool shouldBeNight = dot < nightThreshold;
         if (shouldBeNight != isNight)
