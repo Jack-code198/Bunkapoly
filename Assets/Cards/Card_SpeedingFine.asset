@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CardData
   deck: 0
   title: Speeding Fine
-  cardArtwork: {fileID: -5390422399848787663, guid: d97d982c43c4ff04b9ffbff9c67dc9f8, type: 3}
+  cardArtwork: {fileID: 3619979324107491272, guid: 25dc2cb0649b65f4ab3a745cba6e4131, type: 3}
   cardBackArtwork: {fileID: -5443952875152149016, guid: 9476f95ef7580f84db665db6c5185e1c, type: 3}
   vfxKey: 
   message: Pay a speeding fine.

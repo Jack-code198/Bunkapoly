@@ -39142,6 +39142,7 @@ GameObject:
   - component: {fileID: 647810985}
   - component: {fileID: 647810983}
   - component: {fileID: 647810984}
+  - component: {fileID: 647810986}
   m_Layer: 0
   m_Name: NetworkGameState
   m_TagString: Untagged
@@ -39201,7 +39202,7 @@ MonoBehaviour:
   teleportToStartPaysSalary: 1
   showCornerCards: 1
   cornerCardSeconds: 4
-  inspectionCardArtwork: {fileID: -7669310155490724351, guid: a33967508a3760b4db8f4beaefa8dcfc, type: 3}
+  inspectionCardArtwork: {fileID: -7581398256008731279, guid: 007443eb7f432d348970aa64eeedf377, type: 3}
   retreatCardArtwork: {fileID: 4813076359720222581, guid: 73a0d663c6fd41042acd1576066e9ab6, type: 3}
   rentByLevel: 00000000c80000002c010000f4010000i
   minRentPercentOfCost: 0.15
@@ -39231,6 +39232,48 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &647810986
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 647810982}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d24ffd18ee39711499635f65350d3013, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::WinCelebration
+  winClips:
+  - {fileID: -203655887218126122, guid: 1d7a3cfb7b63e904494a3c80ee6bc754, type: 3}
+  - {fileID: -203655887218126122, guid: 635366128673cfc4db2226c326dfbb3f, type: 3}
+  - {fileID: -203655887218126122, guid: 2ad3b01f14187664d8c16310e83d3dd9, type: 3}
+  loserClips:
+  - {fileID: -203655887218126122, guid: e186ed90c1188d94296062a461ad2570, type: 3}
+  - {fileID: -203655887218126122, guid: 601e19e3bcaaf9247967c2928c44522f, type: 3}
+  clipRepeats: 030000000100000001000000i
+  clipYaw:
+  - 0
+  - 0
+  - 0
+  fireworksPrefab: {fileID: 1034441068431148118, guid: d3a95418f0a02504e87494199bbb3959, type: 3}
+  centerPoint: {fileID: 1617407084}
+  centerHeightOffset: 0.3
+  camDistance: 2
+  cameraHeight: 0.9
+  lookAtHeight: 0.55
+  loserSpacing: 1.15
+  loserBackOffset: 0.7
+  cameraSway: 10
+  faceAngleOffset: 0
+  textSize: 0.16
+  textHeadGap: 0.45
+  winnerColor: {r: 1, g: 0.82, b: 0.2, a: 1}
+  winnerWord: WINNER
+  hideGameUI: 1
+  backButtonText: Back to Map Menu
+  backButtonDelay: 1.5
+  loserCardDelay: 7
 --- !u!1 &653127284
 GameObject:
   m_ObjectHideFlags: 0
@@ -40072,6 +40115,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CardVfxManager
   boardCenter: {fileID: 0}
+  floodWaterMaterial: {fileID: 2100000, guid: d24725f499cf1814ab6b0fa3d8069b3b, type: 2}
   entries:
   - key: fire
     prefab: {fileID: 1165285977853741501, guid: 2b0411beb6715ee4397b9bab8d3af949, type: 3}
@@ -40080,6 +40124,15 @@ MonoBehaviour:
     offset: {x: 0, y: 1, z: 0}
     cameraDistance: 0
     scale: 1
+    shakeStrength: 0
+    shakeSeconds: 3
+    shakeFrequency: 0
+    floodSeconds: 0
+    floodDepth: 0.045
+    floodHeightOffset: 0
+    floodColor: {r: 0.15, g: 0.55, b: 0.85, a: 0.8}
+    floodAreaScale: 3
+    splashCount: 14
   - key: quake
     prefab: {fileID: 440941792585318792, guid: fbb8ccf61d8595141b27dc569acecea2, type: 3}
     where: 1
@@ -40087,6 +40140,15 @@ MonoBehaviour:
     offset: {x: 0, y: 0.03, z: 0}
     cameraDistance: 0
     scale: 1
+    shakeStrength: 0
+    shakeSeconds: 3
+    shakeFrequency: 0
+    floodSeconds: 0
+    floodDepth: 0.045
+    floodHeightOffset: 0
+    floodColor: {r: 0.15, g: 0.55, b: 0.85, a: 0.8}
+    floodAreaScale: 3
+    splashCount: 14
   - key: smog
     prefab: {fileID: 5082290912457961436, guid: fa8fd572a56689d48b7dcda91cb6fa24, type: 3}
     where: 2
@@ -40094,6 +40156,63 @@ MonoBehaviour:
     offset: {x: 0, y: 0, z: 0}
     cameraDistance: 4
     scale: 1
+    shakeStrength: 0
+    shakeSeconds: 3
+    shakeFrequency: 0
+    floodSeconds: 0
+    floodDepth: 0.045
+    floodHeightOffset: 0
+    floodColor: {r: 0.15, g: 0.55, b: 0.85, a: 0.8}
+    floodAreaScale: 3
+    splashCount: 14
+  - key: quake_big
+    prefab: {fileID: 0}
+    where: 0
+    lifetime: 18
+    offset: {x: 0, y: 0, z: 0}
+    cameraDistance: 4
+    scale: 1
+    shakeStrength: 0.7
+    shakeSeconds: 3.5
+    shakeFrequency: 0
+    floodSeconds: 0
+    floodDepth: 0.045
+    floodHeightOffset: 0
+    floodColor: {r: 0.15, g: 0.55, b: 0.85, a: 0.8}
+    floodAreaScale: 3
+    splashCount: 14
+  - key: tsunami_big
+    prefab: {fileID: 1593578538540601951, guid: 5d898c2603f550145bcb6f2685786d1d, type: 3}
+    where: 0
+    lifetime: 18
+    offset: {x: 0, y: 0, z: 0}
+    cameraDistance: 4
+    scale: 1
+    shakeStrength: 1
+    shakeSeconds: 6
+    shakeFrequency: 0
+    floodSeconds: 9
+    floodDepth: 0.045
+    floodHeightOffset: 0
+    floodColor: {r: 0.15, g: 0.55, b: 0.85, a: 0.8}
+    floodAreaScale: 3
+    splashCount: 14
+  - key: typhoon_big
+    prefab: {fileID: 0}
+    where: 0
+    lifetime: 18
+    offset: {x: 0, y: 0, z: 0}
+    cameraDistance: 4
+    scale: 1
+    shakeStrength: 1.2
+    shakeSeconds: 7
+    shakeFrequency: 3
+    floodSeconds: 0
+    floodDepth: 0.045
+    floodHeightOffset: 0
+    floodColor: {r: 0.15, g: 0.55, b: 0.85, a: 0.8}
+    floodAreaScale: 3
+    splashCount: 14
 --- !u!4 &675220965
 Transform:
   m_ObjectHideFlags: 0
@@ -41423,6 +41542,10 @@ MonoBehaviour:
   frontInset: {x: 0.09, y: 0.03}
   artAnchorMin: {x: 0.06, y: 0.28}
   artAnchorMax: {x: 0.94, y: 0.82}
+  applyArtLayout: 1
+  artAreaMin: {x: 0.03, y: 0.27}
+  artAreaMax: {x: 0.97, y: 0.83}
+  cardScale: 1.25
   popDuration: 0.28
   useFlip: 1
   flipDelay: 0.8
@@ -41441,24 +41564,27 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CardDeckManager
   chanceCards:
-  - {fileID: 11400000, guid: 3d0f0b87297056344a0f58783deacc98, type: 2}
   - {fileID: 11400000, guid: 1ff2691241053154485b89fe3463569f, type: 2}
+  - {fileID: 11400000, guid: 8091592aefe3a824e8213b0d59a2820a, type: 2}
+  - {fileID: 11400000, guid: 3d0f0b87297056344a0f58783deacc98, type: 2}
   - {fileID: 11400000, guid: 8f02209a10b143741816739d99634655, type: 2}
   - {fileID: 11400000, guid: 7cb01da4f7a38d6428269c41ca332b2e, type: 2}
   - {fileID: 11400000, guid: 694ad659ad3837245a80a68c8e94fcfe, type: 2}
   - {fileID: 11400000, guid: b0631ae06b06e824aaf574bfa0f2e9cc, type: 2}
-  - {fileID: 11400000, guid: 8091592aefe3a824e8213b0d59a2820a, type: 2}
+  - {fileID: 11400000, guid: 4f43a7c5bfd03874dbb7bdc6b9595270, type: 2}
+  - {fileID: 11400000, guid: e6a2f32ad5d3cf04b925da3714c710e9, type: 2}
+  - {fileID: 11400000, guid: cd7ab35851749cf45a0295559fa26373, type: 2}
   eventCards:
-  - {fileID: 11400000, guid: 8fe79bc2ab03e434ea8def0497f571e8, type: 2}
-  - {fileID: 11400000, guid: c2915b337c7f25d4f85cae1d8a7a15f1, type: 2}
   - {fileID: 11400000, guid: 74dd5adcb01316b4eb041106bb2e88ef, type: 2}
-  - {fileID: 11400000, guid: 7611ddb56843b5f42aaa1ccf99a24f40, type: 2}
-  - {fileID: 11400000, guid: d0a28a8e122cd23478962ba72a7e2e2f, type: 2}
-  - {fileID: 11400000, guid: 8e1db893c0e39c644bf4901ef370a58d, type: 2}
-  - {fileID: 11400000, guid: 13465e82a101cfe4cac06b4d1750c698, type: 2}
-  - {fileID: 11400000, guid: 7923629a51ec7f0499d60c018dca89bf, type: 2}
+  - {fileID: 11400000, guid: c2915b337c7f25d4f85cae1d8a7a15f1, type: 2}
   - {fileID: 11400000, guid: 8a179008ef8504a46be574ea5ceef8ce, type: 2}
+  - {fileID: 11400000, guid: 772a0784f0cb7484a94e904ddd37ad34, type: 2}
+  - {fileID: 11400000, guid: f7d8b4b545953d54295ec1f32b783e4f, type: 2}
+  - {fileID: 11400000, guid: d0a28a8e122cd23478962ba72a7e2e2f, type: 2}
+  - {fileID: 11400000, guid: 8fe79bc2ab03e434ea8def0497f571e8, type: 2}
+  - {fileID: 11400000, guid: 7611ddb56843b5f42aaa1ccf99a24f40, type: 2}
   - {fileID: 11400000, guid: f48d47817b6875e42bfc977041f7054b, type: 2}
+  - {fileID: 11400000, guid: 13465e82a101cfe4cac06b4d1750c698, type: 2}
   shuffleDeck: 1
 --- !u!1 &710328094
 GameObject:

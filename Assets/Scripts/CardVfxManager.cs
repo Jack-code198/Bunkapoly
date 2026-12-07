@@ -33,12 +33,37 @@ public class CardVfxManager : MonoBehaviour
         [Tooltip("Only for 'Camera': distance in front of the camera.")]
         public float cameraDistance = 10f;
         public float scale = 1f;
+
+        [Header("Screen shake (optional - works even with NO prefab)")]
+        [Tooltip("0 = no shake. 1 = normal rumble, 2 = very strong. Used for earthquake / tsunami / typhoon.")]
+        public float shakeStrength = 0f;
+        [Tooltip("Seconds the screen shakes.")]
+        public float shakeSeconds = 3f;
+        [Tooltip("0 = fast rumble (earthquake). 2 - 4 = slow, unsteady sway side to side (typhoon).")]
+        public float shakeFrequency = 0f;
+
+        [Header("Board flood (tsunami): real water sweeping over the whole board - works with NO prefab")]
+        [Tooltip("0 = off. Seconds the whole flood lasts (wave comes in, floods, drains away). Try 9.")]
+        public float floodSeconds = 0f;
+        [Tooltip("Water depth as a share of the board width. 0.03 = shallow, 0.045 = covers small buildings, 0.07 = deep.")]
+        public float floodDepth = 0.045f;
+        [Tooltip("Raise (+) or lower (-) the water in world units if it floats too high / sinks into the board.")]
+        public float floodHeightOffset = 0f;
+        public Color floodColor = new Color(0.12f, 0.5f, 0.8f, 0.85f);
+        [Tooltip("How far the water reaches: 1 = only the board, 3 = the board and the land around it, 5 = very far.")]
+        public float floodAreaScale = 3f;
+        [Tooltip("Number of splash Particle Systems spread along the wave front (the entry's Prefab is used for them). 0 = none.")]
+        public int splashCount = 14;
     }
 
     public static CardVfxManager Instance { get; private set; }
 
     [Tooltip("Optional. If empty, the centre is calculated from all tiles.")]
     public Transform boardCenter;
+
+    [Header("Tsunami water")]
+    [Tooltip("Optional: a Material that uses the shader 'Bunkapoly/FloodWater' (Create > Material, pick the shader). Putting it here also makes sure the shader is included in builds.")]
+    public Material floodWaterMaterial;
     public List<Entry> entries = new List<Entry>();
 
     private readonly Dictionary<string, Entry> map = new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
@@ -69,9 +94,29 @@ public class CardVfxManager : MonoBehaviour
 
     private void PlayInternal(string key, int tileIndex)
     {
-        if (!map.TryGetValue(key, out Entry e) || e.prefab == null)
+        if (!map.TryGetValue(key, out Entry e))
         {
-            Debug.Log($"[CardVfx] No particle prefab set for key '{key}'.");
+            Debug.Log($"[CardVfx] No entry for key '{key}'.");
+            return;
+        }
+
+        if (e.shakeStrength > 0f && e.shakeSeconds > 0f)
+        {
+            ScreenShake.Play(e.shakeStrength, e.shakeSeconds, e.shakeFrequency);
+            Debug.Log($"[CardVfx] '{key}' shakes the screen (strength {e.shakeStrength}, {e.shakeSeconds}s).");
+        }
+
+        if (e.floodSeconds > 0f)
+        {
+            BoardFlood.Play(e.floodSeconds, e.floodDepth, e.floodHeightOffset, e.floodColor, e.floodAreaScale, e.prefab, e.splashCount, e.scale, floodWaterMaterial);
+            Debug.Log($"[CardVfx] '{key}' floods the board ({e.floodSeconds}s, depth {e.floodDepth}).");
+        }
+
+        if (e.floodSeconds > 0f) return;   // with a flood the prefab is the SPLASH along the wave front (handled by BoardFlood)
+
+        if (e.prefab == null)
+        {
+            if (e.shakeStrength <= 0f && e.floodSeconds <= 0f) Debug.Log($"[CardVfx] No particle prefab set for key '{key}'.");
             return;
         }
 

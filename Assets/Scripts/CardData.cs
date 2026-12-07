@@ -25,7 +25,11 @@ public enum CardEffectType
     RepairFee,
     /// <summary>Smog: the player who drew the card picks up to 'value' (default 2) heritages of OTHER players and takes them over
     /// with their building level. Only ONE tile per zone. customKey = particle key (e.g. smog). Bots / timeouts pick automatically.</summary>
-    StealTiles
+    StealTiles,
+    /// <summary>Typhoon: EVERY other player loses ONE building: a random building (inside a completed zone if the player has one) drops
+    /// 'value2' levels (2 = Lv.3 -> Lv.1; a Lv.1 or Lv.2 building simply disappears, no fee). A player with no building pays 'value' IP.
+    /// customKey = particle key played on the hit tile. The player who drew the card is spared.</summary>
+    TyphoonStrike
 }
 
 [Serializable]

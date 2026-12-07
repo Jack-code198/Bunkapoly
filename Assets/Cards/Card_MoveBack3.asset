@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CardData
   deck: 0
   title: Move Back 3
-  cardArtwork: {fileID: 8230242009350293779, guid: 9cfe5a65bb9d7a8449d55113e3110049, type: 3}
+  cardArtwork: {fileID: -655031267721201681, guid: 88001bfd00d85bc42a9418cf215f2c79, type: 3}
   cardBackArtwork: {fileID: -5443952875152149016, guid: 9476f95ef7580f84db665db6c5185e1c, type: 3}
   vfxKey: 
   message: Go back 3 spaces.

@@ -2048,9 +2048,11 @@ public class NetworkGameState : NetworkBehaviour
             switch ((CardEffectType)types[i])
             {
                 case CardEffectType.DisasterOthers:
+                    if (disasterDelayApplies(ekey)) yield return new WaitForSeconds(delayedDisasterSeconds);
                     ServerDisaster(seat, false, val, v2, ekey, title); break;
 
                 case CardEffectType.DisasterAll:
+                    if (disasterDelayApplies(ekey)) yield return new WaitForSeconds(delayedDisasterSeconds);
                     ServerDisaster(seat, true, val, v2, ekey, title); break;
 
                 case CardEffectType.FogOthers:
@@ -2064,6 +2066,9 @@ public class NetworkGameState : NetworkBehaviour
 
                 case CardEffectType.StealIP:
                     ServerStealIP(seat, val); break;
+
+                case CardEffectType.TyphoonStrike:
+                    ServerTyphoon(seat, val, v2, ekey, title); break;
 
                 case CardEffectType.FreeUpgrade:
                     ServerFreeUpgrade(seat, ekey); break;
@@ -2218,6 +2223,18 @@ public class NetworkGameState : NetworkBehaviour
 
     /// <summary>Every victim's buildings lose 1 level (Lv.1 disappears, the district stays owned). No building = IP fee instead.</summary>
     // The player who drew a disaster card is ALWAYS spared (hard rule, no Inspector switch that could be left off).
+
+    [Header("Disaster timing")]
+    [Tooltip("The Custom Key of a disaster effect whose damage must WAIT (e.g. tsunami: buildings only drop after the water has covered the board). Empty = nobody waits.")]
+    public string delayedDisasterKey = "tsunami";
+    [Tooltip("Seconds between the card being played and the damage / IP fee. Roughly 40% of the tsunami_big 'Flood Seconds' (9 s -> 3.6 s) plus a moment. 0 = no wait.")]
+    public float delayedDisasterSeconds = 4.5f;
+
+    private bool disasterDelayApplies(string key)
+    {
+        return delayedDisasterSeconds > 0f && !string.IsNullOrEmpty(delayedDisasterKey) && !string.IsNullOrEmpty(key) &&
+               string.Equals(key, delayedDisasterKey, System.StringComparison.OrdinalIgnoreCase);
+    }
 
     [Tooltip("ON (default): a player with no buildings pays the card's IP fee. Their owned tiles still burn (particle only).")]
     public bool disasterFinesPlayersWithoutBuildings = true;
@@ -2476,6 +2493,8 @@ public class NetworkGameState : NetworkBehaviour
     [Rpc(SendTo.SpecifiedInParams)]
     private void StealPickRpc(int maxCount, RpcParams rpcParams = default)
     {
+        // the camera may still be on the dice view: switch to the main board view so the tiles can be seen and picked
+        if (DiceManager.Instance != null) DiceManager.Instance.ForceMainCamera();
         StealTilesUI.Open(maxCount);
     }
 
@@ -2541,6 +2560,65 @@ public class NetworkGameState : NetworkBehaviour
         TileData t = TileAt(b);
         NotifyAllRpc($"{GetSeatName(seat)}'s {(t != null ? t.tileName : "building")} was upgraded for free!");
         FeedRpc(0, $"{GetSeatName(seat)} got a free upgrade: {(t != null ? t.tileName : "building")} -> Lv.{lv + 1}.", "", "", 0, 0);
+        ServerCheckStatus();
+    }
+
+    /// <summary>Typhoon: EVERY other player loses 1 random building level-chunk: one building (inside a completed zone if possible) drops
+    /// 'levelsDrop' levels (a Lv.1 building simply disappears, no fee). A player with no building at all pays 'ipFee' instead.</summary>
+    private void ServerTyphoon(int drawer, int ipFee, int levelsDrop, string tileVfx, string title)
+    {
+        if (levelsDrop <= 0) levelsDrop = 99;
+        string drawerName = drawer >= 0 && drawer < seats.Count ? GetSeatName(drawer) : "?";
+        int hit = 0, fined = 0;
+        List<string> hurtNames = new List<string>();
+
+        for (int s = 0; s < seats.Count; s++)
+        {
+            if (s == drawer || seatDyn[s].bankrupt) continue;   // the drawer is always spared
+
+            List<int> strong = new List<int>();   // buildings inside a completed zone
+            List<int> any = new List<int>();      // any building of this player (used when no zone is completed)
+            for (int i = 0; i < tileDyn.Count; i++)
+            {
+                if (tileDyn[i].ownerSeat != s || tileDyn[i].level < 1) continue;
+                int bi = tileDyn[i].boardIndex;
+                any.Add(bi);
+                TileData td = TileAt(bi);
+                if (td != null && ZoneCompletedBySeat(s, td)) strong.Add(bi);
+            }
+
+            if (any.Count == 0)
+            {
+                // no building at all -> the loss fee
+                if (ipFee > 0 && disasterFinesPlayersWithoutBuildings)
+                {
+                    ServerAddIP(s, -ipFee);
+                    fined++;
+                    if (!hurtNames.Contains(GetSeatName(s))) hurtNames.Add(GetSeatName(s));
+                    FeedRpc(0, $"{GetSeatName(s)} lost {ipFee} IP in the disaster ({title}).", "", "", 0, 0);
+                }
+                continue;
+            }
+
+            List<int> pool = strong.Count > 0 ? strong : any;
+            int target = pool[UnityEngine.Random.Range(0, pool.Count)];
+            int lv = LevelOf(target);
+            int newLv = Mathf.Max(0, lv - levelsDrop);
+            ServerSetTile(target, s, newLv);     // newLv 0 = the building is gone (the district stays owned), no fee
+            hit++;
+            if (!hurtNames.Contains(GetSeatName(s))) hurtNames.Add(GetSeatName(s));
+            Debug.Log($"[Typhoon] {title}: board tile {target} of seat {s} ({GetSeatName(s)}) Lv.{lv} -> Lv.{newLv}  [card drawn by seat {drawer}]");
+
+            if (!string.IsNullOrEmpty(tileVfx)) PlayVfxRpc(tileVfx, target, drawer, 0);
+            TileData tdt = TileAt(target);
+            string tn = tdt != null ? tdt.tileName : "A building";
+            string what = newLv <= 0 ? "destroyed" : $"Lv.{lv} -> Lv.{newLv}";
+            FeedRpc(0, $"{tn} ({GetSeatName(s)}) was smashed by the typhoon: {what}.", "", "", 0, 0);
+        }
+
+        NotifyAllRpc(hit > 0 || fined > 0
+            ? $"{title} (drawn by {drawerName})! {hit} building(s) smashed, {fined} player(s) fined. Hit: {string.Join(", ", hurtNames)}."
+            : $"{title} (drawn by {drawerName})! Nobody was hurt.");
         ServerCheckStatus();
     }
 
@@ -2695,13 +2773,38 @@ public class NetworkGameState : NetworkBehaviour
             int botGets = giveIP + TradeWorthOfMask(giveMask, toSeat, from);
             int botLoses = askIP + TradeWorthOfMask(askMask, from, toSeat);
             int botIpAfter = GetIP(toSeat) - askIP + giveIP;
-            bool fair = botGets >= Mathf.CeilToInt(botLoses * Mathf.Max(0.1f, botTradeAcceptRatio));
-            bool keepsReserve = botIpAfter >= botTradeReserveIP || askIP <= giveIP;
+            // debt rescue: a player in debt sells properties for IP only -> the bot pays more and keeps a smaller reserve
+            bool rescue = botRescueDebtors && IsInDebt(from) && giveMask != 0 && askMask == 0 && giveIP == 0 && askIP > 0;
+            bool fair = rescue
+                ? askIP <= Mathf.FloorToInt(botGets * Mathf.Max(1f, botRescuePayRatio))
+                : botGets >= Mathf.CeilToInt(botLoses * Mathf.Max(0.1f, botTradeAcceptRatio));
+            int reserve = rescue ? botRescueReserveIP : botTradeReserveIP;
+            bool keepsReserve = botIpAfter >= reserve || askIP <= giveIP;
 
             if (botLoses == 0 || (fair && keepsReserve))
             {
                 bool ok = ServerExecuteTrade(from, toSeat, giveIP, askIP, giveMask, askMask, out string msg);
                 TradeResultRpc(msg, ok, RpcTarget.Single(senderId, RpcTargetUse.Temp));
+            }
+            else if (rescue)
+            {
+                // too expensive for the bot: it offers the most it can pay (a counter-offer the player can accept in Trades)
+                int maxPay = Mathf.FloorToInt(botGets * Mathf.Max(1f, botRescuePayRatio));
+                maxPay = Mathf.Min(maxPay, GetIP(toSeat) - botRescueReserveIP);
+                maxPay = (maxPay / 10) * 10;
+                if (maxPay >= 10)
+                {
+                    for (int i = offers.Count - 1; i >= 0; i--)
+                        if (offers[i].fromSeat == toSeat && offers[i].toSeat == from) offers.RemoveAt(i);
+                    AddOffer(toSeat, from, maxPay, 0, 0, giveMask);
+                    string after = GetIP(from) + maxPay > 0 ? " That gets you out of debt." : "";
+                    TradeResultRpc($"{GetSeatName(toSeat)} cannot pay {askIP} IP, but would pay {maxPay} IP.{after} (Counter-offer saved to Trades)", false,
+                        RpcTarget.Single(senderId, RpcTargetUse.Temp));
+                }
+                else
+                {
+                    TradeResultRpc($"{GetSeatName(toSeat)} cannot afford to buy it right now.", false, RpcTarget.Single(senderId, RpcTargetUse.Temp));
+                }
             }
             else
             {
@@ -2769,6 +2872,12 @@ public class NetworkGameState : NetworkBehaviour
     public float botTradeAcceptRatio = 1.0f;
     [Tooltip("A bot never spends IP below this amount when buying (it keeps a safety reserve).")]
     public int botTradeReserveIP = 300;
+    [Tooltip("Debt rescue: bots help a player who is in debt (IP 0 or below) get back above 0 by buying the properties they sell.")]
+    public bool botRescueDebtors = true;
+    [Tooltip("Debt rescue: a bot pays up to this x the fair value of a property sold by a player in debt.")]
+    public float botRescuePayRatio = 1.25f;
+    [Tooltip("Debt rescue: a bot keeps at least this much IP after buying from a player in debt.")]
+    public int botRescueReserveIP = 100;
     [Tooltip("Bot offers are the fair value x a random number in this range (a little above fair so humans may agree).")]
     public Vector2 botOfferPremium = new Vector2(1.05f, 1.25f);
 
@@ -2830,9 +2939,13 @@ public class NetworkGameState : NetworkBehaviour
     private void ServerBotTrade(int bot)
     {
         if (offers.Count >= botTradeOfferCap) return;
-        if (UnityEngine.Random.value > botTradeChance) return;
+        bool anyDebtor = false;
+        if (botRescueDebtors)
+            for (int s0 = 0; s0 < seats.Count; s0++)
+                if (s0 != bot && !seats[s0].isBot && IsInDebt(s0)) { anyDebtor = true; break; }
+        if (!anyDebtor && UnityEngine.Random.value > botTradeChance) return;
 
-        int spendable = GetIP(bot) - botTradeReserveIP;
+        int spendable = GetIP(bot) - (anyDebtor ? botRescueReserveIP : botTradeReserveIP);
         if (spendable < 50) return;   // a sensible bot does not shop when it is nearly broke
 
         // Candidate properties: other humans' tiles the bot can actually afford.
@@ -2841,6 +2954,7 @@ public class NetworkGameState : NetworkBehaviour
         for (int s = 0; s < seats.Count; s++)
         {
             if (s == bot || seats[s].isBot || seatDyn[s].bankrupt) continue;
+            if (anyDebtor && !IsInDebt(s)) continue;   // while somebody is in debt the bots only try to help that player
             bool dup = false;
             for (int i = 0; i < offers.Count; i++)
                 if (offers[i].fromSeat == bot && offers[i].toSeat == s) { dup = true; break; }
@@ -2855,7 +2969,7 @@ public class NetworkGameState : NetworkBehaviour
                 int worth = TradeWorth(b, bot, s);
                 if (worth > spendable + 600) continue;   // far out of reach, do not even ask
 
-                float w = 0.5f;   // random property
+                float w = anyDebtor ? 3f : 0.5f;   // random property (debtor's tiles: all equally likely)
                 if (t.tileType == TileType.CulturalBuilding)
                 {
                     ZoneCounts(bot, t.GetZoneKey(), out int bo, out int tot);
@@ -2876,6 +2990,13 @@ public class NetworkGameState : NetworkBehaviour
 
         float premium = UnityEngine.Random.Range(Mathf.Min(botOfferPremium.x, botOfferPremium.y), Mathf.Max(botOfferPremium.x, botOfferPremium.y));
         int price = RoundUp10(Mathf.RoundToInt(TradeWorth(wanted, bot, target) * premium));
+        if (anyDebtor && IsInDebt(target))
+        {
+            // enough to lift the player above 0 if the tile is worth it (at most the rescue ratio x fair value), never below the fair price
+            int cap = RoundUp10(Mathf.RoundToInt(TradeWorth(wanted, bot, target) * Mathf.Max(1f, botRescuePayRatio)));
+            int need = RoundUp10(-GetIP(target) + 50);
+            price = Mathf.Max(price, Mathf.Min(cap, need));
+        }
 
         // If the bot cannot pay the whole price, it adds one of its own cheap, non-essential properties.
         ulong giveMask = 0;
@@ -3062,6 +3183,11 @@ public class NetworkGameState : NetworkBehaviour
             // test debt: set MY IP to exactly 'amount' (negative allowed) and run the normal status check
             ServerSetIP(seat, amount);
             ServerCheckStatus();
+        }
+        else if (mode == 13)
+        {
+            // test the win celebration: this player wins right now
+            ServerFinish(seat, "[TEST] Win celebration test");
         }
         else if (mode == 12)
         {
