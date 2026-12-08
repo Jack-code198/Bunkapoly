@@ -23367,6 +23367,7 @@ GameObject:
   - component: {fileID: 410087040}
   - component: {fileID: 410087042}
   - component: {fileID: 410087043}
+  - component: {fileID: 410087044}
   m_Layer: 0
   m_Name: Directional Light
   m_TagString: Untagged
@@ -23500,6 +23501,30 @@ MonoBehaviour:
   directionalLight: {fileID: 410087040}
   maxIntensity: 2
   nightThreshold: 0.1
+--- !u!114 &410087044
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 410087039}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 433affdf924dbf74bbef25dc6bf5971f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::WeatherCycle
+  dayNight: {fileID: 0}
+  fallbackDayDurationInSeconds: 300
+  enableWeatherCycle: 1
+  weatherSlotsPerDay: 1
+  weatherChance: 0.5
+  rainWeight: 3
+  thunderWeight: 1
+  snowWeight: 2
+  weatherLengthOfSlot: 0.8
+  minWeatherSeconds: 25
+  weatherIntensity: 1
+  firstWeatherAfterSeconds: 20
 --- !u!1 &413714208
 GameObject:
   m_ObjectHideFlags: 0
@@ -39358,6 +39383,8 @@ MonoBehaviour:
   minRentPercentOfCost: 0.15
   completeDistrictRentBonus: 1
   globalRentMultiplier: 1
+  delayedDisasterKey: tsunami
+  delayedDisasterSeconds: 4.5
   disasterFinesPlayersWithoutBuildings: 1
   stealTimeout: 45
   stolenTileVfxKey: 
@@ -40269,6 +40296,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CardVfxManager
   boardCenter: {fileID: 0}
   floodWaterMaterial: {fileID: 2100000, guid: d24725f499cf1814ab6b0fa3d8069b3b, type: 2}
+  snowMaterial: {fileID: 2100000, guid: e96929e037450274aa924b71bec2a8a5, type: 2}
+  thunderClip: {fileID: 0}
   entries:
   - key: fire
     prefab: {fileID: 1165285977853741501, guid: 2b0411beb6715ee4397b9bab8d3af949, type: 3}
@@ -40286,6 +40315,15 @@ MonoBehaviour:
     floodColor: {r: 0.15, g: 0.55, b: 0.85, a: 0.8}
     floodAreaScale: 3
     splashCount: 14
+    stormSeconds: 0
+    stormIntensity: 1
+    stormDarkness: 0.55
+    stormLightning: 1
+    weather: 0
+    weatherSeconds: 12
+    weatherIntensity: 1
+    weatherDarkness: 0.4
+    weatherBuildingEffects: 1
   - key: quake
     prefab: {fileID: 440941792585318792, guid: fbb8ccf61d8595141b27dc569acecea2, type: 3}
     where: 1
@@ -40302,6 +40340,15 @@ MonoBehaviour:
     floodColor: {r: 0.15, g: 0.55, b: 0.85, a: 0.8}
     floodAreaScale: 3
     splashCount: 14
+    stormSeconds: 0
+    stormIntensity: 1
+    stormDarkness: 0.55
+    stormLightning: 1
+    weather: 0
+    weatherSeconds: 12
+    weatherIntensity: 1
+    weatherDarkness: 0.4
+    weatherBuildingEffects: 1
   - key: smog
     prefab: {fileID: 5082290912457961436, guid: fa8fd572a56689d48b7dcda91cb6fa24, type: 3}
     where: 2
@@ -40318,6 +40365,15 @@ MonoBehaviour:
     floodColor: {r: 0.15, g: 0.55, b: 0.85, a: 0.8}
     floodAreaScale: 3
     splashCount: 14
+    stormSeconds: 0
+    stormIntensity: 1
+    stormDarkness: 0.55
+    stormLightning: 1
+    weather: 0
+    weatherSeconds: 12
+    weatherIntensity: 1
+    weatherDarkness: 0.4
+    weatherBuildingEffects: 1
   - key: quake_big
     prefab: {fileID: 0}
     where: 0
@@ -40334,6 +40390,15 @@ MonoBehaviour:
     floodColor: {r: 0.15, g: 0.55, b: 0.85, a: 0.8}
     floodAreaScale: 3
     splashCount: 14
+    stormSeconds: 0
+    stormIntensity: 1
+    stormDarkness: 0.55
+    stormLightning: 1
+    weather: 0
+    weatherSeconds: 12
+    weatherIntensity: 1
+    weatherDarkness: 0.4
+    weatherBuildingEffects: 1
   - key: tsunami_big
     prefab: {fileID: 1593578538540601951, guid: 5d898c2603f550145bcb6f2685786d1d, type: 3}
     where: 0
@@ -40350,6 +40415,15 @@ MonoBehaviour:
     floodColor: {r: 0.15, g: 0.55, b: 0.85, a: 0.8}
     floodAreaScale: 3
     splashCount: 14
+    stormSeconds: 0
+    stormIntensity: 1
+    stormDarkness: 0.55
+    stormLightning: 1
+    weather: 0
+    weatherSeconds: 12
+    weatherIntensity: 1
+    weatherDarkness: 0.4
+    weatherBuildingEffects: 1
   - key: typhoon_big
     prefab: {fileID: 0}
     where: 0
@@ -40366,6 +40440,90 @@ MonoBehaviour:
     floodColor: {r: 0.15, g: 0.55, b: 0.85, a: 0.8}
     floodAreaScale: 3
     splashCount: 14
+    stormSeconds: 9
+    stormIntensity: 1
+    stormDarkness: 0.55
+    stormLightning: 1
+    weather: 0
+    weatherSeconds: 12
+    weatherIntensity: 1
+    weatherDarkness: 0.4
+    weatherBuildingEffects: 1
+  - key: rain
+    prefab: {fileID: 0}
+    where: 0
+    lifetime: 18
+    offset: {x: 0, y: 0, z: 0}
+    cameraDistance: 4
+    scale: 1
+    shakeStrength: 1.2
+    shakeSeconds: 7
+    shakeFrequency: 3
+    floodSeconds: 0
+    floodDepth: 0.045
+    floodHeightOffset: 0
+    floodColor: {r: 0.15, g: 0.55, b: 0.85, a: 0.8}
+    floodAreaScale: 3
+    splashCount: 14
+    stormSeconds: 9
+    stormIntensity: 1
+    stormDarkness: 0.55
+    stormLightning: 1
+    weather: 1
+    weatherSeconds: 12
+    weatherIntensity: 1
+    weatherDarkness: 0.4
+    weatherBuildingEffects: 1
+  - key: thunder
+    prefab: {fileID: 0}
+    where: 0
+    lifetime: 18
+    offset: {x: 0, y: 0, z: 0}
+    cameraDistance: 4
+    scale: 1
+    shakeStrength: 1.2
+    shakeSeconds: 7
+    shakeFrequency: 3
+    floodSeconds: 0
+    floodDepth: 0.045
+    floodHeightOffset: 0
+    floodColor: {r: 0.15, g: 0.55, b: 0.85, a: 0.8}
+    floodAreaScale: 3
+    splashCount: 14
+    stormSeconds: 9
+    stormIntensity: 1
+    stormDarkness: 0.55
+    stormLightning: 1
+    weather: 2
+    weatherSeconds: 12
+    weatherIntensity: 1
+    weatherDarkness: 0.55
+    weatherBuildingEffects: 1
+  - key: snow
+    prefab: {fileID: 0}
+    where: 0
+    lifetime: 18
+    offset: {x: 0, y: 0, z: 0}
+    cameraDistance: 4
+    scale: 1
+    shakeStrength: 1.2
+    shakeSeconds: 7
+    shakeFrequency: 3
+    floodSeconds: 0
+    floodDepth: 0.045
+    floodHeightOffset: 0
+    floodColor: {r: 0.15, g: 0.55, b: 0.85, a: 0.8}
+    floodAreaScale: 3
+    splashCount: 14
+    stormSeconds: 9
+    stormIntensity: 1
+    stormDarkness: 0.55
+    stormLightning: 1
+    weather: 3
+    weatherSeconds: 14
+    weatherIntensity: 1
+    weatherDarkness: 0.3
+    weatherBuildingEffects: 1
 --- !u!4 &675220965
 Transform:
   m_ObjectHideFlags: 0
@@ -41824,6 +41982,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: f48d47817b6875e42bfc977041f7054b, type: 2}
   - {fileID: 11400000, guid: 13465e82a101cfe4cac06b4d1750c698, type: 2}
   shuffleDeck: 1
+  onlyDisasterEvents: 0
 --- !u!1 &710328094
 GameObject:
   m_ObjectHideFlags: 0
@@ -92397,7 +92556,7 @@ Camera:
     height: 1
   near clip plane: 0.3
   far clip plane: 1000
-  field of view: 60.000004
+  field of view: 40
   orthographic: 0
   orthographic size: 5
   m_Depth: 0
@@ -92423,8 +92582,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1535356932}
   serializedVersion: 2
-  m_LocalRotation: {x: -0.3716666, y: -0.41159967, z: 0.1950065, w: -0.80896366}
-  m_LocalPosition: {x: -9.23, y: 8.99, z: -6.81}
+  m_LocalRotation: {x: 0.34095606, y: 0.35566998, z: -0.14122866, w: 0.8586631}
+  m_LocalPosition: {x: -10.775001, y: 5, z: -11.324}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
