@@ -54,6 +54,28 @@ public class CardVfxManager : MonoBehaviour
         public float floodAreaScale = 3f;
         [Tooltip("Number of splash Particle Systems spread along the wave front (the entry's Prefab is used for them). 0 = none.")]
         public int splashCount = 14;
+
+        [Header("Typhoon storm: rain, wind streaks, flying petals, dark clouds, lightning - works with NO prefab")]
+        [Tooltip("0 = off. Seconds the storm lasts. Try 9.")]
+        public float stormSeconds = 0f;
+        [Tooltip("How heavy the storm is. 1 = normal, 2 = very heavy, 0.5 = light.")]
+        public float stormIntensity = 1f;
+        [Tooltip("How much the daylight is dimmed during the storm (0 = not at all, 1 = very dark).")]
+        [Range(0f, 1f)] public float stormDarkness = 0.55f;
+        [Tooltip("Lightning flashes now and then.")]
+        public bool stormLightning = true;
+
+        [Header("Weather: Rain / Thunderstorm / Snow - works with NO prefab")]
+        [Tooltip("None = off. Rain = drizzle with drops dripping off buildings. Thunderstorm = heavy rain + lightning + thunder. Snow = snowfall and snow piling up on the roofs.")]
+        public WeatherKind weather = WeatherKind.None;
+        [Tooltip("How long the weather lasts (seconds). Try 12.")]
+        public float weatherSeconds = 12f;
+        [Tooltip("1 = normal, 2 = very heavy, 0.5 = light.")]
+        public float weatherIntensity = 1f;
+        [Tooltip("How much the daylight is dimmed (0 = not at all).")]
+        [Range(0f, 1f)] public float weatherDarkness = 0.4f;
+        [Tooltip("Rain: drops dripping off every building. Snow: snow piling up on the roofs.")]
+        public bool weatherBuildingEffects = true;
     }
 
     public static CardVfxManager Instance { get; private set; }
@@ -64,6 +86,12 @@ public class CardVfxManager : MonoBehaviour
     [Header("Tsunami water")]
     [Tooltip("Optional: a Material that uses the shader 'Bunkapoly/FloodWater' (Create > Material, pick the shader). Putting it here also makes sure the shader is included in builds.")]
     public Material floodWaterMaterial;
+    [Tooltip("Material using the shader Bunkapoly/SnowOverlay: set how much snow, how thick, how patchy.")]
+    public Material snowMaterial;
+
+    [Header("Weather sound")]
+    [Tooltip("Optional: a thunder sound played after each lightning flash of a Thunderstorm.")]
+    public AudioClip thunderClip;
     public List<Entry> entries = new List<Entry>();
 
     private readonly Dictionary<string, Entry> map = new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
@@ -106,6 +134,18 @@ public class CardVfxManager : MonoBehaviour
             Debug.Log($"[CardVfx] '{key}' shakes the screen (strength {e.shakeStrength}, {e.shakeSeconds}s).");
         }
 
+        if (e.weather != WeatherKind.None)
+        {
+            WeatherFx.Play(e.weather, e.weatherSeconds, e.weatherIntensity, e.weatherDarkness, e.weatherBuildingEffects, thunderClip);
+            Debug.Log($"[CardVfx] '{key}' starts weather {e.weather} ({e.weatherSeconds}s).");
+        }
+
+        if (e.stormSeconds > 0f)
+        {
+            TyphoonStorm.Play(e.stormSeconds, e.stormIntensity, e.stormDarkness, e.stormLightning);
+            Debug.Log($"[CardVfx] '{key}' starts a typhoon storm ({e.stormSeconds}s, intensity {e.stormIntensity}).");
+        }
+
         if (e.floodSeconds > 0f)
         {
             BoardFlood.Play(e.floodSeconds, e.floodDepth, e.floodHeightOffset, e.floodColor, e.floodAreaScale, e.prefab, e.splashCount, e.scale, floodWaterMaterial);
@@ -116,7 +156,7 @@ public class CardVfxManager : MonoBehaviour
 
         if (e.prefab == null)
         {
-            if (e.shakeStrength <= 0f && e.floodSeconds <= 0f) Debug.Log($"[CardVfx] No particle prefab set for key '{key}'.");
+            if (e.shakeStrength <= 0f && e.floodSeconds <= 0f && e.stormSeconds <= 0f && e.weather == WeatherKind.None) Debug.Log($"[CardVfx] No particle prefab set for key '{key}'.");
             return;
         }
 

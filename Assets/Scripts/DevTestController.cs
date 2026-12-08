@@ -12,7 +12,8 @@ using UnityEngine.InputSystem;
 ///   1 / 2 / 3 = your NEXT roll lands on the Heritage Inspection / Expedition Retreat / Heritage Courier corner (then roll)
 ///   5 = YOU WIN right now (test the win celebration; match ends)
 ///   4 = a BOT plays the Smog card right now (to see the victim view)
-///   L = test the TSUNAMI FLOOD (+ shake)     O = test the SCREEN SHAKE (strength 2, 3 s)
+///   6 = rain  7 = thunderstorm  8 = snow  9 = stop weather
+///   I = test the TYPHOON STORM (+ sway)     L = test the TSUNAMI FLOOD (+ shake)     O = test the SCREEN SHAKE (strength 2, 3 s)
 ///   V = set MY IP to -200 (test debt)     J = set a BOT's IP to -200 (test bot debt)
 ///   U = build / upgrade selected (or nearest owned) tile      Space = roll dice     H = switch camera
 /// After G / K, click a tile you own and press "Buy Building" (server needs: full zone + enough IP + not mid-move).
@@ -92,6 +93,16 @@ public class DevTestController : MonoBehaviour
             BoardFlood.Play(9f, 0.045f, 0f, new Color(0.15f, 0.55f, 0.85f, 0.8f));
             ScreenShake.Play(1f, 6f, 0f);
             Debug.Log("[DevTest] Tsunami flood + shake test (9 s).");
+        }
+        if (kb.digit6Key.wasPressedThisFrame) { WeatherFx.Play(WeatherKind.Rain, 14f, 1f, 0.4f, true, null); Debug.Log("[DevTest] Rain test (14 s)."); }
+        if (kb.digit7Key.wasPressedThisFrame) { WeatherFx.Play(WeatherKind.Thunderstorm, 14f, 1f, 0.55f, true, null); Debug.Log("[DevTest] Thunderstorm test (14 s, no sound unless CardVfxManager has a Thunder Clip)."); }
+        if (kb.digit8Key.wasPressedThisFrame) { WeatherFx.Play(WeatherKind.Snow, 16f, 1f, 0.3f, true, null); Debug.Log("[DevTest] Snow test (16 s)."); }
+        if (kb.digit9Key.wasPressedThisFrame) { WeatherFx.Stop(); Debug.Log("[DevTest] Weather stopped."); }
+        if (kb.iKey.wasPressedThisFrame)
+        {
+            TyphoonStorm.Play(9f, 1f, 0.55f, true);
+            ScreenShake.Play(1.2f, 7f, 3f);
+            Debug.Log("[DevTest] Typhoon storm + sway test (9 s).");
         }
         if (kb.oKey.wasPressedThisFrame)
         {
