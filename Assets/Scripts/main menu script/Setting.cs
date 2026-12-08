@@ -24,6 +24,7 @@ public class Setting : MonoBehaviour
 
     [Header("Camera (Optional)")]
     public Toggle autoCameraToggle;
+    public Toggle alwaysFollowMeToggle;
 
     private const string SFX_KEY = "SFXVolume";
     private const string BGM_KEY = "BGMVolume";
@@ -31,9 +32,10 @@ public class Setting : MonoBehaviour
     private const string RES_KEY = "ResolutionIndex";
     private const string FULLSCREEN_KEY = "Fullscreen";
     private const string AUTOCAM_KEY = "AutoCamera";
+    private const string ALWAYSFOLLOW_KEY = "AlwaysFollowMe";
 
     public static bool AutoCamera => PlayerPrefs.GetInt(AUTOCAM_KEY, 1) == 1;
-
+    public static bool AlwaysFollowMe => PlayerPrefs.GetInt(ALWAYSFOLLOW_KEY, 0) == 1;
     private int[] fpsValues = { 30, 60, 120 };
     private Vector2Int[] resolutions =
     {
@@ -52,7 +54,8 @@ public class Setting : MonoBehaviour
         int savedRes = PlayerPrefs.GetInt(RES_KEY, 0);
         bool savedFs = PlayerPrefs.GetInt(FULLSCREEN_KEY, Screen.fullScreen ? 1 : 0) == 1;
         bool savedAutoCam = PlayerPrefs.GetInt(AUTOCAM_KEY, 1) == 1;
-        
+        bool savedAlways = PlayerPrefs.GetInt(ALWAYSFOLLOW_KEY, 0) == 1;
+
         if (sfxSlider != null)
         {
             sfxSlider.minValue = 0f;
@@ -91,6 +94,12 @@ public class Setting : MonoBehaviour
         {
             autoCameraToggle.isOn = savedAutoCam;
             autoCameraToggle.onValueChanged.AddListener(OnAutoCameraChanged);
+        }
+
+       if (alwaysFollowMeToggle != null)
+        {
+            alwaysFollowMeToggle.isOn = savedAlways;
+            alwaysFollowMeToggle.onValueChanged.AddListener(OnAlwaysFollowChanged);
         }
         OnSfxVolumeChanged(savedSfx);
         OnBgmVolumeChanged(savedBgm);
@@ -181,6 +190,12 @@ public class Setting : MonoBehaviour
     public void OnAutoCameraChanged(bool isOn)
     {
         PlayerPrefs.SetInt(AUTOCAM_KEY, isOn ? 1 : 0);
+        PlayerPrefs.Save();
+    }
+
+    public void OnAlwaysFollowChanged(bool isOn)
+    {
+        PlayerPrefs.SetInt(ALWAYSFOLLOW_KEY, isOn ? 1 : 0);
         PlayerPrefs.Save();
     }
 }

@@ -59,6 +59,11 @@ public class PauseMenuScript : MonoBehaviour
 
     public void OpenPause()
     {
+        if (CardEventUI.Instance != null && CardEventUI.Instance.IsOpen)
+        {
+            CardEventUI.Instance.Dismiss();
+        }
+
         pauseMenuContainer.SetActive(true);
         pauseMainButton.SetActive(true);
         settingPanel.SetActive(false);

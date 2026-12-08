@@ -12,6 +12,19 @@ public class BoardCameraController : MonoBehaviour
     public CinemachineCamera vcamDice;
     public CinemachineCamera[] vcamPlayers;
 
+    [Header("Dice View Orbit")]
+    public Transform diceOrbitPivot;
+
+    [Header("Follow Camera Adjust")]
+    public float followRotateSpeed = 25f;
+    public float followPitchSpeed = 15f;
+    public float followMouseSensX = 0.05f;
+    public float followMouseSensY = 0.04f;
+    public float followMinPitch = 25f;
+    public float followMaxPitch = 55f;
+    public float followMinDist = 5f;
+    public float followMaxDist = 9f; 
+
     [Header("Overview Orbit & Pitch Settings")]
     public Transform orbitPivot;
     public float rotateSpeed = 60f;
@@ -38,6 +51,10 @@ public class BoardCameraController : MonoBehaviour
     private float currentYaw = 0f;
     private float currentPitch = 45f;
     private bool hasInitializedAngles = false;
+
+    private string currentMode = "Main";
+    private int currentPlayerIndex = -1;
+    private Vector3 followYawPitch = new Vector3(0, 0, 0);
 
     private void Awake()
     {
@@ -101,6 +118,12 @@ public class BoardCameraController : MonoBehaviour
         if (Keyboard.current[resetCameraKey].wasPressedThisFrame)
         {
             ResetCameraView();
+            return;
+        }
+
+        if (currentMode == "PlayerFollow" || currentMode == "Dice")
+        {
+            AdjustActiveVcamByInput();
             return;
         }
 
@@ -194,6 +217,9 @@ public class BoardCameraController : MonoBehaviour
 
     public void SetCameraMode(string mode, int playerIndex)
     {
+        currentMode = mode;
+        currentPlayerIndex = playerIndex;
+
         if (vcamMain != null) vcamMain.Priority = 10;
         if (vcamDice != null) vcamDice.Priority = 10;
 
@@ -230,5 +256,63 @@ public class BoardCameraController : MonoBehaviour
                 vcamMain.Priority = 20;
             }
         }
+    }
+
+    private void AdjustActiveVcamByInput()
+    {
+        bool isDice = currentMode == "Dice";
+        float rs = isDice ? rotateSpeed : followRotateSpeed;
+        float ps = isDice ? pitchSpeed : followPitchSpeed;
+        float sx = isDice ? mouseSensitivityX : followMouseSensX;
+        float sy = isDice ? mouseSensitivityY : followMouseSensY;
+        float minP = isDice ? minPitchAngle : followMinPitch;
+        float maxP = isDice ? maxPitchAngle : followMaxPitch;
+
+        float yawDelta = 0f, pitchDelta = 0f;
+        if (Keyboard.current.aKey.isPressed) yawDelta += rs * Time.deltaTime;
+        if (Keyboard.current.dKey.isPressed) yawDelta -= rs * Time.deltaTime;
+        if (Keyboard.current.wKey.isPressed) pitchDelta += ps * Time.deltaTime;
+        if (Keyboard.current.sKey.isPressed) pitchDelta -= ps * Time.deltaTime;
+        if (Mouse.current != null && Mouse.current.rightButton.isPressed)
+        {
+            Vector2 d = Mouse.current.delta.ReadValue();
+            yawDelta -= d.x * sx;
+            pitchDelta -= d.y * sy;
+        }
+        if (Mathf.Abs(yawDelta) < 0.0001f && Mathf.Abs(pitchDelta) < 0.0001f) return;
+
+        if (isDice)
+        {
+            if (vcamDice == null || diceOrbitPivot == null) return;
+            Vector3 pivot = diceOrbitPivot.position;
+            Vector3 off = vcamDice.transform.position - pivot;
+            float dist = off.magnitude;
+            float yaw = Mathf.Atan2(off.x, off.z) * Mathf.Rad2Deg + yawDelta;
+            float horiz = new Vector2(off.x, off.z).magnitude;
+            float pitch = Mathf.Atan2(off.y, Mathf.Max(0.0001f, horiz)) * Mathf.Rad2Deg;
+            pitch = Mathf.Clamp(pitch + pitchDelta, minP, maxP);
+            float pr = pitch * Mathf.Deg2Rad, yr = yaw * Mathf.Deg2Rad;
+            vcamDice.transform.position = pivot + new Vector3(
+                dist * Mathf.Cos(pr) * Mathf.Sin(yr),
+                dist * Mathf.Sin(pr),
+                dist * Mathf.Cos(pr) * Mathf.Cos(yr));
+            vcamDice.transform.LookAt(pivot, Vector3.up);
+            return;
+        }
+
+        CinemachineCamera cam = (vcamPlayers != null && currentPlayerIndex >= 0 && currentPlayerIndex < vcamPlayers.Length)
+            ? vcamPlayers[currentPlayerIndex] : null;
+        if (cam == null) return;
+        var follow = cam.GetComponent<CinemachineFollow>();
+        if (follow == null) return;
+
+        Vector3 o = follow.FollowOffset;
+        float dd = Mathf.Clamp(o.magnitude, followMinDist, followMaxDist);
+        float yw = Mathf.Atan2(o.x, o.z) * Mathf.Rad2Deg + yawDelta;
+        float hz = new Vector2(o.x, o.z).magnitude;
+        float pt = Mathf.Atan2(o.y, Mathf.Max(0.0001f, hz)) * Mathf.Rad2Deg;
+        pt = Mathf.Clamp(pt + pitchDelta, minP, maxP);
+        float p2 = pt * Mathf.Deg2Rad, y2 = yw * Mathf.Deg2Rad;
+        follow.FollowOffset = new Vector3(dd * Mathf.Cos(p2) * Mathf.Sin(y2), dd * Mathf.Sin(p2), dd * Mathf.Cos(p2) * Mathf.Cos(y2));
     }
 }

@@ -17,6 +17,7 @@ public class CardEventUI : MonoBehaviour
     public Image artworkImage;
     public Button okButton;
     public TextMeshProUGUI okButtonLabel;
+    public bool IsOpen => isOpen;
 
     [Header("Deck Styling")]
     [Header("Deck label (text at the top of the card)")]
