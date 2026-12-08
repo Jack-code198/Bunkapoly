@@ -128,6 +128,10 @@ public class CardVfxManager : MonoBehaviour
             return;
         }
 
+        // Tsunami / typhoon: everybody's camera goes to the wide main view so the whole board can be seen.
+        if ((e.floodSeconds > 0f || e.stormSeconds > 0f) && DiceManager.Instance != null)
+            DiceManager.Instance.ForceMainCamera();
+
         if (e.shakeStrength > 0f && e.shakeSeconds > 0f)
         {
             ScreenShake.Play(e.shakeStrength, e.shakeSeconds, e.shakeFrequency);

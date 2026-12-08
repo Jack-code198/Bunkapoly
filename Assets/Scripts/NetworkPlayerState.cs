@@ -60,7 +60,8 @@ public class NetworkPlayerState : NetworkBehaviour
     {
         if (!IsServer) return;
         SeatIndex.Value = seat;
-        PlayerColor.Value = SeatColors[Mathf.Abs(seat) % SeatColors.Length];
+        NetworkGameState g = NetworkGameState.Instance;
+        PlayerColor.Value = g != null ? g.GetSeatColor(seat) : SeatColors[Mathf.Abs(seat) % SeatColors.Length];
     }
 
     private void OnAnyIntChanged(int _, int __) => ApplyVisuals();

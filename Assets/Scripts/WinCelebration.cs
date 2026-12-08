@@ -117,6 +117,7 @@ public class WinCelebration : MonoBehaviour
     private void OnFinished(int winnerSeat, string reason)
     {
         if (playing || winnerSeat < 0) return;
+        finishedWinnerSeat = winnerSeat;
         StartCoroutine(Run(winnerSeat));
     }
 
@@ -180,7 +181,7 @@ public class WinCelebration : MonoBehaviour
         if (loserClips != null && loserClips.Length > 0)
             foreach (PlayerController lp in losers)
             {
-                Animator la = lp.GetComponentInChildren<Animator>(true);
+                Animator la = ActiveAnimator(lp.gameObject);
                 if (la == null) continue;
                 AnimationClip lc = loserClips[Random.Range(0, loserClips.Length)];
                 if (lc != null) StartCoroutine(PlayLoserClip(la, lc));
@@ -195,10 +196,12 @@ public class WinCelebration : MonoBehaviour
         startTime = Time.unscaledTime;
 
         // ---------- winner text ----------
-        BuildWinnerText(gs.GetSeatName(winnerSeat), stageCenter + Vector3.up * (wb.size.y + unit * textHeadGap));
+        // the floating WINNER text is only for the winner's own screen; losers get the "YOU LOSE / Winner is ..." banner instead
+        if (gs.LocalSeat < 0 || gs.LocalSeat == winnerSeat)
+            BuildWinnerText(gs.GetSeatName(winnerSeat), stageCenter + Vector3.up * (wb.size.y + unit * textHeadGap));
 
         // ---------- animation + fireworks ----------
-        Animator an = winner.GetComponentInChildren<Animator>(true);
+        Animator an = ActiveAnimator(winner.gameObject);
         if (an == null) Debug.LogWarning($"[WinCelebration] The winner token '{winner.name}' has NO Animator component (also looked in its children), so no win animation can play.");
         else if (winClips == null || winClips.Length == 0) Debug.LogWarning("[WinCelebration] 'Win Clips' is empty.");
         else
@@ -216,20 +219,40 @@ public class WinCelebration : MonoBehaviour
     //  "Back to Map Menu" button (built by code, bottom centre)
     // =================================================================
     private GameObject backCanvasGo;
+    private int finishedWinnerSeat = -1;
 
     private IEnumerator ShowBackButton()
     {
         yield return new WaitForSecondsRealtime(Mathf.Max(0f, backButtonDelay));
 
+        if (FindFirstObjectByType<UnityEngine.EventSystems.EventSystem>() == null)
+        {
+            var esGo = new GameObject("EventSystem");
+            esGo.AddComponent<UnityEngine.EventSystems.EventSystem>();
+#if ENABLE_INPUT_SYSTEM
+            esGo.AddComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>();
+#else
+            esGo.AddComponent<UnityEngine.EventSystems.StandaloneInputModule>();
+#endif
+        }
+
         backCanvasGo = new GameObject("WinBackButtonCanvas");
         var canvas = backCanvasGo.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        canvas.sortingOrder = 150;
+        canvas.sortingOrder = 5000;
         backCanvasGo.AddComponent<CanvasScaler>().uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         backCanvasGo.GetComponent<CanvasScaler>().referenceResolution = new Vector2(1920, 1080);
         backCanvasGo.AddComponent<GraphicRaycaster>();
         CanvasGroup cg = backCanvasGo.AddComponent<CanvasGroup>();
         cg.alpha = 0f;
+
+        // Losers watch the same celebration (no defeat card): a banner at the top says who lost and who won.
+        NetworkGameState gsb = NetworkGameState.Instance;
+        if (gsb != null && gsb.LocalSeat >= 0 && gsb.LocalSeat != finishedWinnerSeat && finishedWinnerSeat >= 0)
+        {
+            AddBannerLine(backCanvasGo.transform, $"YOU LOSE  {gsb.GetSeatName(gsb.LocalSeat)}", 64, new Color(1f, 0.36f, 0.38f, 1f), -60f);
+            AddBannerLine(backCanvasGo.transform, $"Winner is {gsb.GetSeatName(finishedWinnerSeat)}", 44, new Color(1f, 0.88f, 0.4f, 1f), -140f);
+        }
 
         var btnGo = new GameObject("BackToMapMenuButton", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
         btnGo.transform.SetParent(backCanvasGo.transform, false);
@@ -266,10 +289,54 @@ public class WinCelebration : MonoBehaviour
         cg.alpha = 1f;
     }
 
+    private static void AddBannerLine(Transform parent, string text, int size, Color col, float y)
+    {
+        var go = new GameObject("Banner", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
+        go.transform.SetParent(parent, false);
+        var rt = (RectTransform)go.transform;
+        rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 1f);
+        rt.pivot = new Vector2(0.5f, 1f);
+        rt.anchoredPosition = new Vector2(0f, y);
+        rt.sizeDelta = new Vector2(1400f, 90f);
+        var tx = go.GetComponent<Text>();
+        tx.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        tx.text = text;
+        tx.alignment = TextAnchor.MiddleCenter;
+        tx.fontSize = size;
+        tx.fontStyle = FontStyle.Bold;
+        tx.color = col;
+        tx.raycastTarget = false;
+        var ol = go.AddComponent<Outline>();
+        ol.effectColor = new Color(0f, 0f, 0f, 0.85f);
+        ol.effectDistance = new Vector2(3f, -3f);
+    }
+
+    private bool leaving;
+
     private void GoBackToMapMenu()
     {
-        if (PlayerActionsAndTabUI.Instance != null) PlayerActionsAndTabUI.Instance.BackToMapMenu();
-        else NetworkGameState.LeaveMatchToMenu("MapSelection");
+        if (leaving) return;
+        leaving = true;
+        Debug.Log("[WinCelebration] Back to Map Menu pressed.");
+
+        string menu = "MapSelection";
+        if (PlayerActionsAndTabUI.Instance != null && !string.IsNullOrWhiteSpace(PlayerActionsAndTabUI.Instance.mapSelectionSceneName))
+            menu = PlayerActionsAndTabUI.Instance.mapSelectionSceneName.Trim();
+        if (!Application.CanStreamedLevelBeLoaded(menu)) menu = "MapSelection";
+
+        Time.timeScale = 1f;
+        try { NetworkGameState.LeaveMatchToMenu(menu); }
+        catch (System.Exception e) { Debug.LogException(e); }
+        StartCoroutine(ForceLoadMenu(menu));   // if the normal way did not leave the scene, do it directly
+    }
+
+    private IEnumerator ForceLoadMenu(string menu)
+    {
+        yield return new WaitForSecondsRealtime(0.6f);
+        Debug.LogWarning("[WinCelebration] Still in the match scene: loading '" + menu + "' directly.");
+        var nm = Unity.Netcode.NetworkManager.Singleton;
+        if (nm != null && nm.IsListening) nm.Shutdown();
+        UnityEngine.SceneManagement.SceneManager.LoadScene(menu);
     }
 
     private PlayerSurrenderController surrender;
@@ -418,13 +485,26 @@ public class WinCelebration : MonoBehaviour
             if ((r is MeshRenderer || r is SkinnedMeshRenderer) && !r.enabled) r.enabled = true;
 
         p.StopAllCoroutines();   // cancel any walking
-        Animator a = go.GetComponentInChildren<Animator>(true);
+        Animator a = ActiveAnimator(go);
         if (a != null)
         {
             a.applyRootMotion = false;
             if (HasParam(a, "IsWalking")) a.SetBool("IsWalking", false);
         }
         go.transform.SetPositionAndRotation(pos, rot);
+    }
+
+    /// <summary>The Animator of the character that is really shown. A pawn can still hold hidden old models (with their own Animator): those must not be picked.</summary>
+    private static Animator ActiveAnimator(GameObject go)
+    {
+        Animator fallback = null;
+        foreach (Animator a in go.GetComponentsInChildren<Animator>(true))
+        {
+            if (a == null) continue;
+            if (fallback == null) fallback = a;
+            if (a.gameObject.activeInHierarchy) return a;
+        }
+        return fallback;
     }
 
     private static bool HasParam(Animator a, string name)

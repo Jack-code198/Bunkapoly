@@ -272,13 +272,15 @@ public class CardEventUI : MonoBehaviour
             cardBackground.color = card.deck == CardDeck.Chance ? chanceColor : eventColor;
 
         if (okButtonLabel != null)
-            okButtonLabel.text = autoCloseSeconds > 0f ? "Auto..." : "OK";
+            okButtonLabel.text = "OK";
 
         if (okButton != null)
         {
             okButton.onClick.RemoveAllListeners();
             okButton.onClick.AddListener(Dismiss);
             okButton.interactable = autoCloseSeconds <= 0f && !useFlip;   // enabled after the flip
+            // a card that closes by itself has NO OK button (nobody has to press anything)
+            okButton.gameObject.SetActive(autoCloseSeconds <= 0f);
         }
 
         if (useFlip) SetupBackCover(card);
@@ -429,7 +431,7 @@ public class CardEventUI : MonoBehaviour
             rt.localRotation = Quaternion.identity;
         }
 
-        if (okButton != null && !autoMode) okButton.interactable = true;
+        if (okButton != null) okButton.interactable = true;   // OK works in auto mode too (the card also closes by itself)
         popRoutine = null;
     }
 
