@@ -871,17 +871,50 @@ public class HostSettingManager : MonoBehaviour
         }
     }
 
+    /// <summary>The host changed Players + Bots in the settings panel: update the status line and the rules the guests see, without Save & Close.</summary>
+    public void OnPlayerCountChanged()
+    {
+        var nm = NetworkManager.Singleton;
+        if (nm == null || !nm.IsListening || !nm.IsServer) return;
+
+        RoomPlayerState host = RoomPlayerState.FindForClient(nm.LocalClientId);
+        if (host != null && host.IsSpawned && host.IsServer)
+        {
+            host.NetworkRoomBots.Value = MatchSessionData.BotCount;
+            host.NetworkRoomHumans.Value = MatchSessionData.TargetHumanCount;
+        }
+
+        if (!string.IsNullOrEmpty(RelayJoinCode) && !matchStarted)
+            SetStatus($"Host Active ({MaxHumanPlayers}P + {BotCount}B) | Room Code: {RelayJoinCode}");
+        RefreshLobbyUI();
+    }
+
     public void PrepareSceneForHostStart(string sceneName)
     {
         pendingSceneName = sceneName;
         EnterLobbyView(RoomCode);
     }
 
+    [Header("Character selection (before the match)")]
+    [Tooltip("Name of the scene where every player picks colour / character and presses Ready. It must be in File > Build Profiles > Scene List. Empty (or not in the list) = go straight into the map like before.")]
+    public string characterSelectSceneName = "CharacterSelect";
+
     public void EnterMapScene(string sceneName)
     {
         if (string.IsNullOrWhiteSpace(sceneName)) return;
         ReadAllSettings();
         HideLobbyView();
+
+        // First the character-selection scene; it loads the real map by itself when everybody is ready.
+        if (!string.IsNullOrWhiteSpace(characterSelectSceneName) && sceneName != characterSelectSceneName)
+        {
+            if (Application.CanStreamedLevelBeLoaded(characterSelectSceneName))
+            {
+                MatchSessionData.PendingGameScene = sceneName;
+                sceneName = characterSelectSceneName;
+            }
+            else Debug.LogWarning("[HostSettingManager] Scene '" + characterSelectSceneName + "' is not in the Build Profiles scene list, so the character selection is skipped.");
+        }
 
         var nm = NetworkManager.Singleton;
         if (nm != null && nm.IsListening)

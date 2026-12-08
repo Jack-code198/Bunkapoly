@@ -152,6 +152,7 @@ public class DevTestController : MonoBehaviour
         if (kb.digit2Key.wasPressedThisFrame) { gs.DevCommandRpc(11, 0, (int)CornerSpecialType.ExpeditionRetreat); Debug.Log("[DevTest] Next roll -> Expedition Retreat corner"); }
         if (kb.digit4Key.wasPressedThisFrame) { gs.DevCommandRpc(12, 0, 0); Debug.Log("[DevTest] A bot plays the Smog card now (you are the victim)"); }
         if (kb.digit5Key.wasPressedThisFrame) { gs.DevCommandRpc(13, 0, 0); Debug.Log("[DevTest] You win NOW (celebration test)"); }
+        if (kb.fKey.wasPressedThisFrame) { gs.DevCommandRpc(14, 0, 0); Debug.Log("[DevTest] Another player wins NOW (you lose screen test)"); }
         if (kb.digit3Key.wasPressedThisFrame) { gs.DevCommandRpc(11, 0, (int)CornerSpecialType.HeritageCourier); Debug.Log("[DevTest] Next roll -> Heritage Courier corner"); }
 
         if (kb.zKey.wasPressedThisFrame) PreviewCard(false);

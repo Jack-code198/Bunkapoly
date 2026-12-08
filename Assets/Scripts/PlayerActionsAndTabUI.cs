@@ -174,9 +174,9 @@ public class PlayerActionsAndTabUI : MonoBehaviour
             gameEnded = false; // always show the final result card, even if I was eliminated earlier
             if (WinCelebration.Ready && winnerSeat >= 0)
             {
-                // watch the winner's celebration first, then the usual defeat card
+                // losers watch the same celebration scene: NO defeat card (WinCelebration shows "YOU LOSE <name> / Winner is <name>")
                 HideGameplayPanelsForEnd();
-                StartCoroutine(DelayedDefeatCard(who, WinCelebration.Instance.loserCardDelay));
+                if (endCardPanel != null) endCardPanel.SetActive(false);   // e.g. the "you are out" card from earlier
             }
             else TriggerDefeat(who, true);
         }
@@ -305,7 +305,7 @@ public class PlayerActionsAndTabUI : MonoBehaviour
             }
 
             TextMeshProUGUI tmp = btn.GetComponentInChildren<TextMeshProUGUI>(true);
-            if (tmp != null && string.Equals(tmp.text.Trim(), "Player 1", StringComparison.OrdinalIgnoreCase))
+            if (tmp != null && string.Equals((tmp.text ?? "").Trim(), "Player 1", StringComparison.OrdinalIgnoreCase))
             {
                 return btn;
             }

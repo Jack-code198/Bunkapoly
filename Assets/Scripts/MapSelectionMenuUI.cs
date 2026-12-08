@@ -344,6 +344,30 @@ public class MapSelectionMenuUI : MonoBehaviour
             humanCountDropdown.SetValueWithoutNotify(Mathf.Clamp(MatchSessionData.TargetHumanCount - 1, 0, 3));
             humanCountDropdown.RefreshShownValue();
         }
+
+        // the player / bot count applies at once (no need to press Save & Close for it)
+        if (countsChangedAction == null) countsChangedAction = _ => ApplyCountsLive();
+        if (botCountDropdown != null) { botCountDropdown.onValueChanged.RemoveListener(countsChangedAction); botCountDropdown.onValueChanged.AddListener(countsChangedAction); }
+        if (humanCountDropdown != null && humanCountDropdown != botCountDropdown) { humanCountDropdown.onValueChanged.RemoveListener(countsChangedAction); humanCountDropdown.onValueChanged.AddListener(countsChangedAction); }
+    }
+
+    private UnityEngine.Events.UnityAction<int> countsChangedAction;
+
+    /// <summary>Player / bot count changed in the host panel: store it now and refresh the room status, so "Host Active (xP + yB)" is always right.</summary>
+    private void ApplyCountsLive()
+    {
+        if (UseCombinedModeDropdown)
+        {
+            int humans = Mathf.Clamp(botCountDropdown.value + 1, 1, 4);
+            MatchSessionData.TargetHumanCount = humans;
+            MatchSessionData.BotCount = 4 - humans;
+        }
+        else
+        {
+            if (botCountDropdown != null) MatchSessionData.BotCount = botCountDropdown.value;
+            if (humanCountDropdown != null) MatchSessionData.TargetHumanCount = humanCountDropdown.value + 1;
+        }
+        if (HostSettingManager.Instance != null) HostSettingManager.Instance.OnPlayerCountChanged();
     }
 
     /// <summary>True when Starting IP is a number >= MinStartingIP. Otherwise shows the warning in the status text.</summary>
@@ -426,6 +450,9 @@ public static class MatchSessionData
     private const string KeyRollTimeLimit = "Bunkapoly_RollTimeLimit";
     private const string KeyBotCount = "Bunkapoly_BotCount";
     private const string KeyHumanCount = "Bunkapoly_TargetHumans";
+
+    /// <summary>The real game scene. Set by HostSettingManager when the character-selection scene is loaded first; that scene loads this one when everybody is ready.</summary>
+    public static string PendingGameScene = "";
 
     public static event Action OnProfileUpdated;
 

@@ -339,16 +339,28 @@ public class PlayerController : MonoBehaviour
         transform.rotation = targetRotation;
         currentTileIndex = nextTileIndex;
 
-        PlayStepSound();
+        // the walk animation already plays the step sound with each foot; only when it did not (no event), play one at the tile
+        if (Time.time - lastAnimStepTime > 0.6f) PlayStepSound();
         if (animator != null) animator.SetBool("IsWalking", false);
     }
 
+    [Tooltip("Two step sounds are never closer than this many seconds (stops the overlapping 'horse hoof' sound).")]
+    public float minStepInterval = 0.28f;
+    private float lastAnimStepTime = -10f;
+    private float lastStepPlayed = -10f;
+
     /// <summary>Called by StepSoundRelay when the walk animation fires its PlayStepSound event.</summary>
-    public void PlayStepSoundFromAnimation() { PlayStepSound(); }
+    public void PlayStepSoundFromAnimation()
+    {
+        lastAnimStepTime = Time.time;
+        PlayStepSound();
+    }
 
     private void PlayStepSound()
     {
         if (audioSource == null || stepClip == null) return;
+        if (Time.time - lastStepPlayed < minStepInterval) return;
+        lastStepPlayed = Time.time;
         audioSource.PlayOneShot(stepClip);
     }
 
@@ -382,6 +394,111 @@ public class PlayerController : MonoBehaviour
         if (gs == null || !gs.IsServer) return;
         gs.ServerAddIP(playerID, delta);
         gs.ServerCheckStatus();
+    }
+
+    // ------------------------------------------------------------------
+    //  Character picked on the selection screen
+    // ------------------------------------------------------------------
+    private int appliedCharacter = -999;
+    private GameObject characterInstance;
+
+    /// <summary>Shows the character with this index of the CharacterLibrary (Resources/CharacterLibrary) on this pawn.
+    /// No library / no prefab for that index = the model already standing in the scene stays.</summary>
+    public void ApplyCharacter(int index)
+    {
+        if (index == appliedCharacter) return;
+        CharacterLibrary lib = CharacterLibrary.Load();
+        if (lib == null || lib.characters == null || index < 0 || index >= lib.characters.Count || lib.characters[index] == null || lib.characters[index].prefab == null) return;
+        appliedCharacter = index;
+
+        // hide the character models that are already under this pawn in the scene
+        foreach (Transform child in transform)
+        {
+            if (characterInstance != null && child.gameObject == characterInstance) continue;
+            if (child.GetComponentInChildren<SkinnedMeshRenderer>(true) != null) child.gameObject.SetActive(false);
+        }
+        if (characterInstance != null) Destroy(characterInstance);
+
+        characterInstance = Instantiate(lib.characters[index].prefab, transform, false);
+        characterInstance.name = "CharacterInstance";
+        characterInstance.SetActive(true);
+
+        animator = characterInstance.GetComponentInChildren<Animator>(true);
+        if (animator != null && animator.gameObject != gameObject && animator.GetComponent<StepSoundRelay>() == null)
+            animator.gameObject.AddComponent<StepSoundRelay>();
+        playerMeshRenderer = null;
+        outlineMats = null;
+        SetPlayerColor(playerColor);
+    }
+
+    // ------------------------------------------------------------------
+    //  Player is out: the character spins, shrinks and disappears
+    // ------------------------------------------------------------------
+    [Header("Player out")]
+    [Tooltip("Seconds the character spins and shrinks away when its player is out.")]
+    public float outDuration = 1.2f;
+    private bool bankruptSynced;
+    private Coroutine outRoutine;
+
+    /// <summary>Called by NetworkGameState with the replicated 'bankrupt' flag.</summary>
+    public void SetBankrupt(bool bankrupt)
+    {
+        bool first = !bankruptSynced;
+        bankruptSynced = true;
+        if (bankrupt == isBankrupt && !first) return;
+        isBankrupt = bankrupt;
+
+        if (bankrupt)
+        {
+            if (outRoutine != null) StopCoroutine(outRoutine);
+            if (first) SetModelVisible(false);                       // already out when I joined / the match was restored
+            else if (gameObject.activeInHierarchy) outRoutine = StartCoroutine(OutRoutine());
+            else SetModelVisible(false);
+        }
+        else
+        {
+            if (outRoutine != null) { StopCoroutine(outRoutine); outRoutine = null; }
+            SetModelVisible(true);
+        }
+    }
+
+    private IEnumerator OutRoutine()
+    {
+        Vector3 s0 = transform.localScale;
+        Quaternion r0 = transform.rotation;
+        float dur = Mathf.Max(0.2f, outDuration);
+        float t = 0f;
+        while (t < dur)
+        {
+            t += Time.deltaTime;
+            float k = Mathf.Clamp01(t / dur);
+            transform.localScale = s0 * Mathf.Max(0.001f, 1f - k * k);
+            transform.rotation = r0 * Quaternion.Euler(0f, k * 540f, 0f);
+            yield return null;
+        }
+        transform.localScale = s0;
+        transform.rotation = r0;
+        SetModelVisible(false);
+        outRoutine = null;
+    }
+
+    private void SetModelVisible(bool visible)
+    {
+        foreach (Renderer r in GetComponentsInChildren<Renderer>(true))
+        {
+            if (r == null || r is ParticleSystemRenderer || r is LineRenderer) continue;
+            r.enabled = visible;
+        }
+    }
+
+    /// <summary>Switches the pawn and all its renderers back on (a player who left is replaced by a bot, the pawn must stay).</summary>
+    public void EnsureVisible()
+    {
+        if (!gameObject.activeSelf) gameObject.SetActive(true);
+        if (characterInstance != null && !characterInstance.activeSelf) characterInstance.SetActive(true);
+        Transform root = characterInstance != null ? characterInstance.transform : transform;
+        foreach (Renderer r in root.GetComponentsInChildren<Renderer>(true))
+            if (r != null && !r.enabled && !(r is ParticleSystemRenderer) && !(r is LineRenderer)) r.enabled = true;
     }
 
     public void CheckBankruptcy()

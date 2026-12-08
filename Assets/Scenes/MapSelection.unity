@@ -2286,6 +2286,11 @@ MonoBehaviour:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 0
+  NetworkColorIndex:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: -1
   NetworkRoomBots:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0
@@ -12089,6 +12094,7 @@ MonoBehaviour:
   defaultStartingIP: 2050
   defaultRollTimeSeconds: 60
   maxPlayers: 4
+  characterSelectSceneName: CharacterSelect
 --- !u!4 &1932395289
 Transform:
   m_ObjectHideFlags: 0

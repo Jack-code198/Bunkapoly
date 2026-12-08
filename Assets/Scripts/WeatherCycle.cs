@@ -43,8 +43,22 @@ public class WeatherCycle : MonoBehaviour
         nextSlotAt = SlotLength();
     }
 
+    [Header("Multiplayer")]
+    [Tooltip("Seconds between two 'same time of day' updates the host sends to the other players.")]
+    public float daySyncInterval = 4f;
+    private float nextDaySync;
+
     private void Update()
     {
+        NetworkGameState gs = NetworkGameState.Instance;
+        bool online = gs != null && gs.IsSpawned;
+        if (online && gs.IsServer && dayNight != null && Time.time >= nextDaySync)
+        {
+            nextDaySync = Time.time + Mathf.Max(0.5f, daySyncInterval);
+            gs.ServerSyncDay(dayNight.transform.rotation);   // guests copy the host's time of day
+        }
+        if (online && !gs.IsServer) return;                  // guests do not roll the weather, they get it from the host
+
         if (!enableWeatherCycle) return;
         cycleTime += Time.deltaTime * (dayNight != null ? dayNight.timeSpeedMultiplier : 1f);
         if (cycleTime < nextSlotAt) return;
@@ -71,7 +85,9 @@ public class WeatherCycle : MonoBehaviour
         float seconds = Mathf.Max(minWeatherSeconds, realSlot * weatherLengthOfSlot);
 
         CardVfxManager cvm = FindFirstObjectByType<CardVfxManager>();
-        WeatherFx.Play(kind, seconds, weatherIntensity, dark, true, cvm != null ? cvm.thunderClip : null);
+        NetworkGameState gs = NetworkGameState.Instance;
+        if (gs != null && gs.IsSpawned && gs.IsServer) gs.ServerBroadcastWeather((int)kind, seconds, weatherIntensity, dark);   // everybody gets it
+        else WeatherFx.Play(kind, seconds, weatherIntensity, dark, true, cvm != null ? cvm.thunderClip : null);
         Debug.Log("[WeatherCycle] " + kind + " for " + seconds.ToString("0") + " s.");
     }
 }

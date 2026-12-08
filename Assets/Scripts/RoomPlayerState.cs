@@ -74,6 +74,10 @@ public class RoomPlayerState : NetworkBehaviour
     public NetworkVariable<bool> NetworkIsReady = new NetworkVariable<bool>(
         false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
+    /// <summary>Colour (index in CharacterLibrary palette) this player locked in on the character-selection screen. -1 = none yet.</summary>
+    public NetworkVariable<int> NetworkColorIndex = new NetworkVariable<int>(
+        -1, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+
     // Host's match rules, so guests can show the same bot slots in the lobby.
     public NetworkVariable<int> NetworkRoomBots = new NetworkVariable<int>(
         0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
@@ -331,6 +335,40 @@ public class RoomPlayerState : NetworkBehaviour
         NetworkAvatarIndex.Value = Mathf.Max(0, avatarIndex);
         NetworkModelIndex.Value = Mathf.Clamp(modelIndex, 0, 32);
         NetworkIsReady.Value = readyFlag;
+    }
+
+    /// <summary>Character-selection screen. lockIn = true: try to lock this colour + character (refused when another player already locked that colour). lockIn = false: unlock.</summary>
+    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+    public void SubmitLookServerRpc(int colorIndex, int modelIndex, bool lockIn, RpcParams rpcParams = default)
+    {
+        if (rpcParams.Receive.SenderClientId != OwnerClientId) return;
+
+        NetworkModelIndex.Value = Mathf.Clamp(modelIndex, 0, 32);
+        if (!lockIn)
+        {
+            NetworkIsReady.Value = false;
+            NetworkColorIndex.Value = -1;
+            return;
+        }
+
+        bool taken = colorIndex < 0;
+        if (!taken)
+        {
+            foreach (RoomPlayerState other in FindObjectsByType<RoomPlayerState>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (other == null || !other.IsSpawned || other == this) continue;
+                if (other.NetworkIsReady.Value && other.NetworkColorIndex.Value == colorIndex) { taken = true; break; }
+            }
+        }
+
+        if (taken)
+        {
+            NetworkIsReady.Value = false;
+            NetworkColorIndex.Value = -1;
+            return;
+        }
+        NetworkColorIndex.Value = colorIndex;
+        NetworkIsReady.Value = true;
     }
 
     [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
