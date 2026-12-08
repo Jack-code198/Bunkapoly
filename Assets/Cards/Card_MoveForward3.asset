@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CardData
   deck: 0
   title: Move Forward 3
-  cardArtwork: {fileID: 2816317511917450368, guid: 3b278ef92736cca4a8f985bb2f94b863, type: 3}
+  cardArtwork: {fileID: 444293845315912249, guid: 96d0815ca63143e43876f64467fd8df6, type: 3}
   cardBackArtwork: {fileID: -5443952875152149016, guid: 9476f95ef7580f84db665db6c5185e1c, type: 3}
   vfxKey: 
   message: Move forward 3 spaces.

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CardData
   deck: 0
   title: Inspection Pass
-  cardArtwork: {fileID: -8073530725930389360, guid: d9086e5e8489fd84e9e31cabef5a9459, type: 3}
+  cardArtwork: {fileID: -6167855448162239682, guid: f64aedf4e43e50b4d95e88201a5aa448, type: 3}
   cardBackArtwork: {fileID: -5443952875152149016, guid: 9476f95ef7580f84db665db6c5185e1c, type: 3}
   vfxKey: 
   message: Keep this card. It lets you skip one Heritage Inspection.

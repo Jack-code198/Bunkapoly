@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CardData
   deck: 0
   title: Heritage Inspection
-  cardArtwork: {fileID: -7669310155490724351, guid: d985a859710fa1042b6695f9042d109b, type: 3}
+  cardArtwork: {fileID: -7581398256008731279, guid: 007443eb7f432d348970aa64eeedf377, type: 3}
   cardBackArtwork: {fileID: -5443952875152149016, guid: 9476f95ef7580f84db665db6c5185e1c, type: 3}
   vfxKey: 
   message: Your site is under review! Go directly to Heritage Inspection. Do not pass START.

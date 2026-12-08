@@ -14,11 +14,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CardData
   deck: 1
   title: Restoration Fund
-  cardArtwork: {fileID: -8245084088765285654, guid: ebe07202a6422f7438e7967e8b200685, type: 3}
+  cardArtwork: {fileID: 1902106236044692617, guid: 1ced5ec58db5438469968e95dc447a32, type: 3}
   cardBackArtwork: {fileID: 6403796928805454251, guid: 1b5b869269b6b8141bb5d2dfbf265472, type: 3}
   vfxKey: 
   message: Pay 50 IP for each of your buildings.
-  weight: 7
+  weight: 12
   effects:
   - type: 15
     value: 50

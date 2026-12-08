@@ -23,6 +23,12 @@ public class PlayerController : MonoBehaviour
     public float moveSpeed = 10f;
     public float rotationSpeed = 10f;
     public float yOffset = 0.0f;
+    [Tooltip("How far each player stands from the middle of a tile, PER 1 UNIT OF THIS OBJECT'S SCALE. The distance grows by itself when you make the character bigger (scale 7 x 0.07 = 0.49). Bigger number = wider apart.")]
+    public float seatSpreadPerScale = 0.07f;
+    [Tooltip("Players are pushed away from gates (objects named Torii...) standing on the tile, so a character never stands inside a gate pillar.")]
+    public bool avoidTorii = true;
+    [Tooltip("Free space kept around a gate, PER 1 UNIT OF SCALE (scale 7 x 0.06 = 0.42).")]
+    public float toriiClearancePerScale = 0.06f;
     public int salaryOnPassingStart = 200;
 
     [Header("Player Econ & Visual (replicated from server)")]
@@ -58,6 +64,9 @@ public class PlayerController : MonoBehaviour
     {
         animator = GetComponent<Animator>();
         if (animator == null) animator = GetComponentInChildren<Animator>();
+        // the walk animation sends an Animation Event "PlayStepSound" to the object that has the Animator: pass it on to this script
+        if (animator != null && animator.gameObject != gameObject && animator.GetComponent<StepSoundRelay>() == null)
+            animator.gameObject.AddComponent<StepSoundRelay>();
 
         if (audioSource == null) audioSource = GetComponent<AudioSource>();
         if (audioSource == null) audioSource = GetComponentInChildren<AudioSource>();
@@ -87,11 +96,51 @@ public class PlayerController : MonoBehaviour
         else if (Local == this) Local = null;
     }
 
+    [Header("Player colour")]
+    [Tooltip("ON = the whole model is tinted with the seat colour (old plain pawns). OFF = keep the character's own look (use this for the kimono characters).")]
+    public bool tintModel = false;
     public void SetPlayerColor(Color newColor)
     {
         playerColor = newColor;
-        if (playerMeshRenderer == null) playerMeshRenderer = GetComponentInChildren<Renderer>();
-        if (playerMeshRenderer != null) playerMeshRenderer.material.color = newColor;
+        if (tintModel)
+        {
+            if (playerMeshRenderer == null) playerMeshRenderer = GetComponentInChildren<Renderer>();
+            if (playerMeshRenderer != null) playerMeshRenderer.material.color = newColor;
+        }
+        else ApplyOutlineColor(newColor);
+    }
+
+    // The characters have a second material "OH_Outline_Material" (the black rim around them): colour it with the seat colour.
+    private System.Collections.Generic.List<Material> outlineMats;
+    private bool outlineWarned;
+
+    private void ApplyOutlineColor(Color c)
+    {
+        if (outlineMats == null)
+        {
+            outlineMats = new System.Collections.Generic.List<Material>();
+            foreach (Renderer r in GetComponentsInChildren<Renderer>(true))
+            {
+                if (r is ParticleSystemRenderer || r is LineRenderer) continue;
+                Material[] ms = r.materials;                    // instances: only this player's outline changes
+                for (int i = 0; i < ms.Length; i++)
+                    if (ms[i] != null && ms[i].name.ToLowerInvariant().Contains("outline")) outlineMats.Add(ms[i]);
+            }
+        }
+        if (outlineMats.Count == 0)
+        {
+            if (!outlineWarned) { outlineWarned = true; Debug.LogWarning("[PlayerController] '" + name + "': no material with 'outline' in its name found, so no outline colour."); }
+            return;
+        }
+        foreach (Material m in outlineMats)
+        {
+            if (m == null) continue;
+            bool any = false;
+            foreach (string prop in new[] { "_BaseColor", "_Color", "_OutlineColor", "_Outline_Color", "_EdgeColor" })
+                if (m.HasProperty(prop)) { m.SetColor(prop, c); any = true; }
+            if (m.HasProperty("_EmissionColor")) { m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", c); any = true; }   // flat colour, not shaded
+            if (!any && !outlineWarned) { outlineWarned = true; Debug.LogWarning("[PlayerController] Outline material '" + m.name + "' (shader " + m.shader.name + ") has no colour property I know."); }
+        }
     }
 
     // ------------------------------------------------------------------
@@ -124,12 +173,67 @@ public class PlayerController : MonoBehaviour
         if (tileRenderer != null) targetPos.y = tileRenderer.bounds.max.y + yOffset;
 
         Vector3 offset = Vector3.zero;
-        if (playerID == 0) offset = new Vector3(-0.15f, 0, -0.15f);
-        else if (playerID == 1) offset = new Vector3(0.15f, 0, -0.15f);
-        else if (playerID == 2) offset = new Vector3(-0.15f, 0, 0.15f);
-        else if (playerID == 3) offset = new Vector3(0.15f, 0, 0.15f);
+        float d = seatSpreadPerScale * Mathf.Max(0.01f, Mathf.Abs(transform.lossyScale.x));
+        if (playerID == 0) offset = new Vector3(-d, 0, -d);
+        else if (playerID == 1) offset = new Vector3(d, 0, -d);
+        else if (playerID == 2) offset = new Vector3(-d, 0, d);
+        else if (playerID == 3) offset = new Vector3(d, 0, d);
 
-        return targetPos + offset;
+        Vector3 result = targetPos + offset;
+        if (avoidTorii) result = PushAwayFromTorii(result, targetPos);
+        return result;
+    }
+
+    private static System.Collections.Generic.List<Bounds> toriiBounds;
+    private static UnityEngine.SceneManagement.Scene toriiScene;
+    private static bool toriiScanned;
+
+    private static void FindToriiBounds()
+    {
+        toriiBounds = new System.Collections.Generic.List<Bounds>();
+        toriiScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+        toriiScanned = true;
+        foreach (Transform t in Object.FindObjectsByType<Transform>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+        {
+            if (!t.name.ToLowerInvariant().StartsWith("torii")) continue;
+            if (t.parent != null && t.parent.name.ToLowerInvariant().StartsWith("torii")) continue;   // only the top object of a gate
+            Renderer[] rs = t.GetComponentsInChildren<Renderer>();
+            if (rs.Length == 0) continue;
+            Bounds b = rs[0].bounds;
+            foreach (Renderer r in rs) b.Encapsulate(r.bounds);
+            toriiBounds.Add(b);
+        }
+    }
+
+    // keeps the character out of the gate (its footprint + some free space); moves it toward the middle of the tile
+    private Vector3 PushAwayFromTorii(Vector3 p, Vector3 tileCenter)
+    {
+        if (!toriiScanned || toriiBounds == null || toriiScene != UnityEngine.SceneManagement.SceneManager.GetActiveScene()) FindToriiBounds();
+        float clear = toriiClearancePerScale * Mathf.Max(0.01f, Mathf.Abs(transform.lossyScale.x));
+        for (int pass = 0; pass < 2; pass++)
+        {
+            foreach (Bounds b in toriiBounds)
+            {
+                float minX = b.min.x - clear, maxX = b.max.x + clear, minZ = b.min.z - clear, maxZ = b.max.z + clear;
+                if (p.x < minX || p.x > maxX || p.z < minZ || p.z > maxZ) continue;
+                if (p.y > b.max.y + 0.5f || p.y < b.min.y - 2f) continue;
+                // four ways out; take the smallest one that does not move the character away from the tile middle
+                Vector3[] cand = {
+                    new Vector3(minX, p.y, p.z), new Vector3(maxX, p.y, p.z),
+                    new Vector3(p.x, p.y, minZ), new Vector3(p.x, p.y, maxZ) };
+                float best = float.MaxValue; Vector3 pick = p;
+                float dMid = Vector2.Distance(new Vector2(p.x, p.z), new Vector2(tileCenter.x, tileCenter.z));
+                foreach (Vector3 c in cand)
+                {
+                    float move = Vector2.Distance(new Vector2(c.x, c.z), new Vector2(p.x, p.z));
+                    float dm = Vector2.Distance(new Vector2(c.x, c.z), new Vector2(tileCenter.x, tileCenter.z));
+                    if (dm > dMid + 0.001f) continue;
+                    if (move < best) { best = move; pick = c; }
+                }
+                p = pick;
+            }
+        }
+        return p;
     }
 
     /// <summary>Instantly place the piece on a tile (no animation).</summary>
@@ -169,12 +273,8 @@ public class PlayerController : MonoBehaviour
             int steps = Mathf.Abs(stepCount);
             for (int step = 0; step < steps; step++)
             {
-                bool isLastStep = (step == steps - 1);   // CHANGED
-
-                yield return MoveSingleStepCoroutine(direction, !isLastStep);
-
-                if (!isLastStep)
-                    yield return new WaitForSeconds(0.1f);
+                yield return MoveSingleStepCoroutine(direction);
+                yield return new WaitForSeconds(0.1f);
             }
 
             isMoving = false;
@@ -198,7 +298,7 @@ public class PlayerController : MonoBehaviour
         if (!IsMoving && NetworkGameState.Instance != null) NetworkGameState.Instance.ResyncSeat(playerID);
     }
 
-    private IEnumerator MoveSingleStepCoroutine(int direction , bool playSound)
+    private IEnumerator MoveSingleStepCoroutine(int direction)
     {
         int totalTiles = boardTiles.Length;
         if (animator != null) animator.SetBool("IsWalking", true);
@@ -239,9 +339,12 @@ public class PlayerController : MonoBehaviour
         transform.rotation = targetRotation;
         currentTileIndex = nextTileIndex;
 
-        // if (playSound) PlayStepSound();
+        PlayStepSound();
         if (animator != null) animator.SetBool("IsWalking", false);
     }
+
+    /// <summary>Called by StepSoundRelay when the walk animation fires its PlayStepSound event.</summary>
+    public void PlayStepSoundFromAnimation() { PlayStepSound(); }
 
     private void PlayStepSound()
     {

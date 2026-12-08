@@ -14,11 +14,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CardData
   deck: 1
   title: Collect From All
-  cardArtwork: {fileID: -7398268272872696920, guid: 95f0f5c7ec32d8d48a27386524573b10, type: 3}
+  cardArtwork: {fileID: -4789727899745299406, guid: 8316ae0f6df1d654686f71774e2b4a71, type: 3}
   cardBackArtwork: {fileID: 6403796928805454251, guid: 1b5b869269b6b8141bb5d2dfbf265472, type: 3}
   vfxKey: 
   message: It is your birthday! Collect 25 IP from every player.
-  weight: 8
+  weight: 12
   effects:
   - type: 6
     value: 25

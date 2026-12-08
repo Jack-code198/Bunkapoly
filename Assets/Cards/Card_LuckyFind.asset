@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9a47b885de18ef04982048002d37a18c, type: 3}
+  m_Name: Card_LuckyFind
+  m_EditorClassIdentifier: Assembly-CSharp::CardData
+  deck: 0
+  title: Lucky Find
+  cardArtwork: {fileID: -2845728829118838558, guid: 9ccedbf385a23f747bdc9495f8a100ff, type: 3}
+  cardBackArtwork: {fileID: -5443952875152149016, guid: 9476f95ef7580f84db665db6c5185e1c, type: 3}
+  vfxKey: 
+  message: You find a lucky coin purse. Collect 100 IP.
+  weight: 1
+  effects:
+  - type: 0
+    value: 100
+    value2: 0
+    customKey: 

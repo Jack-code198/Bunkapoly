@@ -38,6 +38,15 @@ public class CardEventUI : MonoBehaviour
     public Vector2 artAnchorMin = new Vector2(0.06f, 0.28f);
     public Vector2 artAnchorMax = new Vector2(0.94f, 0.82f);
 
+    [Header("Card size / art size (used EVERY time a card is shown, so they work with a hand-made card UI too)")]
+    [Tooltip("ON = the picture area below is applied to the Artwork Image each time a card opens (overrides what is set in the scene).")]
+    public bool applyArtLayout = true;
+    [Tooltip("Where the picture sits on the card (0 = left/bottom, 1 = right/top). Wider = bigger picture.")]
+    public Vector2 artAreaMin = new Vector2(0.03f, 0.27f);
+    public Vector2 artAreaMax = new Vector2(0.97f, 0.83f);
+    [Tooltip("Makes the WHOLE card bigger (1 = old size). Try 1.2 - 1.4.")]
+    public float cardScale = 1.25f;
+
     [Header("Pop Animation")]
     public float popDuration = 0.28f;
 
@@ -249,6 +258,15 @@ public class CardEventUI : MonoBehaviour
         {
             artworkImage.sprite = card.cardArtwork;
             artworkImage.gameObject.SetActive(card.cardArtwork != null);
+            if (applyArtLayout)
+            {
+                RectTransform art = artworkImage.rectTransform;
+                art.anchorMin = artAreaMin;
+                art.anchorMax = artAreaMax;
+                art.offsetMin = Vector2.zero;
+                art.offsetMax = Vector2.zero;
+                artworkImage.preserveAspect = true;
+            }
         }
 
         if (cardBackground != null)
@@ -427,7 +445,8 @@ public class CardEventUI : MonoBehaviour
         if (targetRt == null) yield break;
 
         float startY = (useFlip && backCover != null && backCover.gameObject.activeSelf) ? 0f : 70f;
-        targetRt.localScale = Vector3.one * 0.25f;
+        float ks = Mathf.Max(0.2f, cardScale);
+        targetRt.localScale = Vector3.one * 0.25f * ks;
         targetRt.localRotation = Quaternion.Euler(0f, startY, -5f);
 
         float elapsed = 0f;
@@ -438,7 +457,7 @@ public class CardEventUI : MonoBehaviour
             float easeOut = 1f - Mathf.Pow(1f - t, 3f);
             float bounce = Mathf.Sin(t * Mathf.PI) * 0.08f;
 
-            targetRt.localScale = Vector3.one * (Mathf.Lerp(0.25f, 1f, easeOut) + bounce);
+            targetRt.localScale = Vector3.one * (Mathf.Lerp(0.25f, 1f, easeOut) + bounce) * ks;
             targetRt.localRotation = Quaternion.Euler(
                 0f,
                 Mathf.Lerp(startY, 0f, easeOut),
@@ -447,7 +466,7 @@ public class CardEventUI : MonoBehaviour
             yield return null;
         }
 
-        targetRt.localScale = Vector3.one;
+        targetRt.localScale = Vector3.one * ks;
         targetRt.localRotation = Quaternion.identity;
     }
 

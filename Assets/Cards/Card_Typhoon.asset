@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9a47b885de18ef04982048002d37a18c, type: 3}
+  m_Name: Card_Typhoon
+  m_EditorClassIdentifier: Assembly-CSharp::CardData
+  deck: 1
+  title: Typhoon
+  cardArtwork: {fileID: -8906921846906139803, guid: 2cb557beaa4720949af39f0b169fe26e, type: 3}
+  cardBackArtwork: {fileID: 6403796928805454251, guid: 1b5b869269b6b8141bb5d2dfbf265472, type: 3}
+  vfxKey: typhoon_big
+  message: 'A typhoon smashes one building of EVERY other player (completed zones first): it drops 2 levels. A Lv.1 building simply disappears. Players with no buildings pay 100 IP.'
+  weight: 8
+  effects:
+  - type: 17
+    value: 100
+    value2: 2
+    customKey: typhoon

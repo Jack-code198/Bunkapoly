@@ -14,11 +14,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CardData
   deck: 1
   title: Spring Festival
-  cardArtwork: {fileID: -425868628608743292, guid: 0eab840940433904b9d1ab72fd3e2cc8, type: 3}
+  cardArtwork: {fileID: 5651965150998525098, guid: 8338f5577c0938e4a855aa6bf0ba3cfd, type: 3}
   cardBackArtwork: {fileID: 6403796928805454251, guid: 1b5b869269b6b8141bb5d2dfbf265472, type: 3}
   vfxKey: spring
   message: Spring arrives! Collect 150 IP.
-  weight: 7
+  weight: 12
   effects:
   - type: 0
     value: 150

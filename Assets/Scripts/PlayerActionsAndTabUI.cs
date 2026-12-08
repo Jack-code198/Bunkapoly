@@ -150,6 +150,13 @@ public class PlayerActionsAndTabUI : MonoBehaviour
         RefreshTabPanel();
     }
 
+    private System.Collections.IEnumerator DelayedDefeatCard(string who, float delay)
+    {
+        yield return new WaitForSecondsRealtime(Mathf.Max(0f, delay));
+        gameEnded = false;
+        TriggerDefeat(who, true);
+    }
+
     private void HandleNetGameFinished(int winnerSeat, string reason)
     {
         NetworkGameState gs = NetworkGameState.Instance;
@@ -165,7 +172,13 @@ public class PlayerActionsAndTabUI : MonoBehaviour
         {
             string who = winnerSeat >= 0 ? $"{gs.GetSeatName(winnerSeat)} wins: {reason}" : reason;
             gameEnded = false; // always show the final result card, even if I was eliminated earlier
-            TriggerDefeat(who, true);
+            if (WinCelebration.Ready && winnerSeat >= 0)
+            {
+                // watch the winner's celebration first, then the usual defeat card
+                HideGameplayPanelsForEnd();
+                StartCoroutine(DelayedDefeatCard(who, WinCelebration.Instance.loserCardDelay));
+            }
+            else TriggerDefeat(who, true);
         }
     }
 
@@ -1102,6 +1115,12 @@ public class PlayerActionsAndTabUI : MonoBehaviour
         gameEnded = true;
 
         if (objectiveText != null) objectiveText.text = $"YOU WIN! {reason}";
+        if (WinCelebration.Ready)
+        {
+            // the 3D celebration (WinCelebration) replaces the victory card
+            HideGameplayPanelsForEnd();
+            return;
+        }
         ShowEndGameCard(true, "YOU WIN", reason, winner);
     }
 
@@ -1116,13 +1135,9 @@ public class PlayerActionsAndTabUI : MonoBehaviour
         ShowEndGameCard(false, "YOU LOSE", reason, currentPlayer);
     }
 
-    private void ShowEndGameCard(bool win, string title, string reason, PlayerController statsPlayer)
+    /// <summary>Closes every gameplay popup / button when the match is over.</summary>
+    private void HideGameplayPanelsForEnd()
     {
-        if (endCardPanel == null)
-        {
-            BuildCardStylePopup();
-        }
-
         if (GameUIManager.Instance != null)
         {
             GameUIManager.Instance.HideEventCard();
@@ -1142,6 +1157,16 @@ public class PlayerActionsAndTabUI : MonoBehaviour
         if (myPropertiesPanel != null) myPropertiesPanel.SetActive(false);
         if (tradePanel != null) tradePanel.SetActive(false);
         if (pendingTradesPanel != null) pendingTradesPanel.SetActive(false);
+    }
+
+    private void ShowEndGameCard(bool win, string title, string reason, PlayerController statsPlayer)
+    {
+        if (endCardPanel == null)
+        {
+            BuildCardStylePopup();
+        }
+
+        HideGameplayPanelsForEnd();
 
         if (endCardFrame != null)
         {
