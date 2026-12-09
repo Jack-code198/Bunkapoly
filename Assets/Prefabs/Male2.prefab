@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!1001 &5104329200971229047
+--- !u!1001 &153996228956732399
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -10,27 +10,27 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: -8679921383154817045, guid: c8ea35738f5ec754fbd8f925aae0eebd, type: 3}
       propertyPath: m_LocalScale.x
-      value: 0.0092778215
+      value: 0.87256134
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: c8ea35738f5ec754fbd8f925aae0eebd, type: 3}
       propertyPath: m_LocalScale.y
-      value: 0.009277824
+      value: 0.87256134
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: c8ea35738f5ec754fbd8f925aae0eebd, type: 3}
       propertyPath: m_LocalScale.z
-      value: 0.0092778215
+      value: 0.87256134
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: c8ea35738f5ec754fbd8f925aae0eebd, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 0
+      value: 0.36462554
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: c8ea35738f5ec754fbd8f925aae0eebd, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0
+      value: 1.4160622
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: c8ea35738f5ec754fbd8f925aae0eebd, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 0
+      value: -0.35352707
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: c8ea35738f5ec754fbd8f925aae0eebd, type: 3}
       propertyPath: m_LocalRotation.w
@@ -68,10 +68,6 @@ PrefabInstance:
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: 12e8778529d9c9a4b8498abf812ae7d1, type: 2}
-    - target: {fileID: -1940486504991750030, guid: c8ea35738f5ec754fbd8f925aae0eebd, type: 3}
-      propertyPath: 'm_BlendShapeWeights.Array.data[0]'
-      value: 100
-      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: c8ea35738f5ec754fbd8f925aae0eebd, type: 3}
       propertyPath: m_Name
       value: Male2

@@ -1,0 +1,409 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &4048027015655271455
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4209281620990181364}
+  - component: {fileID: 8148504031312520919}
+  - component: {fileID: 414556371224567553}
+  - component: {fileID: 7318570691814937919}
+  - component: {fileID: 5661928632308398035}
+  - component: {fileID: 3126586062257220107}
+  m_Layer: 0
+  m_Name: BrawlPlayer
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4209281620990181364
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4048027015655271455}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!143 &8148504031312520919
+CharacterController:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4048027015655271455}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Height: 1.81
+  m_Radius: 0.30000007
+  m_SlopeLimit: 45
+  m_StepOffset: 0.3
+  m_SkinWidth: 0.030000007
+  m_MinMoveDistance: 0.001
+  m_Center: {x: 0, y: 0.9, z: 0}
+--- !u!114 &414556371224567553
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4048027015655271455}
+  m_Enabled: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bafbf0aab7aa0f14bb24c009f630b469, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ThirdPersonWalker
+  snapToGroundOnStart: 1
+  groundOffset: 0
+  snapRayStartHeight: 5
+  flatMapClamp: 0
+  maxStepAboveFloor: 0.5
+  maxSlope: 30
+  walkSpeed: 3
+  runSpeed: 6
+  turnSmooth: 12
+  jumpHeight: 1.1
+  gravity: -20
+  fitJumpAnimation: 1
+  jumpStateName: jump
+  jumpAnimTakeoff: 0.25
+  jumpAnimLand: 0.7
+  landBlend: 0.12
+  useCinemachine: 1
+  cameraTarget: {fileID: 0}
+  playerVcam: {fileID: 0}
+  driveVcamDirectly: 1
+  shoulderOffset: 0.4
+  cam: {fileID: 0}
+  targetOffset: {x: 0, y: 1.5, z: 0}
+  distance: 4.5
+  minDistance: 2
+  maxDistance: 9
+  lookMode: 0
+  invertY: 0
+  mouseSensitivity: 0.15
+  minPitch: -10
+  maxPitch: 60
+  cameraSmooth: 14
+  cameraCollision: 0
+  rigidCamera: 1
+  cameraBlockMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  animator: {fileID: 0}
+  speedParam: Speed
+  jumpTrigger: Jump
+  groundedParam: Grounded
+  enableCombat: 1
+  matchClipLength: 1
+  punch:
+    trigger: Punch
+    clipName: punch
+    duration: 0.7
+    hitTime: 0.3
+    hitFraction: 0.35
+    range: 0.9
+    radius: 0.6
+    height: 1.2
+    force: 6
+    damage: 10
+    useRootMotion: 1
+    rootMotionScale: 1
+    moveMultiplier: 0
+  kneePunch:
+    trigger: KneePunch
+    clipName: knee_punch
+    duration: 1
+    hitTime: 0.45
+    hitFraction: 0.4
+    range: 0.8
+    radius: 0.7
+    height: 0.9
+    force: 9
+    damage: 20
+    useRootMotion: 1
+    rootMotionScale: 1
+    moveMultiplier: 0.3
+  hitMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  shakeOnHit: 1
+  logHits: 1
+  enableCombo: 1
+  comboTrigger: PunchCombo
+  comboEndTrigger: ComboEnd
+  comboClipName: punch_combo
+  comboDuration: 2
+  comboHitFractions:
+  - 0.2
+  - 0.45
+  - 0.7
+  comboNeedsClickPerHit: 1
+  comboStopRecovery: 0.3
+  comboPunch:
+    trigger: PunchCombo
+    clipName: punch_combo
+    duration: 0.7
+    hitTime: 0.3
+    hitFraction: 0.4
+    range: 0.9
+    radius: 0.6
+    height: 1.2
+    force: 5
+    damage: 8
+    useRootMotion: 1
+    rootMotionScale: 1
+    moveMultiplier: 0
+  throwTrigger: Throw
+  throwClipName: throw
+  throwDuration: 1.1
+  throwReleaseTime: 0.55
+  throwReleaseFraction: 0.45
+  snowballSpeed: 16
+  snowballUpward: 2.5
+  snowballRadius: 0.12
+  snowballForce: 4
+  snowballDamage: 5
+  snowballLifetime: 6
+  snowballPrefab: {fileID: 0}
+  limitSnowballs: 1
+  maxSnowballs: 5
+  startSnowballs: 3
+  gatherTime: 0.6
+  gatherMoveMultiplier: 0.2
+  gatherKey: 19
+  aimToThrow: 1
+  aimDistance: 2.6
+  aimShoulderOffset: 0.7
+  aimHeightOffset: -0.5
+  aimMoveMultiplier: 0.5
+  aimZoomSpeed: 10
+  useRightMouseToThrow: 1
+  throwKey: 21
+  enableCrouch: 1
+  holdToCrouch: 1
+  crouchDownTime: 0.35
+  standUpTime: 0.6
+  crouchMoveMultiplier: 0
+  crouchHeightFactor: 0.6
+  cameraHeightFactor: 0.65
+  checkHeadroom: 1
+  knockbackDrag: 14
+  showDebugText: 0
+  logBlockers: 1
+  showCrosshair: 1
+  crosshairOnlyWhenAiming: 1
+  crosshairSize: 6
+  crosshairColor: {r: 1, g: 1, b: 1, a: 0.85}
+--- !u!114 &7318570691814937919
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4048027015655271455}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
+  GlobalObjectIdHash: 1133470997
+  InScenePlacedSourceGlobalObjectIdHash: 0
+  m_InScenePlacedDisabledByDefault: 0
+  DeferredDespawnTick: 0
+  Ownership: 1
+  AlwaysReplicateAsRoot: 0
+  SynchronizeTransform: 1
+  m_InScenePlaced: 1
+  ActiveSceneSynchronization: 0
+  SceneMigrationSynchronization: 0
+  SpawnWithObservers: 1
+  DontDestroyWithOwner: 0
+  AutoObjectParentSync: 1
+  SyncOwnerTransformWhenParented: 1
+  AllowOwnerToParent: 0
+--- !u!114 &5661928632308398035
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4048027015655271455}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e96cb6065543e43c4a752faaa1468eb1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.Components.NetworkTransform
+  ShowTopMostFoldoutHeaderGroup: 1
+  NetworkTransformExpanded: 0
+  AutoOwnerAuthorityTickOffset: 1
+  PositionInterpolationType: 0
+  RotationInterpolationType: 0
+  ScaleInterpolationType: 0
+  PositionLerpSmoothing: 1
+  PositionMaxInterpolationTime: 0.1
+  RotationLerpSmoothing: 1
+  RotationMaxInterpolationTime: 0.1
+  ScaleLerpSmoothing: 1
+  ScaleMaxInterpolationTime: 0.1
+  AuthorityMode: 1
+  TickSyncChildren: 0
+  UseUnreliableDeltas: 0
+  SyncPositionX: 1
+  SyncPositionY: 1
+  SyncPositionZ: 1
+  SyncRotAngleX: 0
+  SyncRotAngleY: 1
+  SyncRotAngleZ: 0
+  SyncScaleX: 0
+  SyncScaleY: 0
+  SyncScaleZ: 0
+  PositionThreshold: 0.001
+  RotAngleThreshold: 0.01
+  ScaleThreshold: 0.01
+  UseQuaternionSynchronization: 0
+  UseQuaternionCompression: 0
+  UseHalfFloatPrecision: 0
+  InLocalSpace: 0
+  SwitchTransformSpaceWhenParented: 0
+  Interpolate: 1
+  SlerpPosition: 0
+--- !u!114 &3126586062257220107
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4048027015655271455}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4c781a6a6abd9e84abfdacebf167972c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BrawlPlayer
+  ShowTopMostFoldoutHeaderGroup: 1
+  brawlController: {fileID: 9100000, guid: 9e045d8ade6eacb4ea517ea5bba285a1, type: 2}
+  characterHeight: 1.2191572
+  defaultModel: 0
+  maxHealth: 100
+  meleeStagger: 0.35
+  meleeStaggerMove: 0
+  snowballStagger: 0.7
+  snowballStaggerMove: 0.35
+  hitTrigger: Hit
+  flashColor: {r: 1, g: 0.25, b: 0.2, a: 1}
+  flashTime: 0.15
+  koStateName: defeated
+  spectateDelay: 1.5
+  showNameTag: 1
+  Health:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 100
+  Alive:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 1
+  ModelIndex:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: -1
+  ColorIndex:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: -1
+  PlayerName:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue:
+      utf8LengthInBytes: 6
+      bytes:
+        offset0000:
+          byte0000: 80
+          byte0001: 108
+          byte0002: 97
+          byte0003: 121
+          byte0004: 101
+          byte0005: 114
+          byte0006: 0
+          byte0007: 0
+          byte0008: 0
+          byte0009: 0
+          byte0010: 0
+          byte0011: 0
+          byte0012: 0
+          byte0013: 0
+          byte0014: 0
+          byte0015: 0
+        offset0016:
+          byte0000: 0
+          byte0001: 0
+          byte0002: 0
+          byte0003: 0
+          byte0004: 0
+          byte0005: 0
+          byte0006: 0
+          byte0007: 0
+          byte0008: 0
+          byte0009: 0
+          byte0010: 0
+          byte0011: 0
+          byte0012: 0
+          byte0013: 0
+          byte0014: 0
+          byte0015: 0
+        offset0032:
+          byte0000: 0
+          byte0001: 0
+          byte0002: 0
+          byte0003: 0
+          byte0004: 0
+          byte0005: 0
+          byte0006: 0
+          byte0007: 0
+          byte0008: 0
+          byte0009: 0
+          byte0010: 0
+          byte0011: 0
+          byte0012: 0
+          byte0013: 0
+          byte0014: 0
+          byte0015: 0
+        byte0048: 0
+        byte0049: 0
+        byte0050: 0
+        byte0051: 0
+        byte0052: 0
+        byte0053: 0
+        byte0054: 0
+        byte0055: 0
+        byte0056: 0
+        byte0057: 0
+        byte0058: 0
+        byte0059: 0
+        byte0060: 0
+        byte0061: 0

@@ -50,6 +50,8 @@ public class MapSelectionMenuUI : MonoBehaviour
     public TMP_Dropdown botCountDropdown;
     [Tooltip("Optional: number of human players (1-4). Index 0 = 1 player.")]
     public TMP_Dropdown humanCountDropdown;
+    [Tooltip("Optional: game mode dropdown. Option 1 = Board Game (the current game), option 2 = 3D (third person). Duplicate your Bot Count dropdown, put it where you want and drag it here.")]
+    public TMP_Dropdown modeDropdown;
     public Button closeHostButton;
 
     [Header("Optional: Player list text in menu")]
@@ -299,8 +301,49 @@ public class MapSelectionMenuUI : MonoBehaviour
         dd.AddOptions(new System.Collections.Generic.List<string>(labels));
     }
 
+    private bool modeRowArranged;
+
+    /// <summary>
+    /// The Mode dropdown and the "players + bots" dropdown sit on the same spot in the Host Setting panel:
+    /// put them side by side (Game Mode left, Players + Bots right), each with its own label.
+    /// The players + bots choice is shared: Board Game and Brawl both use it.
+    /// </summary>
+    private void ArrangeModeAndCountRow()
+    {
+        if (modeRowArranged || modeDropdown == null || botCountDropdown == null || modeDropdown == botCountDropdown) return;
+        RectTransform mr = modeDropdown.transform as RectTransform, br = botCountDropdown.transform as RectTransform;
+        if (mr == null || br == null || mr.parent != br.parent) return;
+        if (Vector2.Distance(mr.anchoredPosition, br.anchoredPosition) > 5f) { modeRowArranged = true; return; }   // already laid out by hand
+        modeRowArranged = true;
+
+        float w = br.sizeDelta.x, gap = 20f, half = (w - gap) * 0.5f;
+        Vector2 p = br.anchoredPosition;
+        mr.sizeDelta = new Vector2(half, br.sizeDelta.y);
+        br.sizeDelta = new Vector2(half, br.sizeDelta.y);
+        mr.anchoredPosition = new Vector2(p.x - (half + gap) * 0.5f, p.y);
+        br.anchoredPosition = new Vector2(p.x + (half + gap) * 0.5f, p.y);
+
+        Transform label = br.parent.Find("Label_BotCount");
+        if (label is RectTransform lr)
+        {
+            Vector2 lp = lr.anchoredPosition;
+            RectTransform modeLabel = Instantiate(lr.gameObject, lr.parent).transform as RectTransform;
+            modeLabel.name = "Label_Mode";
+            modeLabel.sizeDelta = new Vector2(half, lr.sizeDelta.y);
+            modeLabel.anchoredPosition = new Vector2(lp.x - (half + gap) * 0.5f, lp.y);
+            lr.sizeDelta = new Vector2(half, lr.sizeDelta.y);
+            lr.anchoredPosition = new Vector2(lp.x + (half + gap) * 0.5f, lp.y);
+            TMP_Text mt = modeLabel.GetComponent<TMP_Text>(); if (mt != null) mt.text = "Game Mode";
+            TMP_Text bt = lr.GetComponent<TMP_Text>(); if (bt != null) bt.text = "Players + Bots";
+        }
+        // smaller caption text so "1 Player + 3 Bots" fits the narrower box
+        foreach (TMP_Dropdown dd in new[] { modeDropdown, botCountDropdown })
+            if (dd.captionText != null) { dd.captionText.enableAutoSizing = true; dd.captionText.fontSizeMin = 12; dd.captionText.fontSizeMax = Mathf.Max(18, dd.captionText.fontSize); }
+    }
+
     private void InitHostInputs()
     {
+        ArrangeModeAndCountRow();
         if (UseCombinedModeDropdown)
         {
             // ONE dropdown decides both numbers: "1 Player + 3 Bots" ... "4 Players + 0 Bots".
@@ -310,6 +353,15 @@ public class MapSelectionMenuUI : MonoBehaviour
         {
             EnsureOptions(botCountDropdown, new[] { "0 Bots", "1 Bot", "2 Bots", "3 Bots" });
             EnsureOptions(humanCountDropdown, new[] { "1 Player", "2 Players", "3 Players", "4 Players" });
+        }
+
+        if (modeDropdown != null)
+        {
+            EnsureOptions(modeDropdown, new[] { "Board Game", "Brawl (3D)", "Training (3D)" });
+            modeDropdown.SetValueWithoutNotify(Mathf.Clamp(MatchSessionData.GameMode, 0, 2));
+            modeDropdown.RefreshShownValue();
+            modeDropdown.onValueChanged.RemoveAllListeners();
+            modeDropdown.onValueChanged.AddListener(v => MatchSessionData.GameMode = v);   // applies at once
         }
 
         if (startingIPInput != null)
@@ -402,6 +454,8 @@ public class MapSelectionMenuUI : MonoBehaviour
         if (rollTimeSlider != null)
             MatchSessionData.RollTimeLimit = rollTimeSlider.value;
 
+        if (modeDropdown != null) MatchSessionData.GameMode = modeDropdown.value;
+
         if (UseCombinedModeDropdown)
         {
             int humans = Mathf.Clamp(botCountDropdown.value + 1, 1, 4);
@@ -450,6 +504,20 @@ public static class MatchSessionData
     private const string KeyRollTimeLimit = "Bunkapoly_RollTimeLimit";
     private const string KeyBotCount = "Bunkapoly_BotCount";
     private const string KeyHumanCount = "Bunkapoly_TargetHumans";
+    private const string KeyGameMode = "Bunkapoly_GameMode";
+
+    public const int ModeBoardGame = 0;
+    public const int ModeThirdPerson = 1;   // multiplayer brawl
+    public const int ModeTraining = 2;      // single player practice with sandbags + guide
+
+    /// <summary>0 = Board Game (the normal game), 1 = 3D third-person mode. Chosen by the host in the Host Setting panel.</summary>
+    public static int GameMode
+    {
+        get => PlayerPrefs.GetInt(KeyGameMode, ModeBoardGame);
+        set { PlayerPrefs.SetInt(KeyGameMode, Mathf.Clamp(value, 0, 2)); PlayerPrefs.Save(); }
+    }
+    public static bool IsThirdPerson => GameMode == ModeThirdPerson;
+    public static bool IsTraining => GameMode == ModeTraining;
 
     /// <summary>The real game scene. Set by HostSettingManager when the character-selection scene is loaded first; that scene loads this one when everybody is ready.</summary>
     public static string PendingGameScene = "";

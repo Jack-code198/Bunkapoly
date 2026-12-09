@@ -61,6 +61,13 @@ public class WeatherFx : MonoBehaviour
 
     public static void Stop() { if (inst != null) Destroy(inst.gameObject); }
 
+    /// <summary>Scenes without board tiles (the 3D Brawl / Training scene) set the weather area here: centre, width, ground height.</summary>
+    public static bool HasArea;
+    public static Vector3 AreaCenter;
+    public static float AreaSize = 40f;
+
+    public static void SetArea(Vector3 centre, float size) { HasArea = true; AreaCenter = centre; AreaSize = Mathf.Max(5f, size); }
+
     public static void Play(WeatherKind kind, float seconds, float intensity, float darkness, bool buildingFx, AudioClip thunderClip)
     {
         if (kind == WeatherKind.None || seconds <= 0f) return;
@@ -77,7 +84,14 @@ public class WeatherFx : MonoBehaviour
             min = Vector3.Min(min, p); max = Vector3.Max(max, p);
             sumY += p.y; n++;
         }
-        if (!any) { Debug.LogWarning("[WeatherFx] No tiles found - weather skipped."); return; }
+        if (!any)
+        {
+            // no board: use the area the 3D scene gave us (or around the camera)
+            Vector3 c = HasArea ? AreaCenter : (Camera.main != null ? Camera.main.transform.position : Vector3.zero);
+            float half = (HasArea ? AreaSize : 40f) * 0.5f;
+            min = c - new Vector3(half, 0f, half); max = c + new Vector3(half, 0f, half);
+            sumY = c.y; n = 1; any = true;
+        }
 
         var go = new GameObject("Weather_" + kind);
         inst = go.AddComponent<WeatherFx>();
@@ -257,7 +271,8 @@ public class WeatherFx : MonoBehaviour
         if (kind == WeatherKind.Snow)
         {
             // the look is set on a material (Mat_Snow, shader Bunkapoly/SnowOverlay) assigned to CardVfxManager > Snow Material
-            CardVfxManager cvm = Object.FindFirstObjectByType<CardVfxManager>();
+            // the 3D scene keeps a switched-off CardVfxManager just for its settings: look there too
+            CardVfxManager cvm = Object.FindFirstObjectByType<CardVfxManager>(FindObjectsInactive.Include);
             Material given = cvm != null ? cvm.snowMaterial : null;
             if (given != null) capMat = new Material(given);       // a copy, so the asset itself is never changed
             else

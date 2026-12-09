@@ -114,6 +114,86 @@ public class WinCelebration : MonoBehaviour
         if (Instance == this) Instance = null;
     }
 
+    // =================================================================
+    //  Line-up with name cards (avatar + name above every character)
+    // =================================================================
+    [Header("Line-up")]
+    [Tooltip("ON: everybody stands in ONE row facing the camera, the winner in the middle. OFF: the others stand a bit behind the winner.")]
+    public bool lineUp = true;
+    [Tooltip("Show a card with the profile picture and the name above every character.")]
+    public bool showNameCards = true;
+
+    private class CardInfo { public string name; public Sprite avatar; public Color color; }
+    private readonly Dictionary<GameObject, CardInfo> cardInfo = new Dictionary<GameObject, CardInfo>();
+    private readonly List<Transform> cards = new List<Transform>();
+    private static Sprite whiteSprite;
+
+    /// <summary>Name, profile picture and colour shown on the card above this character in the celebration.</summary>
+    public void SetCardInfo(GameObject character, string playerName, Sprite avatar, Color color)
+    {
+        if (character == null) return;
+        cardInfo[character] = new CardInfo { name = playerName ?? "", avatar = avatar, color = color };
+    }
+
+    private Vector3 rowCenter;
+    private float cardBaseY, cardTopY;
+
+    /// <summary>One height for every card: just above the tallest character.</summary>
+    private void MeasureCardLine(List<GameObject> all)
+    {
+        float top = float.MinValue;
+        foreach (GameObject g in all) if (g != null) top = Mathf.Max(top, BoundsOf(g).max.y);
+        cardBaseY = top + unit * 0.05f;
+        cardTopY = cardBaseY + unit * CardWorldW(true) * (270f / 220f);
+    }
+
+    private static float CardWorldW(bool isWinner) { return isWinner ? 0.58f : 0.5f; }   // x unit
+
+    private void BuildCard(GameObject who, bool isWinner)
+    {
+        if (!cardInfo.TryGetValue(who, out CardInfo info)) return;
+        if (whiteSprite == null) whiteSprite = Sprite.Create(Texture2D.whiteTexture, new Rect(0, 0, Texture2D.whiteTexture.width, Texture2D.whiteTexture.height), new Vector2(0.5f, 0.5f));
+        Font f = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        const float W = 220f, Hgt = 270f;
+
+        GameObject go = new GameObject("CelebrationCard " + info.name);
+        Canvas cv = go.AddComponent<Canvas>();
+        cv.renderMode = RenderMode.WorldSpace;
+        RectTransform root = (RectTransform)go.transform;
+        root.sizeDelta = new Vector2(W, Hgt);
+        float worldW = unit * CardWorldW(isWinner);
+        go.transform.localScale = Vector3.one * (worldW / W);
+        go.transform.position = new Vector3(who.transform.position.x, cardBaseY + worldW * (Hgt / W) * 0.5f, who.transform.position.z);
+
+        Color frameCol = isWinner ? winnerColor : info.color;
+        Image frame = CardImage(go.transform, "Frame", frameCol, new Vector2(0, 30), new Vector2(W, W));
+        Image av = CardImage(frame.transform, "Avatar", Color.white, Vector2.zero, new Vector2(W - 18f, W - 18f));
+        if (info.avatar != null) { av.sprite = info.avatar; av.preserveAspect = true; }
+        else av.color = info.color * 0.6f;
+
+        Image plate = CardImage(go.transform, "NamePlate", new Color(0f, 0f, 0f, 0.7f), new Vector2(0, -(Hgt * 0.5f) + 26f), new Vector2(W + 40f, 52f));
+        GameObject tg = new GameObject("Name", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
+        tg.transform.SetParent(plate.transform, false);
+        Text t = tg.GetComponent<Text>();
+        t.font = f; t.fontSize = 32; t.fontStyle = FontStyle.Bold; t.alignment = TextAnchor.MiddleCenter;
+        t.color = isWinner ? winnerColor : Color.white; t.text = info.name;
+        t.horizontalOverflow = HorizontalWrapMode.Overflow; t.raycastTarget = false;
+        RectTransform tr = (RectTransform)tg.transform; tr.anchorMin = Vector2.zero; tr.anchorMax = Vector2.one; tr.offsetMin = tr.offsetMax = Vector2.zero;
+        cards.Add(go.transform);
+    }
+
+    private static Image CardImage(Transform parent, string n, Color c, Vector2 pos, Vector2 size)
+    {
+        GameObject g = new GameObject(n, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        g.transform.SetParent(parent, false);
+        Image i = g.GetComponent<Image>();
+        i.sprite = whiteSprite; i.color = c; i.raycastTarget = false;
+        RectTransform rt = i.rectTransform;
+        rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = pos; rt.sizeDelta = size;
+        return i;
+    }
+
     private void OnFinished(int winnerSeat, string reason)
     {
         if (playing || winnerSeat < 0) return;
@@ -140,19 +220,65 @@ public class WinCelebration : MonoBehaviour
         {
             if (s == winnerSeat) continue;
             PlayerController p = gs.GetPlayer(s);
-            if (p != null) losers.Add(p);
+            if (p != null) { losers.Add(p); SetCardInfo(p.gameObject, gs.GetSeatName(s), gs.GetSeatAvatar(s), gs.GetSeatColor(s)); }
         }
 
+        SetCardInfo(winner.gameObject, gs.GetSeatName(winnerSeat), gs.GetSeatAvatar(winnerSeat), gs.GetSeatColor(winnerSeat));
+        List<GameObject> loserGos = new List<GameObject>();
+        foreach (PlayerController lp in losers) loserGos.Add(lp.gameObject);
+        winnerDisplayName = gs.GetSeatName(winnerSeat);
+        localLost = gs.LocalSeat >= 0 && gs.LocalSeat != winnerSeat;
+        localDisplayName = gs.LocalSeat >= 0 ? gs.GetSeatName(gs.LocalSeat) : "";
+        yield return Stage(winner.gameObject, loserGos, winnerDisplayName, !localLost, centerPoint != null ? centerPoint.position : BoardCentre());
+    }
+
+    // =================================================================
+    //  Multiplayer brawl (共斗模式): same celebration, called by BrawlMatchManager
+    // =================================================================
+    private string winnerDisplayName = "", localDisplayName = "";
+    private bool localLost;
+
+    /// <summary>
+    /// Plays the win celebration for any characters (not board pawns): the winner in the middle, the others beside it,
+    /// camera, fireworks, WINNER text (winner's screen) or the YOU LOSE banner (others), and the Back to Map Menu button.
+    /// </summary>
+    private float unitOverride = -1f;
+    private float heightOffsetOverride = float.NaN;
+    private float HeightOffset => float.IsNaN(heightOffsetOverride) ? centerHeightOffset : heightOffsetOverride;
+
+    /// <param name="characterHeight">Real height of the characters (metres). The stage, spacing, cards and camera are sized from it.</param>
+    public void PlayForCharacters(GameObject winner, List<GameObject> losers, string winnerName, bool localIsWinner, bool localTookPart, string localName, Vector3 centre, float characterHeight = 0f)
+    {
+        if (playing || winner == null) return;
+        unitOverride = characterHeight;
+        heightOffsetOverride = 0f;   // 3D characters stand on the real ground (the board lift is for board pawns)
+        playing = true;
+        winnerDisplayName = winnerName ?? "";
+        localLost = localTookPart && !localIsWinner;
+        localDisplayName = localName ?? "";
+        HideGameUI();
+        StartCoroutine(StageAfter(0.6f, winner, losers ?? new List<GameObject>(), winnerDisplayName, !localLost, centre));
+    }
+
+    private IEnumerator StageAfter(float delay, GameObject winner, List<GameObject> losers, string winnerName, bool showText, Vector3 centre)
+    {
+        yield return new WaitForSeconds(delay);
+        yield return Stage(winner, losers, winnerName, showText, centre);
+    }
+
+    private IEnumerator Stage(GameObject winner, List<GameObject> losers, string winnerName, bool showWinnerText, Vector3 centre)
+    {
+        if (winner == null) yield break;
         Camera mainCam = Camera.main != null ? Camera.main : FindFirstObjectByType<Camera>();
 
         // ---------- stage geometry ----------
-        stageCenter = centerPoint != null ? centerPoint.position : BoardCentre();
+        stageCenter = centre;
         groundBaseY = winner.transform.position.y;
-        float groundY = groundBaseY + centerHeightOffset;
+        float groundY = groundBaseY + HeightOffset;
         stageCenter.y = groundY;
 
         Bounds wb = BoundsOf(winner.gameObject);
-        unit = Mathf.Max(0.3f, wb.size.y);
+        unit = unitOverride > 0f ? unitOverride : Mathf.Max(0.3f, wb.size.y);
 
         Vector3 camFwd = mainCam != null ? mainCam.transform.forward : Vector3.forward;
         camFwd.y = 0f;
@@ -166,20 +292,32 @@ public class WinCelebration : MonoBehaviour
         placed.Add(winner.transform);
         winnerTf = winner.transform;
         winnerBaseRot = faceCam;
+        int count = losers.Count + 1;
+        int winnerSlot = (count - 1) / 2;                       // middle slot (left-middle for an even number)
+        rowCenter = stageCenter + camRight * unit * loserSpacing * ((count - 1) * 0.5f - winnerSlot);
         for (int i = 0; i < losers.Count; i++)
         {
-            int side = (i % 2 == 0) ? 1 : -1;
-            int rank = i / 2;
-            Vector3 pos = stageCenter
+            Vector3 pos;
+            if (lineUp)
+            {
+                int slot = i < winnerSlot ? i : i + 1;            // fill the slots left to right, skipping the winner's
+                pos = stageCenter + camRight * unit * loserSpacing * (slot - winnerSlot);
+            }
+            else
+            {
+                int side = (i % 2 == 0) ? 1 : -1;
+                int rank = i / 2;
+                pos = stageCenter
                         + camRight * side * unit * loserSpacing * (1f + rank)
                         + camFwd * unit * loserBackOffset * (1f + rank * 0.35f);
+            }
             PlaceToken(losers[i], pos, faceCam);
             placed.Add(losers[i].transform);
         }
 
         // losers: each one gets a random clip from "Loser Clips" (Idle / Defeated ...)
         if (loserClips != null && loserClips.Length > 0)
-            foreach (PlayerController lp in losers)
+            foreach (GameObject lp in losers)
             {
                 Animator la = ActiveAnimator(lp.gameObject);
                 if (la == null) continue;
@@ -191,14 +329,37 @@ public class WinCelebration : MonoBehaviour
         BuildCamera(mainCam);
         camBasePos = stageCenter - camFwd * unit * camDistance + Vector3.up * unit * cameraHeight;
         lookTarget = stageCenter + Vector3.up * unit * lookAtHeight;
+        List<GameObject> everyone = new List<GameObject>(losers) { winner };
+        MeasureCardLine(everyone);
+        if (lineUp && winCam != null)
+        {
+            // as close as possible while the whole row and all the cards (+ the WINNER text) still fit
+            float halfRow = unit * (loserSpacing * (count - 1) * 0.5f + 0.45f);
+            float ground = stageCenter.y;
+            float top = (showNameCards ? cardTopY : ground + wb.size.y) - ground + unit * (showWinnerText ? 0.42f : 0.1f);
+            float vfov = winCam.fieldOfView * Mathf.Deg2Rad;
+            float hfov = 2f * Mathf.Atan(Mathf.Tan(vfov * 0.5f) * Mathf.Max(0.5f, winCam.aspect));
+            float needW = halfRow / Mathf.Tan(hfov * 0.5f);
+            float needH = top * 0.5f / Mathf.Tan(vfov * 0.5f);
+            float dist = Mathf.Max(needW, needH) * 1.04f;
+            lookTarget = rowCenter + Vector3.up * top * 0.5f;
+            camBasePos = rowCenter - camFwd * dist + Vector3.up * top * 0.55f;
+        }
         winCamTf.position = camBasePos;
         winCamTf.LookAt(lookTarget);
+        if (showNameCards)
+        {
+            BuildCard(winner, true);
+            foreach (GameObject l in losers) BuildCard(l, false);
+        }
         startTime = Time.unscaledTime;
 
         // ---------- winner text ----------
         // the floating WINNER text is only for the winner's own screen; losers get the "YOU LOSE / Winner is ..." banner instead
-        if (gs.LocalSeat < 0 || gs.LocalSeat == winnerSeat)
-            BuildWinnerText(gs.GetSeatName(winnerSeat), stageCenter + Vector3.up * (wb.size.y + unit * textHeadGap));
+        if (showWinnerText)
+            BuildWinnerText(winnerName, showNameCards
+                ? new Vector3(stageCenter.x, cardTopY + unit * 0.22f, stageCenter.z)
+                : stageCenter + Vector3.up * (wb.size.y + unit * textHeadGap));
 
         // ---------- animation + fireworks ----------
         Animator an = ActiveAnimator(winner.gameObject);
@@ -247,11 +408,11 @@ public class WinCelebration : MonoBehaviour
         cg.alpha = 0f;
 
         // Losers watch the same celebration (no defeat card): a banner at the top says who lost and who won.
-        NetworkGameState gsb = NetworkGameState.Instance;
-        if (gsb != null && gsb.LocalSeat >= 0 && gsb.LocalSeat != finishedWinnerSeat && finishedWinnerSeat >= 0)
+        if (localLost)
         {
-            AddBannerLine(backCanvasGo.transform, $"YOU LOSE  {gsb.GetSeatName(gsb.LocalSeat)}", 64, new Color(1f, 0.36f, 0.38f, 1f), -60f);
-            AddBannerLine(backCanvasGo.transform, $"Winner is {gsb.GetSeatName(finishedWinnerSeat)}", 44, new Color(1f, 0.88f, 0.4f, 1f), -140f);
+            AddBannerLine(backCanvasGo.transform, $"YOU LOSE  {localDisplayName}", 64, new Color(1f, 0.36f, 0.38f, 1f), -60f);
+            if (!string.IsNullOrEmpty(winnerDisplayName))
+                AddBannerLine(backCanvasGo.transform, $"Winner is {winnerDisplayName}", 44, new Color(1f, 0.88f, 0.4f, 1f), -140f);
         }
 
         var btnGo = new GameObject("BackToMapMenuButton", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
@@ -447,10 +608,10 @@ public class WinCelebration : MonoBehaviour
         {
             if (pt == null) continue;
             Vector3 pp = pt.position;
-            pp.y = groundBaseY + centerHeightOffset;
+            pp.y = groundBaseY + HeightOffset;
             pt.position = pp;
         }
-        stageCenter.y = groundBaseY + centerHeightOffset;
+        stageCenter.y = groundBaseY + HeightOffset;
 
         float t = Time.unscaledTime - startTime;
 
@@ -461,6 +622,8 @@ public class WinCelebration : MonoBehaviour
         off = Quaternion.AngleAxis(Mathf.Sin(t * 0.45f) * cameraSway, Vector3.up) * off;
         winCamTf.position = lookTarget + off;
         winCamTf.LookAt(lookTarget);
+
+        foreach (Transform c in cards) if (c != null) c.rotation = winCamTf.rotation;
 
         if (winnerTextTf != null)
         {
@@ -476,15 +639,21 @@ public class WinCelebration : MonoBehaviour
     // =================================================================
     //  Helpers
     // =================================================================
-    private static void PlaceToken(PlayerController p, Vector3 pos, Quaternion rot)
+    private static void PlaceToken(GameObject go, Vector3 pos, Quaternion rot)
     {
-        if (p == null) return;
-        GameObject go = p.gameObject;
+        if (go == null) return;
         if (!go.activeSelf) go.SetActive(true);
-        foreach (Renderer r in go.GetComponentsInChildren<Renderer>(true))
-            if ((r is MeshRenderer || r is SkinnedMeshRenderer) && !r.enabled) r.enabled = true;
-
-        p.StopAllCoroutines();   // cancel any walking
+        PlayerController p = go.GetComponent<PlayerController>();
+        if (p != null)
+        {
+            foreach (Renderer r in go.GetComponentsInChildren<Renderer>(true))
+                if ((r is MeshRenderer || r is SkinnedMeshRenderer) && !r.enabled) r.enabled = true;
+            p.StopAllCoroutines();   // cancel any walking
+        }
+        // multiplayer characters: stop the network / controller from moving it off the stage (each screen stages its own copy)
+        foreach (Unity.Netcode.Components.NetworkTransform nt in go.GetComponents<Unity.Netcode.Components.NetworkTransform>()) nt.enabled = false;
+        CharacterController ccon = go.GetComponent<CharacterController>();
+        if (ccon != null) ccon.enabled = false;
         Animator a = ActiveAnimator(go);
         if (a != null)
         {

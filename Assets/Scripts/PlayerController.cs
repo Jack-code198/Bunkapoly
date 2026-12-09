@@ -31,6 +31,10 @@ public class PlayerController : MonoBehaviour
     public float toriiClearancePerScale = 0.06f;
     public int salaryOnPassingStart = 200;
 
+    [Header("Character size on the board")]
+    [Tooltip("Height of the character model in world units (metres). 0 = use the model's own size. Set by Bunkapoly > Board Character Size.")]
+    public float characterHeight = 0f;
+
     [Header("Player Econ & Visual (replicated from server)")]
     public int currentIP = 2050;
     public Color playerColor = new Color(0.2f, 0.6f, 1f);
@@ -422,6 +426,7 @@ public class PlayerController : MonoBehaviour
         characterInstance = Instantiate(lib.characters[index].prefab, transform, false);
         characterInstance.name = "CharacterInstance";
         characterInstance.SetActive(true);
+        FitCharacterModel(characterInstance.transform, transform, characterHeight);
 
         animator = characterInstance.GetComponentInChildren<Animator>(true);
         if (animator != null && animator.gameObject != gameObject && animator.GetComponent<StepSoundRelay>() == null)
@@ -429,6 +434,33 @@ public class PlayerController : MonoBehaviour
         playerMeshRenderer = null;
         outlineMats = null;
         SetPlayerColor(playerColor);
+    }
+
+    /// <summary>
+    /// Scales a character model so it is <paramref name="height"/> tall (world units), stands its feet on the pawn's position
+    /// and centres it on the pawn (so every model, whatever its import size, looks the same size on the board).
+    /// height 0 = do nothing. Also used by the editor tool Bunkapoly > Board Character Size.
+    /// </summary>
+    public static void FitCharacterModel(Transform model, Transform pawn, float height)
+    {
+        if (model == null || pawn == null || height <= 0f) return;
+        if (!ModelBounds(model, out Bounds b) || b.size.y < 1e-5f) return;
+        model.localScale *= height / b.size.y;
+        if (!ModelBounds(model, out b)) return;
+        Vector3 want = new Vector3(pawn.position.x, pawn.position.y, pawn.position.z);
+        Vector3 have = new Vector3(b.center.x, b.min.y, b.center.z);
+        model.position += want - have;
+    }
+
+    private static bool ModelBounds(Transform model, out Bounds b)
+    {
+        b = new Bounds(); bool any = false;
+        foreach (Renderer r in model.GetComponentsInChildren<Renderer>(true))
+        {
+            if (r is ParticleSystemRenderer || r is TrailRenderer || r is LineRenderer) continue;
+            if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+        }
+        return any;
     }
 
     // ------------------------------------------------------------------

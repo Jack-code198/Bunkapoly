@@ -50,14 +50,20 @@ public class WeatherCycle : MonoBehaviour
 
     private void Update()
     {
+        // who shares the weather / time of day online: the board game (NetworkGameState) or the brawl (BrawlMatchManager)
         NetworkGameState gs = NetworkGameState.Instance;
-        bool online = gs != null && gs.IsSpawned;
-        if (online && gs.IsServer && dayNight != null && Time.time >= nextDaySync)
+        bool boardOnline = gs != null && gs.IsSpawned;
+        BrawlMatchManager bm = BrawlMatchManager.Instance;
+        bool brawlOnline = !boardOnline && bm != null && bm.IsSpawned;
+        bool online = boardOnline || brawlOnline;
+        bool isHost = boardOnline ? gs.IsServer : (brawlOnline && bm.IsServer);
+        if (online && isHost && dayNight != null && Time.time >= nextDaySync)
         {
             nextDaySync = Time.time + Mathf.Max(0.5f, daySyncInterval);
-            gs.ServerSyncDay(dayNight.transform.rotation);   // guests copy the host's time of day
+            if (boardOnline) gs.ServerSyncDay(dayNight.transform.rotation);   // guests copy the host's time of day
+            else bm.ServerSyncDay(dayNight.transform.rotation);
         }
-        if (online && !gs.IsServer) return;                  // guests do not roll the weather, they get it from the host
+        if (online && !isHost) return;                       // guests do not roll the weather, they get it from the host
 
         if (!enableWeatherCycle) return;
         cycleTime += Time.deltaTime * (dayNight != null ? dayNight.timeSpeedMultiplier : 1f);
@@ -86,7 +92,9 @@ public class WeatherCycle : MonoBehaviour
 
         CardVfxManager cvm = FindFirstObjectByType<CardVfxManager>();
         NetworkGameState gs = NetworkGameState.Instance;
+        BrawlMatchManager bm = BrawlMatchManager.Instance;
         if (gs != null && gs.IsSpawned && gs.IsServer) gs.ServerBroadcastWeather((int)kind, seconds, weatherIntensity, dark);   // everybody gets it
+        else if ((gs == null || !gs.IsSpawned) && bm != null && bm.IsSpawned && bm.IsServer) bm.ServerBroadcastWeather((int)kind, seconds, weatherIntensity, dark);
         else WeatherFx.Play(kind, seconds, weatherIntensity, dark, true, cvm != null ? cvm.thunderClip : null);
         Debug.Log("[WeatherCycle] " + kind + " for " + seconds.ToString("0") + " s.");
     }
