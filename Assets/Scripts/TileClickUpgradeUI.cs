@@ -16,6 +16,8 @@ public class TileClickUpgradeUI : MonoBehaviour
     public Button upgradeButton;
     public TextMeshProUGUI upgradeButtonText;
     public Button closeButton;
+    [Tooltip("Optional: an Image in this popup that shows the pattern of the tile's zone (Zone 1-11).")]
+    public Image zoneImage;
 
     [Header("Sell building (optional - if left empty a copy of the Upgrade button is created under it)")]
     public Button sellButton;
@@ -221,6 +223,30 @@ public class TileClickUpgradeUI : MonoBehaviour
         if (upgradePanel != null) upgradePanel.SetActive(false);
     }
 
+    /// <summary>No Zone Image assigned: create one inside the popup, between the title and the info text.</summary>
+    private void EnsureZoneImage()
+    {
+        if (zoneImage != null || upgradePanel == null) return;
+        Transform parent = upgradePanel.transform;
+        GameObject go = new GameObject("ZonePattern", typeof(RectTransform), typeof(Image));
+        go.transform.SetParent(parent, false);
+        RectTransform rt = go.GetComponent<RectTransform>();
+        rt.sizeDelta = new Vector2(90f, 90f);
+        if (titleText != null && infoText != null && titleText.transform.parent == infoText.transform.parent)
+        {
+            go.transform.SetParent(titleText.transform.parent, false);
+            RectTransform a = titleText.rectTransform, b = infoText.rectTransform;
+            rt.anchorMin = rt.anchorMax = a.anchorMin == a.anchorMax ? a.anchorMin : new Vector2(0.5f, 0.5f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            Vector3 pa = a.localPosition, pb = b.localPosition;
+            rt.localPosition = Vector3.Lerp(pa, pb, 0.42f);
+        }
+        Image im = go.GetComponent<Image>();
+        im.raycastTarget = false;
+        im.preserveAspect = true;
+        zoneImage = im;
+    }
+
     private void RefreshUI()
     {
         if (selectedTile == null) return;
@@ -236,6 +262,8 @@ public class TileClickUpgradeUI : MonoBehaviour
         bool movingNow = gs != null && gs.IsMyTurn && (gs.Phase == NetworkGameState.PhaseMoving || gs.Phase == NetworkGameState.PhaseLanding);
         string zoneLabel = selectedTile.GetDistrictKey();
 
+        EnsureZoneImage();
+        TradePanelUI.ShowZonePattern(zoneImage, selectedTile);
         if (titleText != null)
             titleText.text = string.IsNullOrEmpty(selectedTile.tileName) ? $"Tile {selectedTile.tileIndex} ({zoneLabel})" : selectedTile.tileName;
 

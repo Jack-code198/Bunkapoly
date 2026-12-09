@@ -9001,6 +9001,7 @@ MonoBehaviour:
   stepClip: {fileID: 8300000, guid: 4c3175504b401fb47a1f245a5a44b6cb, type: 3}
   tintModel: 0
   minStepInterval: 0.28
+  outDuration: 1.2
 --- !u!82 &91137156
 AudioSource:
   m_ObjectHideFlags: 0
@@ -22926,6 +22927,7 @@ MonoBehaviour:
   eventCardPanel: {fileID: 1124255592}
   cardTitleText: {fileID: 303072672}
   cardDescriptionText: {fileID: 1141149647}
+  cardZoneImage: {fileID: 0}
   confirmButton: {fileID: 1505558672}
   cancelButton: {fileID: 1755479048}
   buyPanel: {fileID: 1499241416}
@@ -22950,6 +22952,7 @@ MonoBehaviour:
   upgradeButton: {fileID: 1007358910}
   upgradeButtonText: {fileID: 1391453628}
   closeButton: {fileID: 748098195}
+  zoneImage: {fileID: 0}
   sellButton: {fileID: 0}
   sellButtonText: {fileID: 0}
   targetCamera: {fileID: 1535356935}
@@ -91600,6 +91603,7 @@ MonoBehaviour:
   buyButton: {fileID: 51680322}
   buyButtonText: {fileID: 558926450}
   closeButton: {fileID: 58131413}
+  zoneImage: {fileID: 0}
 --- !u!114 &1499241419
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -92665,6 +92669,7 @@ MonoBehaviour:
   stepClip: {fileID: 8300000, guid: 4c3175504b401fb47a1f245a5a44b6cb, type: 3}
   tintModel: 0
   minStepInterval: 0.28
+  outDuration: 1.2
 --- !u!82 &1518181853
 AudioSource:
   m_ObjectHideFlags: 0
@@ -93266,7 +93271,7 @@ Camera:
     height: 1
   near clip plane: 0.3
   far clip plane: 1000
-  field of view: 60.000004
+  field of view: 40
   orthographic: 0
   orthographic size: 5
   m_Depth: 0
@@ -93292,8 +93297,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1535356932}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.5735764, y: 0, z: 0, w: 0.8191521}
-  m_LocalPosition: {x: 0, y: 16, z: -6.49}
+  m_LocalRotation: {x: 0.34095606, y: 0.35566998, z: -0.14122866, w: 0.8586631}
+  m_LocalPosition: {x: -10.775001, y: 5, z: -11.324}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -101590,6 +101595,7 @@ MonoBehaviour:
   stepClip: {fileID: 8300000, guid: 4c3175504b401fb47a1f245a5a44b6cb, type: 3}
   tintModel: 0
   minStepInterval: 0.28
+  outDuration: 1.2
 --- !u!82 &1658562862
 AudioSource:
   m_ObjectHideFlags: 0
@@ -123763,6 +123769,7 @@ MonoBehaviour:
   stepClip: {fileID: 8300000, guid: 4c3175504b401fb47a1f245a5a44b6cb, type: 3}
   tintModel: 0
   minStepInterval: 0.28
+  outDuration: 1.2
 --- !u!82 &1996469276
 AudioSource:
   m_ObjectHideFlags: 0

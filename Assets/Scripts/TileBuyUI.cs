@@ -14,6 +14,8 @@ public class TileBuyUI : MonoBehaviour
     public Button buyButton;
     public TextMeshProUGUI buyButtonText;
     public Button closeButton;
+    [Tooltip("Optional: an Image in this popup that shows the pattern of the tile's zone (Zone 1-11).")]
+    public Image zoneImage;
 
     private TileData targetTile;
     private PlayerController activePlayer;
@@ -124,6 +126,7 @@ public class TileBuyUI : MonoBehaviour
         bool myTurnOk = gs != null && (buildingPurchaseMode || gs.CanActAsBuyerNow);
         string zoneKey = targetTile.GetDistrictKey();
 
+        TradePanelUI.ShowZonePattern(zoneImage, targetTile);
         if (titleText != null)
         {
             titleText.gameObject.SetActive(true);

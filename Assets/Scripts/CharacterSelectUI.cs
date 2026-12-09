@@ -29,12 +29,12 @@ public class CharacterSelectUI : MonoBehaviour
 
     [Header("Time limit")]
     [Tooltip("Seconds every player has to pick a colour and a character. When the time is up, players who did not press READY are locked in with what they have selected. 0 = no time limit.")]
-    public float selectSeconds = 30f;
+    public float selectSeconds = 90f;
 
     [Header("Start")]
     [Tooltip("ON: when every player is READY the game starts by itself after the delay below (playing alone with bots = the game starts right after you press READY). The host can also press START NOW.")]
     public bool autoStartWhenAllReady = true;
-    public float autoStartDelay = 2f;
+    public float autoStartDelay = 5f;
 
     [Header("Preview")]
     [Tooltip("Where the preview character stands (far away from everything else).")]

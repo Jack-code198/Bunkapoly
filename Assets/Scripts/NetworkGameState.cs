@@ -1705,7 +1705,7 @@ public class NetworkGameState : NetworkBehaviour
             }
             else
             {
-                yield return ServerPrompt(seat, tile.tileName, $"Cultural Building\nPurchase Cost: {cost} IP", true);
+                yield return ServerPrompt(seat, tile.tileName, $"Cultural Building\nPurchase Cost: {cost} IP", true, tile.boardIndex);
                 if (promptChoice == 1 && !ServerDoBuy(seat, tile))
                     NotifyTo(seat, $"Not enough IP to buy {tile.tileName}.");
             }
@@ -1719,7 +1719,7 @@ public class NetworkGameState : NetworkBehaviour
             ServerCheckStatus();
 
             if (!gameEnded.Value && !IsBankrupt(seat))
-                yield return ServerPrompt(seat, tile.tileName, $"Owned by {GetSeatName(owner)}\nPay Rent: {rent} IP", false);
+                yield return ServerPrompt(seat, tile.tileName, $"Owned by {GetSeatName(owner)}\nPay Rent: {rent} IP", false, tile.boardIndex);
         }
         else
         {
@@ -1738,7 +1738,7 @@ public class NetworkGameState : NetworkBehaviour
                     string body = level <= 0
                         ? $"Full District Owned!\nBuild Lv.1 Cost: {next} IP"
                         : $"Full District Owned! Upgrade to Lv.{level + 1}\nUpgrade Cost: {next} IP";
-                    yield return ServerPrompt(seat, tile.tileName, body, true);
+                    yield return ServerPrompt(seat, tile.tileName, body, true, tile.boardIndex);
                     if (promptChoice == 1 && !ServerDoBuild(seat, tile))
                         NotifyTo(seat, "Not enough IP to build.");
                 }
@@ -1746,11 +1746,11 @@ public class NetworkGameState : NetworkBehaviour
             else if (!full)
             {
                 yield return ServerPrompt(seat, tile.tileName,
-                    $"Your Property ({tile.GetZoneKey()})\nOwn the full district to unlock building & upgrades.", false);
+                    $"Your Property ({tile.GetZoneKey()})\nOwn the full district to unlock building & upgrades.", false, tile.boardIndex);
             }
             else
             {
-                yield return ServerPrompt(seat, tile.tileName, "Max building level (Lv.3) reached.", false);
+                yield return ServerPrompt(seat, tile.tileName, "Max building level (Lv.3) reached.", false, tile.boardIndex);
             }
         }
     }
@@ -1937,7 +1937,7 @@ public class NetworkGameState : NetworkBehaviour
     }
 
     // ---- prompt (human decision) ----
-    private IEnumerator ServerPrompt(int seat, string title, string body, bool hasConfirm)
+    private IEnumerator ServerPrompt(int seat, string title, string body, bool hasConfirm, int boardIndex = -1)
     {
         promptChoice = 0;
 
@@ -1950,7 +1950,7 @@ public class NetworkGameState : NetworkBehaviour
         promptSeat = seat;
         promptOpen = true;
         ulong cid = ClientIdOfSeat(seat);
-        ShowPromptRpc(title, body, hasConfirm, RpcTarget.Single(cid, RpcTargetUse.Temp));
+        ShowPromptRpc(title, body, hasConfirm, boardIndex, RpcTarget.Single(cid, RpcTargetUse.Temp));
 
         // Buy / build questions wait at most one round time (the host's roll time limit); info popups only a few seconds.
         // When the time is up the popup is closed as "Cancel" (nothing is bought) and the turn goes on to the next player.
@@ -3434,12 +3434,12 @@ public class NetworkGameState : NetworkBehaviour
     }
 
     [Rpc(SendTo.SpecifiedInParams)]
-    private void ShowPromptRpc(string title, string body, bool hasConfirm, RpcParams rpcParams = default)
+    private void ShowPromptRpc(string title, string body, bool hasConfirm, int boardIndex, RpcParams rpcParams = default)
     {
-        StartCoroutine(ClientShowPrompt(title, body, hasConfirm));
+        StartCoroutine(ClientShowPrompt(title, body, hasConfirm, boardIndex));
     }
 
-    private IEnumerator ClientShowPrompt(string title, string body, bool hasConfirm)
+    private IEnumerator ClientShowPrompt(string title, string body, bool hasConfirm, int boardIndex)
     {
         PlayerController pc = PlayerController.Local;
         float t = 0f;
@@ -3451,9 +3451,14 @@ public class NetworkGameState : NetworkBehaviour
             yield break;
         }
 
+        TileData zoneTile = null;
+        if (boardIndex >= 0)
+            foreach (TileData td in TileData.All) if (td != null && td.boardIndex == boardIndex) { zoneTile = td; break; }
+
         GameUIManager.Instance.ShowEventCard(title, body, hasConfirm, true,
             onConfirm: () => PromptChoiceRpc(1),
-            onCancel: () => PromptChoiceRpc(0));
+            onCancel: () => PromptChoiceRpc(0),
+            zoneTile: zoneTile);
     }
 
     [Rpc(SendTo.SpecifiedInParams)]
