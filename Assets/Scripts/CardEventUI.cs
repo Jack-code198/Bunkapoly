@@ -8,6 +8,13 @@ public class CardEventUI : MonoBehaviour
 {
     public static CardEventUI Instance { get; private set; }
 
+    [Serializable]
+    public struct EffectTypeSfx
+    {
+        public CardEffectType effectType;
+        public AudioClip clip;
+    }
+
     [Header("UI References")]
     public GameObject panelRoot;
     public Image cardBackground;
@@ -17,6 +24,7 @@ public class CardEventUI : MonoBehaviour
     public Image artworkImage;
     public Button okButton;
     public TextMeshProUGUI okButtonLabel;
+    public bool IsOpen => isOpen;
 
     [Header("Deck Styling")]
     [Header("Deck label (text at the top of the card)")]
@@ -57,11 +65,19 @@ public class CardEventUI : MonoBehaviour
     [Tooltip("Text on the face-down card when the card has no Card Back Artwork.")]
     public string backText = "?";
 
+    [Header("Sound Effects")]
+    public AudioSource sfxSource;
+    public AudioClip flipSfx;
+    public AudioClip defaultCardSfx;
+    [Tooltip("Fallback SFX per CardEffectType when a CardData has no dedicated sfxClip assigned.")]
+    public EffectTypeSfx[] effectTypeSounds;
+
     private Image backCover;
     private Button backCoverButton;
     private TextMeshProUGUI backCoverLabel;
     private bool flipRequested;
 
+    private CardData currentCard;
     private Action onDismissed;
     private Coroutine autoCloseRoutine;
     private Coroutine popRoutine;
@@ -212,6 +228,42 @@ public class CardEventUI : MonoBehaviour
         panelRoot = overlayGo;
     }
 
+    private AudioClip ResolveCardSfx(CardData card)
+    {
+        if (card == null) return defaultCardSfx;
+
+        if (card.sfxClip != null) return card.sfxClip;
+
+        if (card.effects != null && effectTypeSounds != null)
+        {
+            foreach (var eff in card.effects)
+            {
+                if (eff == null) continue;
+                foreach (var entry in effectTypeSounds)
+                {
+                    if (entry.effectType == eff.type && entry.clip != null)
+                        return entry.clip;
+                }
+            }
+        }
+
+        return defaultCardSfx;
+    }
+
+    private void PlaySfx(AudioClip clip)
+    {
+        if (clip == null) return;
+
+        if (sfxSource != null)
+        {
+            sfxSource.PlayOneShot(clip);
+        }
+        else if (Camera.main != null)
+        {
+            AudioSource.PlayClipAtPoint(clip, Camera.main.transform.position);
+        }
+    }
+
     public void ShowCard(CardData card, Action onComplete, float autoCloseSeconds = -1f, bool hideRollButton = true)
     {
         if (card == null)
@@ -235,6 +287,7 @@ public class CardEventUI : MonoBehaviour
         }
 
         isOpen = true;
+        currentCard = card;
         onDismissed = onComplete;
 
         string deckName = card.deck == CardDeck.Chance ? chanceLabel : eventLabel;
@@ -272,13 +325,15 @@ public class CardEventUI : MonoBehaviour
             cardBackground.color = card.deck == CardDeck.Chance ? chanceColor : eventColor;
 
         if (okButtonLabel != null)
-            okButtonLabel.text = autoCloseSeconds > 0f ? "Auto..." : "OK";
+            okButtonLabel.text = "OK";
 
         if (okButton != null)
         {
             okButton.onClick.RemoveAllListeners();
             okButton.onClick.AddListener(Dismiss);
             okButton.interactable = autoCloseSeconds <= 0f && !useFlip;   // enabled after the flip
+            // a card that closes by itself has NO OK button (nobody has to press anything)
+            okButton.gameObject.SetActive(autoCloseSeconds <= 0f);
         }
 
         if (useFlip) SetupBackCover(card);
@@ -292,6 +347,11 @@ public class CardEventUI : MonoBehaviour
             panelRoot.SetActive(true);
             panelRoot.transform.SetAsLastSibling();
             popRoutine = StartCoroutine(ShowSequenceRoutine(autoCloseSeconds > 0f));
+        }
+
+        if (!useFlip)
+        {
+            PlaySfx(ResolveCardSfx(card));
         }
 
         string detailLog = string.IsNullOrWhiteSpace(cardDesc)
@@ -416,6 +476,8 @@ public class CardEventUI : MonoBehaviour
             backCover.gameObject.SetActive(false);   // now the front is visible
             RestorePanelColor();                      // the yellow panel comes back behind the front face
             if (currentBackHasArt) ApplyPanelSize(true);   // front = same size as the visible card back
+            PlaySfx(flipSfx);
+            PlaySfx(ResolveCardSfx(currentCard));
 
             e = 0f;
             while (e < half)
@@ -429,7 +491,7 @@ public class CardEventUI : MonoBehaviour
             rt.localRotation = Quaternion.identity;
         }
 
-        if (okButton != null && !autoMode) okButton.interactable = true;
+        if (okButton != null) okButton.interactable = true;   // OK works in auto mode too (the card also closes by itself)
         popRoutine = null;
     }
 
@@ -481,6 +543,7 @@ public class CardEventUI : MonoBehaviour
         if (!isOpen && panelRoot != null && !panelRoot.activeSelf) return;
 
         isOpen = false;
+        currentCard = null;
 
         if (autoCloseRoutine != null)
         {
@@ -519,4 +582,4 @@ public class CardEventUI : MonoBehaviour
             }
         }
     }
-}
+}

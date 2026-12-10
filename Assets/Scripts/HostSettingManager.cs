@@ -586,6 +586,7 @@ public class HostSettingManager : MonoBehaviour
     public void OnMapChosen(string sceneName)
     {
         ReadAllSettings();
+        if (MatchSessionData.IsTraining) { StartTraining(sceneName); return; }
         var nm = NetworkManager.Singleton;
 
         if (nm != null && nm.IsListening)
@@ -602,6 +603,27 @@ public class HostSettingManager : MonoBehaviour
         }
 
         _ = StartSoloMatchAsync(sceneName);
+    }
+
+    /// <summary>Training mode: just you, offline, in the 3D scene of this map (sandbags + training guide). Leaves any room first.</summary>
+    private void StartTraining(string boardScene)
+    {
+        string scene = ResolveSceneForMode(boardScene);
+        if (string.IsNullOrWhiteSpace(scene)) return;   // status already says why
+        var nm = NetworkManager.Singleton;
+        if (nm != null && nm.IsListening) nm.Shutdown();
+        HideLobbyView();
+        Time.timeScale = 1f;
+        MatchSessionData.TrainingModel = -1;
+        MatchSessionData.TrainingColor = -1;
+        // pick a character first (same selection screen as the brawl; it goes back offline before loading the map)
+        if (!string.IsNullOrWhiteSpace(characterSelectSceneName) && Application.CanStreamedLevelBeLoaded(characterSelectSceneName))
+        {
+            MatchSessionData.PendingGameScene = scene;
+            SceneManager.LoadScene(characterSelectSceneName, LoadSceneMode.Single);
+            return;
+        }
+        SceneManager.LoadScene(scene, LoadSceneMode.Single);
     }
 
     /// <summary>Offline play: start a local host (no relay) so NetworkGameState still has an authority.</summary>
@@ -871,17 +893,101 @@ public class HostSettingManager : MonoBehaviour
         }
     }
 
+    /// <summary>The host changed Players + Bots in the settings panel: update the status line and the rules the guests see, without Save & Close.</summary>
+    public void OnPlayerCountChanged()
+    {
+        var nm = NetworkManager.Singleton;
+        if (nm == null || !nm.IsListening || !nm.IsServer) return;
+
+        RoomPlayerState host = RoomPlayerState.FindForClient(nm.LocalClientId);
+        if (host != null && host.IsSpawned && host.IsServer)
+        {
+            host.NetworkRoomBots.Value = MatchSessionData.BotCount;
+            host.NetworkRoomHumans.Value = MatchSessionData.TargetHumanCount;
+        }
+
+        if (!string.IsNullOrEmpty(RelayJoinCode) && !matchStarted)
+            SetStatus($"Host Active ({MaxHumanPlayers}P + {BotCount}B) | Room Code: {RelayJoinCode}");
+        RefreshLobbyUI();
+    }
+
     public void PrepareSceneForHostStart(string sceneName)
     {
         pendingSceneName = sceneName;
         EnterLobbyView(RoomCode);
     }
 
+    [Header("Character selection (before the match)")]
+    [Tooltip("Name of the scene where every player picks colour / character and presses Ready. It must be in File > Build Profiles > Scene List. Empty (or not in the list) = go straight into the map like before.")]
+    public string characterSelectSceneName = "CharacterSelect";
+
+    [System.Serializable]
+    public class ThirdPersonMap
+    {
+        [Tooltip("The board-game scene of the map, exactly as the map card uses it (e.g. MainGame).")]
+        public string boardScene;
+        [Tooltip("The 3D walking scene of the same map. Must be in File > Build Profiles > Scene List.")]
+        public string thirdPersonScene;
+    }
+
+    [Header("3D (third person) mode")]
+    [Tooltip("When the host picks mode '3D (Third Person)', the board scene of the chosen map is swapped for the scene listed here. Board Game mode ignores this list.")]
+    public ThirdPersonMap[] thirdPersonMaps;
+
+    private string ResolveSceneForMode(string boardScene)
+    {
+        if (!MatchSessionData.IsThirdPerson && !MatchSessionData.IsTraining) return boardScene;
+        if (thirdPersonMaps != null)
+            foreach (ThirdPersonMap m in thirdPersonMaps)
+                if (m != null && m.boardScene == boardScene && !string.IsNullOrWhiteSpace(m.thirdPersonScene))
+                {
+                    if (Application.CanStreamedLevelBeLoaded(m.thirdPersonScene)) return m.thirdPersonScene;
+                    SetStatus("3D scene '" + m.thirdPersonScene + "' is not in Build Profiles.");
+                    return null;
+                }
+        // no entry in the list: use "<map>3D" if that scene exists (Japan -> Japan3D, China -> China3D)
+        string guess = boardScene + "3D";
+        if (Application.CanStreamedLevelBeLoaded(guess)) return guess;
+        SetStatus("3D mode is not ready for this map yet (no '" + guess + "' scene in Build Profiles). Pick Board Game mode.");
+        return null;
+    }
+
+    [Header("Brawl (3D) mode")]
+    [Tooltip("The brawl needs at least this many players in the room before the host can start it.")]
+    public int minBrawlPlayers = 2;
+    [Tooltip("Testing only: let the host start the brawl alone (it becomes a practice round with no winner).")]
+    public bool allowSoloBrawlForTesting = false;
+
     public void EnterMapScene(string sceneName)
     {
         if (string.IsNullOrWhiteSpace(sceneName)) return;
         ReadAllSettings();
+        var nmCheck = NetworkManager.Singleton;
+        if (MatchSessionData.IsThirdPerson && !allowSoloBrawlForTesting && (nmCheck == null || !nmCheck.IsListening || nmCheck.IsServer))
+        {
+            // only the host decides (ConnectedClientsIds exists only on the host)
+            int inRoom = nmCheck != null && nmCheck.IsListening ? nmCheck.ConnectedClientsIds.Count : 1;
+            int withBots = inRoom + Mathf.Max(0, MatchSessionData.BotCount);   // bots count as players
+            if (withBots < minBrawlPlayers)
+            {
+                SetStatus("Brawl needs at least " + minBrawlPlayers + " players (people + bots). Now " + inRoom + " + " + MatchSessionData.BotCount + " bots.");
+                return;
+            }
+        }
+        sceneName = ResolveSceneForMode(sceneName);
+        if (string.IsNullOrWhiteSpace(sceneName)) return;
         HideLobbyView();
+
+        // First the character-selection scene; it loads the real map by itself when everybody is ready.
+        if (!string.IsNullOrWhiteSpace(characterSelectSceneName) && sceneName != characterSelectSceneName)
+        {
+            if (Application.CanStreamedLevelBeLoaded(characterSelectSceneName))
+            {
+                MatchSessionData.PendingGameScene = sceneName;
+                sceneName = characterSelectSceneName;
+            }
+            else Debug.LogWarning("[HostSettingManager] Scene '" + characterSelectSceneName + "' is not in the Build Profiles scene list, so the character selection is skipped.");
+        }
 
         var nm = NetworkManager.Singleton;
         if (nm != null && nm.IsListening)

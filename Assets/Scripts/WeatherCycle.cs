@@ -43,8 +43,28 @@ public class WeatherCycle : MonoBehaviour
         nextSlotAt = SlotLength();
     }
 
+    [Header("Multiplayer")]
+    [Tooltip("Seconds between two 'same time of day' updates the host sends to the other players.")]
+    public float daySyncInterval = 4f;
+    private float nextDaySync;
+
     private void Update()
     {
+        // who shares the weather / time of day online: the board game (NetworkGameState) or the brawl (BrawlMatchManager)
+        NetworkGameState gs = NetworkGameState.Instance;
+        bool boardOnline = gs != null && gs.IsSpawned;
+        BrawlMatchManager bm = BrawlMatchManager.Instance;
+        bool brawlOnline = !boardOnline && bm != null && bm.IsSpawned;
+        bool online = boardOnline || brawlOnline;
+        bool isHost = boardOnline ? gs.IsServer : (brawlOnline && bm.IsServer);
+        if (online && isHost && dayNight != null && Time.time >= nextDaySync)
+        {
+            nextDaySync = Time.time + Mathf.Max(0.5f, daySyncInterval);
+            if (boardOnline) gs.ServerSyncDay(dayNight.transform.rotation);   // guests copy the host's time of day
+            else bm.ServerSyncDay(dayNight.transform.rotation);
+        }
+        if (online && !isHost) return;                       // guests do not roll the weather, they get it from the host
+
         if (!enableWeatherCycle) return;
         cycleTime += Time.deltaTime * (dayNight != null ? dayNight.timeSpeedMultiplier : 1f);
         if (cycleTime < nextSlotAt) return;
@@ -71,7 +91,11 @@ public class WeatherCycle : MonoBehaviour
         float seconds = Mathf.Max(minWeatherSeconds, realSlot * weatherLengthOfSlot);
 
         CardVfxManager cvm = FindFirstObjectByType<CardVfxManager>();
-        WeatherFx.Play(kind, seconds, weatherIntensity, dark, true, cvm != null ? cvm.thunderClip : null);
+        NetworkGameState gs = NetworkGameState.Instance;
+        BrawlMatchManager bm = BrawlMatchManager.Instance;
+        if (gs != null && gs.IsSpawned && gs.IsServer) gs.ServerBroadcastWeather((int)kind, seconds, weatherIntensity, dark);   // everybody gets it
+        else if ((gs == null || !gs.IsSpawned) && bm != null && bm.IsSpawned && bm.IsServer) bm.ServerBroadcastWeather((int)kind, seconds, weatherIntensity, dark);
+        else WeatherFx.Play(kind, seconds, weatherIntensity, dark, true, cvm != null ? cvm.thunderClip : null);
         Debug.Log("[WeatherCycle] " + kind + " for " + seconds.ToString("0") + " s.");
     }
 }

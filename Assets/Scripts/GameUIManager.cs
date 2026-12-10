@@ -21,6 +21,8 @@ public class GameUIManager : MonoBehaviour
     public GameObject eventCardPanel;
     public TextMeshProUGUI cardTitleText;
     public TextMeshProUGUI cardDescriptionText;
+    [Tooltip("Optional: the picture on this popup (the white square). It shows the pattern of the tile's zone (Zone 1-11) when the popup is about a tile.")]
+    public Image cardZoneImage;
     public Button confirmButton;
     public Button cancelButton;
     public GameObject buyPanel;
@@ -206,13 +208,34 @@ public class GameUIManager : MonoBehaviour
         }
         if (cardTitleText != null) cardTitleText.text = title;
         if (cardDescriptionText != null) cardDescriptionText.text = description;
+        EnsureCardZoneImage();
+        if (cardZoneImage != null) cardZoneImage.gameObject.SetActive(false);   // a tile popup switches it on again
         if (confirmButton != null) confirmButton.gameObject.SetActive(false);
         if (cancelButton != null) cancelButton.gameObject.SetActive(true);
     }
 
-    public void ShowEventCard(string title, string description, bool showConfirm, bool showCancel, Action onConfirm = null, Action onCancel = null)
+    /// <summary>If Card Zone Image was not assigned, use the plain square picture already inside the card popup (not a button, not the background). Nothing is added to your layout.</summary>
+    private void EnsureCardZoneImage()
+    {
+        if (cardZoneImage != null || eventCardPanel == null) return;
+        Image rootBg = eventCardPanel.GetComponent<Image>();
+        foreach (Image im in eventCardPanel.GetComponentsInChildren<Image>(true))
+        {
+            if (im == rootBg) continue;
+            if (im.GetComponentInParent<Button>(true) != null) continue;
+            if (im.GetComponent<TMP_Text>() != null) continue;
+            RectTransform rt = im.rectTransform;
+            float w = rt.rect.width, h = rt.rect.height;
+            if (w < 30f || h < 30f || Mathf.Abs(w - h) > 0.15f * Mathf.Max(w, h)) continue;
+            cardZoneImage = im;
+            return;
+        }
+    }
+
+    public void ShowEventCard(string title, string description, bool showConfirm, bool showCancel, Action onConfirm = null, Action onCancel = null, TileData zoneTile = null)
     {
         ShowEventCard(title, description);
+        if (cardZoneImage != null && zoneTile != null) TradePanelUI.ShowZonePattern(cardZoneImage, zoneTile);
         pendingConfirmCallback = onConfirm;
         pendingCancelCallback = onCancel;
 

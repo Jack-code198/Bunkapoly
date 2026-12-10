@@ -252,7 +252,9 @@ public class DiceManager : MonoBehaviour
 
     private IEnumerator PlayRollAnimation(int d1, int d2, int seed)
     {
-        ApplyCameraModeAndUI("Dice");
+        NetworkGameState g0 = NetworkGameState.Instance;
+        bool myRoll = g0 != null && g0.IsMyTurn;
+        ApplyCameraModeAndUI(myRoll ? "Dice" : "Main");
         yield return null;
 
         if (diceRigidbodies == null || diceRigidbodies.Length == 0) yield break;
@@ -501,15 +503,29 @@ public class DiceManager : MonoBehaviour
 
     private void ApplyCameraModeAndUI(string mode, int followSeat = -1)
     {
-        if (!Setting.AutoCamera && (mode == "Dice" || mode == "PlayerFollow")) mode = "Main";
-        
+        string originalMode = mode;
         NetworkGameState gs = NetworkGameState.Instance;
+
+        if (Setting.AlwaysFollowMe && gs != null && gs.LocalSeat >= 0)
+        {
+            if (mode == "PlayerFollow" || mode == "Main")
+            {
+                mode = "PlayerFollow";
+                followSeat = gs.LocalSeat;
+            }
+        }
+
+        else if (!Setting.AutoCamera && (mode == "Dice" || mode == "PlayerFollow"))
+        {
+            mode = "Main";
+        }
+
         int seat = followSeat >= 0 ? followSeat : (gs != null ? gs.CurrentSeat : 0);
         if (seat < 0) seat = 0;
 
         if (cameraController != null) cameraController.SetCameraMode(mode, seat);
 
-        bool isMainCamera = mode == "Main";
+        bool isMainCamera = originalMode == "Main";
         PlayerController local = PlayerController.Local;
         // Trade / Properties stay available while the dice roll and while pieces move (any camera mode): rolling must not
         // close or hide them. They are only hidden for bots, eliminated players or before the local player exists.

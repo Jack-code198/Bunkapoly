@@ -12,8 +12,20 @@ EditorBuildSettings:
     path: Assets/Scenes/MapSelection.unity
     guid: 8be2e7152d7b1774ebbaec9e1695f759
   - enabled: 1
+    path: Assets/Scenes/CharacterSelect.unity
+    guid: 7279a8b6ac83b7a4ca4b171cafd3a141
+  - enabled: 1
     path: Assets/Scenes/Japan.unity
     guid: 99c9720ab356a0642a771bea13969a05
+  - enabled: 1
+    path: Assets/Scenes/Japan3D.unity
+    guid: 844875215ff8c1e4e9abe4ad979fccf9
+  - enabled: 1
+    path: Assets/Scenes/China.unity
+    guid: 7956219241bf11240b7f3bbe371bfaa5
+  - enabled: 1
+    path: Assets/Scenes/China3D.unity
+    guid: 267115f003d451045b228be7ce658768
   m_configObjects:
     com.unity.dt.app-ui: {fileID: 11400000, guid: 1b1c20d82303e4b5781c3ef50ac1449f, type: 2}
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

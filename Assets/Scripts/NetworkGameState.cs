@@ -16,6 +16,7 @@ public struct SeatInfo : INetworkSerializable, IEquatable<SeatInfo>
     public ulong clientId;
     public bool isBot;
     public int modelIndex;
+    public int colorIndex;   // index in the CharacterLibrary palette (-1 = default colour of the seat)
     public FixedString64Bytes name;
 
     public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter
@@ -24,11 +25,12 @@ public struct SeatInfo : INetworkSerializable, IEquatable<SeatInfo>
         s.SerializeValue(ref clientId);
         s.SerializeValue(ref isBot);
         s.SerializeValue(ref modelIndex);
+        s.SerializeValue(ref colorIndex);
         s.SerializeValue(ref name);
     }
 
     public bool Equals(SeatInfo o) =>
-        seat == o.seat && clientId == o.clientId && isBot == o.isBot && modelIndex == o.modelIndex && name.Equals(o.name);
+        seat == o.seat && clientId == o.clientId && isBot == o.isBot && modelIndex == o.modelIndex && colorIndex == o.colorIndex && name.Equals(o.name);
 }
 
 public struct SeatDyn : INetworkSerializable, IEquatable<SeatDyn>
@@ -447,7 +449,11 @@ public class NetworkGameState : NetworkBehaviour
     public int GetIP(int seat) => (seat >= 0 && seat < seatDyn.Count) ? seatDyn[seat].ip : 0;
     public int GetTileIndexOfSeat(int seat) => (seat >= 0 && seat < seatDyn.Count) ? seatDyn[seat].tileIndex : 0;
     public string GetSeatName(int seat) => (seat >= 0 && seat < seats.Count) ? seats[seat].name.ToString() : "";
-    public Color GetSeatColor(int seat) => NetworkPlayerState.SeatColors[Mathf.Abs(seat) % NetworkPlayerState.SeatColors.Length];
+    public Color GetSeatColor(int seat)
+    {
+        if (seat >= 0 && seat < seats.Count && seats[seat].colorIndex >= 0) return CharacterLibrary.ColorAt(seats[seat].colorIndex);
+        return NetworkPlayerState.SeatColors[Mathf.Abs(seat) % NetworkPlayerState.SeatColors.Length];
+    }
 
     public int SeatByName(string playerName)
     {
@@ -725,6 +731,7 @@ public class NetworkGameState : NetworkBehaviour
                 SeatInfo si = seats[s];
                 if (!pc.gameObject.activeSelf) pc.gameObject.SetActive(true);
                 pc.BindSeat(s, si.name.ToString(), si.isBot, GetSeatColor(s), s == local);
+                pc.ApplyCharacter(si.modelIndex);   // the character this player picked (needs the CharacterLibrary in Resources)
             }
             else if (pc.gameObject.activeSelf)
             {
@@ -741,9 +748,12 @@ public class NetworkGameState : NetworkBehaviour
             if (pc == null) { CachePlayers(); pc = playersBySeat[s]; }
             if (pc == null) continue;
 
+            // A seat that is still in the match (including a player who left and was replaced by a bot) always keeps a visible pawn.
+            if (s < seats.Count && !seatDyn[s].bankrupt) pc.EnsureVisible();
+
             SeatDyn d = seatDyn[s];
             pc.currentIP = d.ip;
-            pc.isBankrupt = d.bankrupt;
+            pc.SetBankrupt(d.bankrupt);
             pc.skipNextTurn = d.skipNext;
             pc.getOutOfJailCards = d.jailCards;
 
@@ -1012,6 +1022,7 @@ public class NetworkGameState : NetworkBehaviour
 
         seats.Clear();
         seatDyn.Clear();
+        HashSet<int> usedColors = new HashSet<int>();
 
         int startIP = Mathf.Max(MatchSessionData.MinStartingIP, MatchSessionData.StartingIP);
 
@@ -1035,7 +1046,14 @@ public class NetworkGameState : NetworkBehaviour
             if (string.IsNullOrWhiteSpace(n)) n = $"Player {i + 1}";
             n = MakeUnique(n.Trim(), used);
 
-            seats.Add(new SeatInfo { seat = i, clientId = cid, isBot = false, modelIndex = model, name = NetText.ToFS64(n) });
+            int wantedColor = -1;
+            foreach (RoomPlayerState r in rooms)
+                if (r != null && r.IsSpawned && r.OwnerClientId == cid) { wantedColor = r.NetworkColorIndex.Value; break; }
+            // what the player locked in on the character-selection screen
+            if (CharacterPicks.Server.TryGetValue(cid, out PickEntry pick) && pick.ready) { wantedColor = pick.color; model = pick.model; }
+            int color = TakeColor(usedColors, wantedColor);
+
+            seats.Add(new SeatInfo { seat = i, clientId = cid, isBot = false, modelIndex = model, colorIndex = color, name = NetText.ToFS64(n) });
             seatDyn.Add(new SeatDyn { ip = startIP, tileIndex = 0 });
         }
 
@@ -1043,9 +1061,12 @@ public class NetworkGameState : NetworkBehaviour
         {
             int seat = humans.Count + b;
             string n = MakeUnique($"Bot {b + 1}", used);
-            seats.Add(new SeatInfo { seat = seat, clientId = ulong.MaxValue, isBot = true, modelIndex = 0, name = NetText.ToFS64(n) });
+            int botModel = CharacterLibrary.Count > 0 ? UnityEngine.Random.Range(0, CharacterLibrary.Count) : 0;
+            seats.Add(new SeatInfo { seat = seat, clientId = ulong.MaxValue, isBot = true, modelIndex = botModel, colorIndex = TakeColor(usedColors, -1), name = NetText.ToFS64(n) });
             seatDyn.Add(new SeatDyn { ip = startIP, tileIndex = 0 });
         }
+
+        CharacterPicks.Server.Clear();   // used up (a later match without the selection screen must not reuse old answers)
 
         NetworkPlayerState[] states = FindObjectsByType<NetworkPlayerState>(FindObjectsSortMode.None);
         foreach (NetworkPlayerState st in states)
@@ -1054,6 +1075,16 @@ public class NetworkGameState : NetworkBehaviour
             int seat = SeatOfClient(st.OwnerClientId);
             if (seat >= 0) st.ServerAssignSeat(seat);
         }
+    }
+
+    /// <summary>The wanted colour when it is still free, otherwise the first free colour of the palette.</summary>
+    private static int TakeColor(HashSet<int> used, int wanted)
+    {
+        int n = CharacterLibrary.PaletteLength;
+        if (wanted >= 0 && wanted < n && !used.Contains(wanted)) { used.Add(wanted); return wanted; }
+        for (int c = 0; c < n; c++)
+            if (!used.Contains(c)) { used.Add(c); return c; }
+        return 0;
     }
 
     private static string MakeUnique(string name, HashSet<string> used)
@@ -1086,7 +1117,7 @@ public class NetworkGameState : NetworkBehaviour
         SeatInfo old = seats[seat];
         string oldName = old.name.ToString();
         string botName = oldName.EndsWith(" (AI)") ? oldName : oldName + " (AI)";
-        seats[seat] = new SeatInfo { seat = old.seat, clientId = ulong.MaxValue, isBot = true, modelIndex = old.modelIndex, name = NetText.ToFS64(botName) };
+        seats[seat] = new SeatInfo { seat = old.seat, clientId = ulong.MaxValue, isBot = true, modelIndex = old.modelIndex, colorIndex = old.colorIndex, name = NetText.ToFS64(botName) };
 
         NotifyAllRpc($"{oldName} left the game. A bot takes over.");
         FeedRpc(0, $"{oldName} left. A bot takes over.", "", "", 0, 0);
@@ -1674,7 +1705,7 @@ public class NetworkGameState : NetworkBehaviour
             }
             else
             {
-                yield return ServerPrompt(seat, tile.tileName, $"Cultural Building\nPurchase Cost: {cost} IP", true);
+                yield return ServerPrompt(seat, tile.tileName, $"Cultural Building\nPurchase Cost: {cost} IP", true, tile.boardIndex);
                 if (promptChoice == 1 && !ServerDoBuy(seat, tile))
                     NotifyTo(seat, $"Not enough IP to buy {tile.tileName}.");
             }
@@ -1688,7 +1719,7 @@ public class NetworkGameState : NetworkBehaviour
             ServerCheckStatus();
 
             if (!gameEnded.Value && !IsBankrupt(seat))
-                yield return ServerPrompt(seat, tile.tileName, $"Owned by {GetSeatName(owner)}\nPay Rent: {rent} IP", false);
+                yield return ServerPrompt(seat, tile.tileName, $"Owned by {GetSeatName(owner)}\nPay Rent: {rent} IP", false, tile.boardIndex);
         }
         else
         {
@@ -1707,7 +1738,7 @@ public class NetworkGameState : NetworkBehaviour
                     string body = level <= 0
                         ? $"Full District Owned!\nBuild Lv.1 Cost: {next} IP"
                         : $"Full District Owned! Upgrade to Lv.{level + 1}\nUpgrade Cost: {next} IP";
-                    yield return ServerPrompt(seat, tile.tileName, body, true);
+                    yield return ServerPrompt(seat, tile.tileName, body, true, tile.boardIndex);
                     if (promptChoice == 1 && !ServerDoBuild(seat, tile))
                         NotifyTo(seat, "Not enough IP to build.");
                 }
@@ -1715,11 +1746,11 @@ public class NetworkGameState : NetworkBehaviour
             else if (!full)
             {
                 yield return ServerPrompt(seat, tile.tileName,
-                    $"Your Property ({tile.GetZoneKey()})\nOwn the full district to unlock building & upgrades.", false);
+                    $"Your Property ({tile.GetZoneKey()})\nOwn the full district to unlock building & upgrades.", false, tile.boardIndex);
             }
             else
             {
-                yield return ServerPrompt(seat, tile.tileName, "Max building level (Lv.3) reached.", false);
+                yield return ServerPrompt(seat, tile.tileName, "Max building level (Lv.3) reached.", false, tile.boardIndex);
             }
         }
     }
@@ -1906,7 +1937,7 @@ public class NetworkGameState : NetworkBehaviour
     }
 
     // ---- prompt (human decision) ----
-    private IEnumerator ServerPrompt(int seat, string title, string body, bool hasConfirm)
+    private IEnumerator ServerPrompt(int seat, string title, string body, bool hasConfirm, int boardIndex = -1)
     {
         promptChoice = 0;
 
@@ -1919,7 +1950,7 @@ public class NetworkGameState : NetworkBehaviour
         promptSeat = seat;
         promptOpen = true;
         ulong cid = ClientIdOfSeat(seat);
-        ShowPromptRpc(title, body, hasConfirm, RpcTarget.Single(cid, RpcTargetUse.Temp));
+        ShowPromptRpc(title, body, hasConfirm, boardIndex, RpcTarget.Single(cid, RpcTargetUse.Temp));
 
         // Buy / build questions wait at most one round time (the host's roll time limit); info popups only a few seconds.
         // When the time is up the popup is closed as "Cancel" (nothing is bought) and the turn goes on to the next player.
@@ -3189,6 +3220,14 @@ public class NetworkGameState : NetworkBehaviour
             // test the win celebration: this player wins right now
             ServerFinish(seat, "[TEST] Win celebration test");
         }
+        else if (mode == 14)
+        {
+            // test the losers' view: another (alive) seat wins right now, this player loses
+            int w = -1;
+            for (int ws = 0; ws < seatDyn.Count; ws++)
+                if (ws != seat && !IsBankrupt(ws)) { w = ws; break; }
+            if (w >= 0) ServerFinish(w, "[TEST] Lose screen test");
+        }
         else if (mode == 12)
         {
             // test the victim's view: the first alive BOT plays the Smog (steal tiles) card right now
@@ -3395,12 +3434,12 @@ public class NetworkGameState : NetworkBehaviour
     }
 
     [Rpc(SendTo.SpecifiedInParams)]
-    private void ShowPromptRpc(string title, string body, bool hasConfirm, RpcParams rpcParams = default)
+    private void ShowPromptRpc(string title, string body, bool hasConfirm, int boardIndex, RpcParams rpcParams = default)
     {
-        StartCoroutine(ClientShowPrompt(title, body, hasConfirm));
+        StartCoroutine(ClientShowPrompt(title, body, hasConfirm, boardIndex));
     }
 
-    private IEnumerator ClientShowPrompt(string title, string body, bool hasConfirm)
+    private IEnumerator ClientShowPrompt(string title, string body, bool hasConfirm, int boardIndex)
     {
         PlayerController pc = PlayerController.Local;
         float t = 0f;
@@ -3412,9 +3451,14 @@ public class NetworkGameState : NetworkBehaviour
             yield break;
         }
 
+        TileData zoneTile = null;
+        if (boardIndex >= 0)
+            foreach (TileData td in TileData.All) if (td != null && td.boardIndex == boardIndex) { zoneTile = td; break; }
+
         GameUIManager.Instance.ShowEventCard(title, body, hasConfirm, true,
             onConfirm: () => PromptChoiceRpc(1),
-            onCancel: () => PromptChoiceRpc(0));
+            onCancel: () => PromptChoiceRpc(0),
+            zoneTile: zoneTile);
     }
 
     [Rpc(SendTo.SpecifiedInParams)]
@@ -3428,6 +3472,10 @@ public class NetworkGameState : NetworkBehaviour
     {
         StartCoroutine(ClientDrawCard(deck));
     }
+
+    [Header("Card popup")]
+    [Tooltip("The card the player drew closes by itself after this many seconds (OK still closes it at once). Then the card effect runs and the turn goes on.")]
+    public float drawerCardAutoCloseSeconds = 5f;
 
     private IEnumerator ClientDrawCard(int deck)
     {
@@ -3468,7 +3516,7 @@ public class NetworkGameState : NetworkBehaviour
                 }
             }
             CardResultRpc(card.title ?? "Card", types.ToArray(), values.ToArray(), values2.ToArray(), string.Join("|", keys), card.vfxKey ?? "");
-        });
+        }, drawerCardAutoCloseSeconds);
     }
 
     /// <summary>A human drew a card: tell the server, which shows the same card to every OTHER player.</summary>
@@ -3537,6 +3585,34 @@ public class NetworkGameState : NetworkBehaviour
     {
         if (mode == 1 && LocalSeat == seat) return;
         CardVfxManager.Play(key, tileIndex, seat);
+    }
+
+    /// <summary>Server -> everybody: the same random weather (rain / thunderstorm / snow) starts on every screen.</summary>
+    public void ServerBroadcastWeather(int kind, float seconds, float intensity, float darkness)
+    {
+        if (!IsServer || !IsSpawned) return;
+        WeatherRpc(kind, seconds, intensity, darkness);
+    }
+
+    [Rpc(SendTo.Everyone)]
+    private void WeatherRpc(int kind, float seconds, float intensity, float darkness)
+    {
+        CardVfxManager cvm = FindFirstObjectByType<CardVfxManager>();
+        WeatherFx.Play((WeatherKind)kind, seconds, intensity, darkness, true, cvm != null ? cvm.thunderClip : null);
+    }
+
+    /// <summary>Server -> guests: the sun's rotation, so everybody has the same time of day.</summary>
+    public void ServerSyncDay(Quaternion sunRotation)
+    {
+        if (!IsServer || !IsSpawned) return;
+        DaySyncRpc(sunRotation);
+    }
+
+    [Rpc(SendTo.NotServer)]
+    private void DaySyncRpc(Quaternion sunRotation)
+    {
+        DayNightCycle dn = FindFirstObjectByType<DayNightCycle>();
+        if (dn != null) dn.transform.rotation = sunRotation;
     }
 
     /// <summary>Smog: every player except the one who drew the card loses sight of the board for a few turns.</summary>

@@ -92,6 +92,13 @@ public class CardVfxManager : MonoBehaviour
     [Header("Weather sound")]
     [Tooltip("Optional: a thunder sound played after each lightning flash of a Thunderstorm.")]
     public AudioClip thunderClip;
+    [Tooltip("Looping ambience while it rains (needs a clip that loops seamlessly).")]
+    public AudioClip rainLoop;
+    [Tooltip("Looping ambience for a Thunderstorm. Empty = uses Rain Loop.")]
+    public AudioClip thunderstormLoop;
+    [Tooltip("Looping wind for snow. Empty = silent snow.")]
+    public AudioClip snowLoop;
+    [Range(0f, 1f)] public float weatherVolume = 0.6f;
     public List<Entry> entries = new List<Entry>();
 
     private readonly Dictionary<string, Entry> map = new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
@@ -127,6 +134,10 @@ public class CardVfxManager : MonoBehaviour
             Debug.Log($"[CardVfx] No entry for key '{key}'.");
             return;
         }
+
+        // Tsunami / typhoon: everybody's camera goes to the wide main view so the whole board can be seen.
+        if ((e.floodSeconds > 0f || e.stormSeconds > 0f) && DiceManager.Instance != null)
+            DiceManager.Instance.ForceMainCamera();
 
         if (e.shakeStrength > 0f && e.shakeSeconds > 0f)
         {
@@ -218,4 +229,4 @@ public class CardVfxManager : MonoBehaviour
         foreach (var t in tiles) sum += t.transform.position;
         return sum / tiles.Length;
     }
-}
+}

@@ -168,6 +168,7 @@ public class BottomRightEventLogUI : MonoBehaviour
 
     private void Start()
     {
+        if (HiddenIn3D) { gameObject.SetActive(false); if (panelRoot != null) panelRoot.gameObject.SetActive(false); return; }
         TrySubscribeTradeEvents();
         PushEntry("<color=#9AA5B1>[System] Activity feed ready. Drag H/V bars or scroll.</color>");
     }
@@ -380,9 +381,12 @@ public class BottomRightEventLogUI : MonoBehaviour
         Log(message, cat);
     }
 
+    /// <summary>Brawl / Training (3D scenes): there is no board game, so no activity feed.</summary>
+    public static bool HiddenIn3D => BrawlMatchManager.Instance != null;
+
     public static void Log(string message, EventFeedCategory category = EventFeedCategory.General)
     {
-        if (string.IsNullOrWhiteSpace(message)) return;
+        if (string.IsNullOrWhiteSpace(message) || HiddenIn3D) return;
 
         if (Instance == null)
         {
@@ -395,7 +399,7 @@ public class BottomRightEventLogUI : MonoBehaviour
 
     public static void LogCardDrawn(string deckTitleAndMessage)
     {
-        if (string.IsNullOrWhiteSpace(deckTitleAndMessage)) return;
+        if (string.IsNullOrWhiteSpace(deckTitleAndMessage) || HiddenIn3D) return;
 
         if (Instance == null)
         {

@@ -17,6 +17,7 @@ MonoBehaviour:
   cardArtwork: {fileID: 5051168402477919987, guid: 6f33ba493d98f3846b59e175e484e900, type: 3}
   cardBackArtwork: {fileID: -5443952875152149016, guid: 9476f95ef7580f84db665db6c5185e1c, type: 3}
   vfxKey: 
+  sfxClip: {fileID: 8300000, guid: 9480d68d68305764181a23b9653f5637, type: 3}
   message: The tax office audits you. Pay 100 IP.
   weight: 1
   effects:

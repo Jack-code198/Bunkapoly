@@ -1189,6 +1189,17 @@ public class TradePanelUI : MonoBehaviour
         targetImage.gameObject.SetActive(targetImage.sprite != null || mat != null || badgeColor.a > 0.001f);
     }
 
+    /// <summary>Shows the pattern picture of the tile's zone (Zone Avatars 1-11 list of this panel) in any Image. Used by the buy popup and the tile info popup.</summary>
+    public static void ShowZonePattern(Image target, TileData tile)
+    {
+        if (target == null) return;
+        TradePanelUI tp = Instance;
+        if (tile == null || tp == null) { target.gameObject.SetActive(false); return; }
+        ZoneAvatarEntry entry = tp.FindZoneAvatarEntry(tile);
+        if (entry != null) tp.ApplyVisualToImage(target, entry.avatarSprite, entry.avatarMaterial, entry.badgeColor, tp.GetFallbackSprite());
+        else tp.ApplyVisualToImage(target, tp.defaultPropertyAvatar, null, Color.white, tp.GetFallbackSprite());
+    }
+
     private ZoneAvatarEntry FindZoneAvatarEntry(TileData tile)
     {
         if (tile == null || zoneAvatars == null || zoneAvatars.Count == 0) return null;
