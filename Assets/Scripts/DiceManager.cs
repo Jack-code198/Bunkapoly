@@ -498,15 +498,17 @@ public class DiceManager : MonoBehaviour
     /// <summary>Puts the camera in Main view (free to switch with the camera key afterwards). Used when a window needs the board, e.g. picking tiles to steal.</summary>
     public void ForceMainCamera()
     {
-        ApplyCameraModeAndUI("Main");
+        ApplyCameraModeAndUI("Main", -1, true);
     }
 
-    private void ApplyCameraModeAndUI(string mode, int followSeat = -1)
+    /// <param name="forced">The whole board must be seen (picking tiles to steal, tsunami / typhoon): the camera settings do not change it.</param>
+    private void ApplyCameraModeAndUI(string mode, int followSeat = -1, bool forced = false)
     {
         string originalMode = mode;
         NetworkGameState gs = NetworkGameState.Instance;
 
-        if (Setting.AlwaysFollowMe && gs != null && gs.LocalSeat >= 0)
+        if (forced) { /* keep Main */ }
+        else if (Setting.AlwaysFollowMe && gs != null && gs.LocalSeat >= 0)
         {
             if (mode == "PlayerFollow" || mode == "Main")
             {
