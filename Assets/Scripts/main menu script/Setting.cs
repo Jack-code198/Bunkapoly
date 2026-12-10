@@ -55,6 +55,14 @@ public class Setting : MonoBehaviour
         bool savedFs = PlayerPrefs.GetInt(FULLSCREEN_KEY, Screen.fullScreen ? 1 : 0) == 1;
         bool savedAutoCam = PlayerPrefs.GetInt(AUTOCAM_KEY, 1) == 1;
         bool savedAlways = PlayerPrefs.GetInt(ALWAYSFOLLOW_KEY, 0) == 1;
+        // "Follow camera" (follows whoever is moving) and "Follow yourself" (only ever your own piece) contradict
+        // each other: when both were saved on, keep Follow yourself and switch Follow camera off.
+        if (savedAutoCam && savedAlways)
+        {
+            savedAutoCam = false;
+            PlayerPrefs.SetInt(AUTOCAM_KEY, 0);
+            PlayerPrefs.Save();
+        }
 
         if (sfxSlider != null)
         {
@@ -197,12 +205,23 @@ public class Setting : MonoBehaviour
     public void OnAutoCameraChanged(bool isOn)
     {
         PlayerPrefs.SetInt(AUTOCAM_KEY, isOn ? 1 : 0);
+        // only one of the two camera modes can be on
+        if (isOn)
+        {
+            PlayerPrefs.SetInt(ALWAYSFOLLOW_KEY, 0);
+            if (alwaysFollowMeToggle != null && alwaysFollowMeToggle.isOn) alwaysFollowMeToggle.SetIsOnWithoutNotify(false);
+        }
         PlayerPrefs.Save();
     }
 
     public void OnAlwaysFollowChanged(bool isOn)
     {
         PlayerPrefs.SetInt(ALWAYSFOLLOW_KEY, isOn ? 1 : 0);
+        if (isOn)
+        {
+            PlayerPrefs.SetInt(AUTOCAM_KEY, 0);
+            if (autoCameraToggle != null && autoCameraToggle.isOn) autoCameraToggle.SetIsOnWithoutNotify(false);
+        }
         PlayerPrefs.Save();
     }
 }
