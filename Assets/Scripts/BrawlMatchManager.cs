@@ -1063,6 +1063,7 @@ public class BrawlMatchManager : NetworkBehaviour
         }
         float w = Screen.width, h = Screen.height;
         DrawHostLeaveGui(w, h);
+        if (PauseMenuScript.Paused) return;   // paused: no players left / countdown / kill feed (the host's leave question above stays)
 
         int alive = 0;
         foreach (BrawlPlayer p in BrawlPlayer.All) if (p != null && p.IsSpawned && p.Alive.Value) alive++;

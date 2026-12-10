@@ -36,6 +36,10 @@ public class WeatherFx : MonoBehaviour
     private int flashStep;
     private LineRenderer bolt;
 
+    private AudioSource ambience;
+    private float ambienceTarget = 0.6f;
+    private float SfxScale() { return PlayerPrefs.GetFloat("SFXVolume", 1f); }
+
     // building effects
     private readonly List<GameObject> overlays = new List<GameObject>();       // snow copies of the roof meshes
     private readonly List<LODGroup> forcedLods = new List<LODGroup>();
@@ -151,6 +155,26 @@ public class WeatherFx : MonoBehaviour
             bolt.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             bolt.receiveShadows = false;
         }
+
+        // rain / storm / snow ambience (the 3D scene keeps a switched-off CardVfxManager just for its settings: look there too)
+        CardVfxManager cv = Object.FindFirstObjectByType<CardVfxManager>(FindObjectsInactive.Include);
+        if (cv != null)
+        {
+            AudioClip loop = k == WeatherKind.Snow ? cv.snowLoop
+                        : (thunder && cv.thunderstormLoop != null ? cv.thunderstormLoop : cv.rainLoop);
+            if (loop != null)
+            {
+                ambience = gameObject.AddComponent<AudioSource>();
+                ambience.clip = loop;
+                ambience.loop = true;
+                ambience.spatialBlend = 0f;
+                ambience.volume = 0f;
+                ambienceTarget = cv.weatherVolume * inten;
+                ambience.Play();
+            }
+        }
+
+        BgmDucker.Duck();
     }
 
     private void BuildRain(Material mat, float k, float drift, Vector3 wind)
@@ -508,6 +532,10 @@ public class WeatherFx : MonoBehaviour
         float e = env.Evaluate(t);
 
         UpdateLight(e);
+        if (ambience != null)
+        {
+            ambience.volume = Mathf.Clamp01(ambienceTarget * e) * SfxScale();
+        }
         UpdateBuildings(t);
         if (thunder && e > 0.5f) UpdateLightning();
 
@@ -600,7 +628,7 @@ public class WeatherFx : MonoBehaviour
                 if (clip != null)
                 {
                     Vector3 at = Camera.main != null ? Camera.main.transform.position : center;
-                    AudioSource.PlayClipAtPoint(clip, at, 1f);
+                    AudioSource.PlayClipAtPoint(clip, at, SfxScale());
                 }
                 ScreenShake.Play(0.3f, 0.5f, 18f);       // a short rumble
             }
@@ -633,6 +661,7 @@ public class WeatherFx : MonoBehaviour
         foreach (SnowMat sm in snowMats) if (sm.m != null) Destroy(sm.m);
         if (capMat != null) Destroy(capMat);
         if (inst == this) inst = null;
+        BgmDucker.Unduck();
     }
 
     private static Texture2D MakeSoftTexture()

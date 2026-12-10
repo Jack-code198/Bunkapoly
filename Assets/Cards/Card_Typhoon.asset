@@ -17,6 +17,7 @@ MonoBehaviour:
   cardArtwork: {fileID: -8906921846906139803, guid: 2cb557beaa4720949af39f0b169fe26e, type: 3}
   cardBackArtwork: {fileID: 6403796928805454251, guid: 1b5b869269b6b8141bb5d2dfbf265472, type: 3}
   vfxKey: typhoon_big
+  sfxClip: {fileID: 8300000, guid: ca12988ed5c20ad4eb5c3b586fe0abee, type: 3}
   message: 'A typhoon smashes one building of EVERY other player (completed zones first): it drops 2 levels. A Lv.1 building simply disappears. Players with no buildings pay 100 IP.'
   weight: 8
   effects:

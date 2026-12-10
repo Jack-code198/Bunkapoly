@@ -638,7 +638,7 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
     private static GUIStyle hpStyle, bigStyle;
     private void OnGUI()
     {
-        if (!IsSpawned || !IsOwner || IsBot || HideHud) return;
+        if (!IsSpawned || !IsOwner || IsBot || HideHud || PauseMenuScript.Paused) return;   // paused: no HP bar
         if (hpStyle == null)
         {
             hpStyle = new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold };

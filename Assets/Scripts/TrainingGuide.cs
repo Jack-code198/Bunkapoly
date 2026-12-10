@@ -95,6 +95,7 @@ public class TrainingGuide : MonoBehaviour
 
     private void Update()
     {
+        if (!finished && panelImg != null) panelImg.gameObject.SetActive(!PauseMenuScript.Paused);   // paused: hide the steps panel
         if (player == null)
         {
             player = FindPlayer();

@@ -54,6 +54,9 @@ public class CardData : ScriptableObject
     [Tooltip("Optional particle-effect key (see CardVfxManager) played once on the board centre for everyone when this card is resolved.")]
     public string vfxKey = "";
 
+    [Tooltip("Optional dedicated sound effect for this specific card. If empty, CardEventUI will fall back to the effect-type or default SFX.")]
+    public AudioClip sfxClip;
+
     [TextArea(2, 4)]
     public string message = "You found a lucky coin! Collect 100 IP.";
 
@@ -65,4 +68,4 @@ public static class CardEvents
 {
     public static event Action<string, PlayerController> OnCustomEffect;
     public static void RaiseCustom(string key, PlayerController p) => OnCustomEffect?.Invoke(key, p);
-}
+}

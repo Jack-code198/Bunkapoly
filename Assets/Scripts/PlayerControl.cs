@@ -642,7 +642,7 @@ public class PlayerControl : MonoBehaviour
 
     private void OnGUI()
     {
-        if (!Application.isPlaying || bot != null) return;
+        if (!Application.isPlaying || bot != null || PauseMenuScript.Paused) return;   // paused: no crosshair / snowball count
         DrawCrosshair();
         DrawAmmoHud();
         if (!showDebugText) return;

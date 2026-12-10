@@ -116,7 +116,7 @@ public class BrawlHeadDisplay : MonoBehaviour
     private void LateUpdate()
     {
         if (owner == null || !owner.IsSpawned) { Destroy(gameObject); return; }
-        bool show = !BrawlPlayer.HideHud;
+        bool show = !BrawlPlayer.HideHud && !PauseMenuScript.Paused;
         group.alpha = show ? 1f : 0f;
         if (!show) return;
 

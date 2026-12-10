@@ -17,6 +17,7 @@ MonoBehaviour:
   cardArtwork: {fileID: 444293845315912249, guid: 96d0815ca63143e43876f64467fd8df6, type: 3}
   cardBackArtwork: {fileID: -5443952875152149016, guid: 9476f95ef7580f84db665db6c5185e1c, type: 3}
   vfxKey: 
+  sfxClip: {fileID: 8300000, guid: fc241589b73863a49b6a091f85cbbfe5, type: 3}
   message: Move forward 3 spaces.
   weight: 1
   effects:

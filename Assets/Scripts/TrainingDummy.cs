@@ -211,7 +211,7 @@ public class TrainingDummy : MonoBehaviour, ICombatHittable
 
     private void LateUpdate()
     {
-        if (label != null) FaceCamera(label.transform);
+        if (label != null) { label.gameObject.SetActive(!PauseMenuScript.Paused); FaceCamera(label.transform); }
         // character sandbag: soles on the floor in the real idle pose (once)
         if (!feetFitted && animator != null && !IsDown)
         {

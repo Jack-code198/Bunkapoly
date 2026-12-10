@@ -17,6 +17,7 @@ MonoBehaviour:
   cardArtwork: {fileID: 5193310118108220758, guid: 1f43ef3dff989cf4581cdae00628711a, type: 3}
   cardBackArtwork: {fileID: 6403796928805454251, guid: 1b5b869269b6b8141bb5d2dfbf265472, type: 3}
   vfxKey: 
+  sfxClip: {fileID: 8300000, guid: cf8a321225ecb7c4dbcb4a1773fafe0f, type: 3}
   message: Thick smog covers the board! Choose up to 2 heritages of other players and take them over with their buildings. Only one per zone.
   weight: 8
   effects:

@@ -17,6 +17,7 @@ MonoBehaviour:
   cardArtwork: {fileID: 1098286324429101383, guid: 6d7a09dc9b12cf8449019f526a9b0720, type: 3}
   cardBackArtwork: {fileID: 6403796928805454251, guid: 1b5b869269b6b8141bb5d2dfbf265472, type: 3}
   vfxKey: fire_alarm
+  sfxClip: {fileID: 8300000, guid: 8f1710a4f9915da438a9dcacba152c40, type: 3}
   message: A fire breaks out! Every other player's buildings drop 1 level. Players with no buildings pay 300 IP.
   weight: 8
   effects:

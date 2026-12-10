@@ -17,6 +17,7 @@ MonoBehaviour:
   cardArtwork: {fileID: -4789727899745299406, guid: 8316ae0f6df1d654686f71774e2b4a71, type: 3}
   cardBackArtwork: {fileID: 6403796928805454251, guid: 1b5b869269b6b8141bb5d2dfbf265472, type: 3}
   vfxKey: 
+  sfxClip: {fileID: 8300000, guid: 2b593045f7ad65e4b8ba2d4032cccca5, type: 3}
   message: It is your birthday! Collect 25 IP from every player.
   weight: 12
   effects:

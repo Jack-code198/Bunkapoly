@@ -17,6 +17,7 @@ MonoBehaviour:
   cardArtwork: {fileID: 8191787836398006521, guid: b6300c17e7a0b664eb616ff3e6300fa4, type: 3}
   cardBackArtwork: {fileID: 6403796928805454251, guid: 1b5b869269b6b8141bb5d2dfbf265472, type: 3}
   vfxKey: tsunami_big
+  sfxClip: {fileID: 8300000, guid: ef1658611d26dac438ae4740ce9e2ac6, type: 3}
   message: A giant wave crashes over the coast! Every other player's buildings drop 1 level. Players with no buildings pay 150 IP.
   weight: 8
   effects:

@@ -17,6 +17,7 @@ MonoBehaviour:
   cardArtwork: {fileID: 2440415452319302727, guid: e44b0a28e0633d249a4b4edf3cc61163, type: 3}
   cardBackArtwork: {fileID: -5443952875152149016, guid: 9476f95ef7580f84db665db6c5185e1c, type: 3}
   vfxKey: 
+  sfxClip: {fileID: 8300000, guid: 9480d68d68305764181a23b9653f5637, type: 3}
   message: You pick a rival's pocket. Take 100 IP from one other player.
   weight: 1
   effects:

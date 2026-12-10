@@ -17,6 +17,7 @@ MonoBehaviour:
   cardArtwork: {fileID: -7581398256008731279, guid: 007443eb7f432d348970aa64eeedf377, type: 3}
   cardBackArtwork: {fileID: -5443952875152149016, guid: 9476f95ef7580f84db665db6c5185e1c, type: 3}
   vfxKey: 
+  sfxClip: {fileID: 8300000, guid: 891f5ecfbcb97124b9c8e3f5775a4c31, type: 3}
   message: Your site is under review! Go directly to Heritage Inspection. Do not pass START.
   weight: 1
   effects:
