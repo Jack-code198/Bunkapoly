@@ -6,7 +6,7 @@ public class Snowball : MonoBehaviour
 {
     [HideInInspector] public GameObject owner;
     [HideInInspector] public float force = 4f;
-    [HideInInspector] public float damage = 5f;
+    [HideInInspector] public float damage = 8f;
     [HideInInspector] public LayerMask hitMask = ~0;
     [HideInInspector] public bool logHits = true;
     /// <summary>True for the copies other players see in multiplayer: they only puff, the thrower's own snowball does the damage.</summary>

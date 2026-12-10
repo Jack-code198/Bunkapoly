@@ -102097,7 +102097,7 @@ MonoBehaviour:
   snowballUpward: 2.5
   snowballRadius: 0.12
   snowballForce: 4
-  snowballDamage: 5
+  snowballDamage: 8
   snowballLifetime: 6
   snowballPrefab: {fileID: 0}
   limitSnowballs: 1

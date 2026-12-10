@@ -3,6 +3,7 @@
     "com.unity.ai.assistant": "2.21.0-pre.2",
     "com.unity.ai.inference": "2.6.1",
     "com.unity.cinemachine": "6.6.0",
+    "com.unity.cloud.gltfast": "6.21.0",
     "com.unity.collab-proxy": "2.13.6",
     "com.unity.formats.fbx": "5.1.7",
     "com.unity.ide.rider": "3.1.0",

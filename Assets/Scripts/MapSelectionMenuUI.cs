@@ -144,6 +144,18 @@ public class MapSelectionMenuUI : MonoBehaviour
 
     private void OpenPopup(GameObject targetPopup)
     {
+        // pressing the button of a popup that is already open closes it (like its Close button does)
+        if (targetPopup != null && targetPopup.activeSelf)
+        {
+            if (targetPopup == hostSettingPopup)
+            {
+                if (!CheckStartingIp()) return;   // same rule as the Close button: keep it open and show the warning
+                SaveHostSettings();
+            }
+            CloseAllPopups();
+            return;
+        }
+
         CloseAllPopups();
         if (targetPopup != null)
         {
