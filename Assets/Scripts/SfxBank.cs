@@ -121,6 +121,9 @@ public static class Sfx
     private static AudioSource Play(SfxBank.Sound s, Vector3 pos, bool world, float volume)
     {
         if (s == null || s.clips == null || s.clips.Length == 0) return null;
+        // Enter Play Mode without domain reload keeps lastPlayed from the previous play session while the
+        // clock starts again at 0: that silenced the most-used sounds (punches) for minutes. Reset it.
+        if (s.lastPlayed > Time.unscaledTime) s.lastPlayed = -10f;
         if (Time.unscaledTime - s.lastPlayed < 0.03f) return null;   // the same sound twice in one moment = once
         AudioClip clip = s.clips[Random.Range(0, s.clips.Length)];
         if (clip == null) return null;

@@ -867,15 +867,15 @@ public class BrawlMatchManager : NetworkBehaviour
     {
         if (pendingHostLeave == null) return;
         float k = h / 1080f;
-        if (rmTitle == null) DrawRematchGui(-1f, h);   // makes the styles
-        rmTitle.fontSize = Mathf.RoundToInt(30 * k); rmText.fontSize = Mathf.RoundToInt(22 * k); rmButton.fontSize = Mathf.RoundToInt(26 * k);
+        DrawRematchGui(-1f, h);   // makes the styles
+        rmTitle.fontSize = Mathf.RoundToInt(32 * k); rmText.fontSize = Mathf.RoundToInt(24 * k); rmButton.fontSize = Mathf.RoundToInt(30 * k);
         GUI.depth = -1000;
-        Rect box = new Rect(w * 0.5f - 330 * k, h * 0.36f, 660 * k, 230 * k);
-        GUI.Box(box, GUIContent.none); GUI.Box(box, GUIContent.none); GUI.Box(box, GUIContent.none);
+        Rect box = new Rect(w * 0.5f - 340 * k, h * 0.36f, 680 * k, 250 * k);
+        GUI.Box(box, GUIContent.none, rmPanel);
         Shadow(new Rect(box.x + 10 * k, box.y + 12 * k, box.width - 20 * k, 50 * k), "You are the host", rmTitle, new Color(1f, 0.88f, 0.4f));
         Shadow(new Rect(box.x + 10 * k, box.y + 66 * k, box.width - 20 * k, 60 * k), "If you leave now the brawl ends for everybody.", rmText, Color.white);
-        if (GUI.Button(new Rect(box.x + 40 * k, box.y + 145 * k, 260 * k, 60 * k), "Stay and watch", rmButton)) pendingHostLeave = null;
-        if (GUI.Button(new Rect(box.xMax - 300 * k, box.y + 145 * k, 260 * k, 60 * k), "Leave anyway", rmButton))
+        if (GUI.Button(new Rect(box.x + 30 * k, box.y + 150 * k, 290 * k, 76 * k), "Stay and watch", rmButton)) pendingHostLeave = null;
+        if (GUI.Button(new Rect(box.xMax - 320 * k, box.y + 150 * k, 290 * k, 76 * k), "Leave anyway", rmButton))
         {
             System.Action go = pendingHostLeave; pendingHostLeave = null;
             go?.Invoke();
@@ -987,18 +987,55 @@ public class BrawlMatchManager : NetworkBehaviour
         return string.IsNullOrWhiteSpace(n) ? "Player" : n;
     }
 
-    private static GUIStyle rmTitle, rmButton, rmText;
+    private static GUIStyle rmTitle, rmButton, rmText, rmPanel;
+
+    // Same look as WinCelebration's "Back to Map Menu" button: dark navy, gold bold text.
+    private static readonly Color BtnNavy = new Color(0.12f, 0.14f, 0.22f, 0.92f);
+    private static readonly Color BtnGold = new Color(1f, 0.88f, 0.4f, 1f);
+
+    private static Texture2D RoundTex(Color c, Color edge)
+    {
+        const int n = 32, r = 9;
+        var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp };
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                float dx = Mathf.Max(0f, Mathf.Max(r - x - 0.5f, x + 0.5f - (n - r))), dy = Mathf.Max(0f, Mathf.Max(r - y - 0.5f, y + 0.5f - (n - r)));
+                float d = Mathf.Sqrt(dx * dx + dy * dy);            // distance outside the inner square
+                float a = Mathf.Clamp01(r - d + 0.5f);              // soft rounded corner
+                bool rim = d > r - 2.2f || x < 2 || y < 2 || x > n - 3 || y > n - 3;
+                Color col = rim && edge.a > 0f ? edge : c;
+                t.SetPixel(x, y, new Color(col.r, col.g, col.b, col.a * a));
+            }
+        t.Apply();
+        return t;
+    }
+
+    private static void MakeRematchStyles()
+    {
+        Font f = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        rmTitle = new GUIStyle(GUI.skin.label) { font = f, fontSize = 30, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, wordWrap = true };
+        rmText = new GUIStyle(GUI.skin.label) { font = f, fontSize = 22, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+        rmButton = new GUIStyle(GUI.skin.button) { font = f, fontSize = 30, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, border = new RectOffset(10, 10, 10, 10) };
+        rmButton.normal.background = RoundTex(BtnNavy, Color.clear);
+        rmButton.hover.background = RoundTex(new Color(0.2f, 0.23f, 0.36f, 0.95f), new Color(1f, 0.85f, 0.4f, 0.9f));
+        rmButton.active.background = RoundTex(new Color(0.8f, 0.65f, 0.2f, 1f), Color.clear);
+        rmButton.focused.background = rmButton.normal.background;
+        rmButton.normal.textColor = rmButton.focused.textColor = BtnGold;
+        rmButton.hover.textColor = new Color(1f, 0.95f, 0.7f, 1f);
+        rmButton.active.textColor = new Color(0.12f, 0.14f, 0.22f, 1f);
+        rmPanel = new GUIStyle(GUI.skin.box) { border = new RectOffset(10, 10, 10, 10) };
+        rmPanel.normal.background = RoundTex(new Color(0.08f, 0.09f, 0.15f, 0.94f), new Color(1f, 0.85f, 0.4f, 0.55f));
+    }
+
     private void DrawRematchGui(float w, float h)
     {
-        if (rmTitle == null)
-        {
-            rmTitle = new GUIStyle(GUI.skin.label) { fontSize = 30, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, wordWrap = true };
-            rmText = new GUIStyle(GUI.skin.label) { fontSize = 22, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
-            rmButton = new GUIStyle(GUI.skin.button) { fontSize = 26, fontStyle = FontStyle.Bold };
-        }
+        // (re)make the styles; textures can be gone after leaving play mode without a domain reload
+        if (rmTitle == null || rmButton == null || rmButton.normal.background == null || rmPanel == null || rmPanel.normal.background == null)
+            MakeRematchStyles();
         if (w < 0f) return;   // only making the styles
         float k = h / 1080f;   // same scale as the Back to Map Menu button (1920x1080 reference)
-        rmTitle.fontSize = Mathf.RoundToInt(30 * k); rmText.fontSize = Mathf.RoundToInt(22 * k); rmButton.fontSize = Mathf.RoundToInt(26 * k);
+        rmTitle.fontSize = Mathf.RoundToInt(32 * k); rmText.fontSize = Mathf.RoundToInt(24 * k); rmButton.fontSize = Mathf.RoundToInt(30 * k);
         if (NetworkManager == null) return;
         int need = rematchNeed.Value;
         int got = rematchAccepted.Count;
@@ -1010,7 +1047,7 @@ public class BrawlMatchManager : NetworkBehaviour
             // the winner (or host) gets a Rematch button just above Back to Map Menu
             if (LocalCanAskRematch)
             {
-                Rect r = new Rect(w * 0.5f - 190 * k, h - (50 + 76 + 18 + 70) * k, 380 * k, 70 * k);
+                Rect r = new Rect(w * 0.5f - 190 * k, h - (50 + 76 + 16 + 76) * k, 380 * k, 76 * k);   // same size, just above Back to Map Menu
                 if (GUI.Button(r, "Rematch", rmButton)) { iAnswered = true; RequestRematchRpc(); }
             }
         }
@@ -1021,12 +1058,12 @@ public class BrawlMatchManager : NetworkBehaviour
             {
                 if (!popupSounded) { popupSounded = true; Sfx.Ui(Sfx.B?.rematchPopup); }
                 // pop-up for everybody else
-                Rect box = new Rect(w * 0.5f - 300 * k, h * 0.40f, 600 * k, 210 * k);
-                GUI.Box(box, GUIContent.none); GUI.Box(box, GUIContent.none);
+                Rect box = new Rect(w * 0.5f - 320 * k, h * 0.38f, 640 * k, 236 * k);
+                GUI.Box(box, GUIContent.none, rmPanel);
                 Shadow(new Rect(box.x + 10 * k, box.y + 14 * k, box.width - 20 * k, 80 * k), from + " wants a rematch!", rmTitle, new Color(1f, 0.88f, 0.4f));
                 Shadow(new Rect(box.x, box.y + 88 * k, box.width, 30 * k), "Ready: " + got + " / " + need, rmText, Color.white);
-                if (GUI.Button(new Rect(box.x + 40 * k, box.y + 130 * k, 240 * k, 60 * k), "Accept", rmButton)) { iAnswered = true; AnswerRematchRpc(true); }
-                if (GUI.Button(new Rect(box.xMax - 280 * k, box.y + 130 * k, 240 * k, 60 * k), "Decline", rmButton)) { iAnswered = true; AnswerRematchRpc(false); }
+                if (GUI.Button(new Rect(box.x + 30 * k, box.y + 140 * k, 270 * k, 76 * k), "Accept", rmButton)) { iAnswered = true; AnswerRematchRpc(true); }
+                if (GUI.Button(new Rect(box.xMax - 300 * k, box.y + 140 * k, 270 * k, 76 * k), "Decline", rmButton)) { iAnswered = true; AnswerRematchRpc(false); }
             }
             else
             {
@@ -1091,7 +1128,8 @@ public class BrawlMatchManager : NetworkBehaviour
                 string wn = winnerName.Value.ToString();
                 string banner = string.IsNullOrEmpty(wn) ? "DRAW!" : (me ? "YOU WIN!" : wn + " WINS!");
                 Shadow(new Rect(0, h * 0.28f, w, 140), banner, huge, me ? new Color(1f, 0.85f, 0.2f) : Color.white);
-                if (GUI.Button(new Rect(w * 0.5f - 140, h * 0.62f, 280, 56), "Back to Map Menu"))
+                float kb = h / 1080f;
+                if (GUI.Button(new Rect(w * 0.5f - 190 * kb, h - (50 + 76) * kb, 380 * kb, 76 * kb), "Back to Map Menu", rmButton))
                 {
                     string menu = Application.CanStreamedLevelBeLoaded(menuScene) ? menuScene : "MapSelection";
                     NetworkGameState.LeaveMatchToMenu(menu);

@@ -64,6 +64,13 @@ public class TutorialPopupBuilder : MonoBehaviour
 
     public void OpenPopup()
     {
+        // the Tutorial Guide button works as a toggle: pressed again while open = close
+        if (popupRoot != null && popupRoot.activeSelf)
+        {
+            ClosePopup();
+            return;
+        }
+
         if (popupRoot == null)
             BuildPopup();
 

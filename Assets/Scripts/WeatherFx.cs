@@ -248,6 +248,18 @@ public class WeatherFx : MonoBehaviour
         var r = ps.GetComponent<ParticleSystemRenderer>();
         r.renderMode = ParticleSystemRenderMode.Billboard;
 
+        // flakes stop on whatever they land on (statues, roofs, ground) instead of falling through it
+        var col = ps.collision;
+        col.enabled = true;
+        col.type = ParticleSystemCollisionType.World;
+        col.mode = ParticleSystemCollisionMode.Collision3D;
+        col.quality = ParticleSystemCollisionQuality.Low;
+        col.dampen = 1f; col.bounce = 0f; col.lifetimeLoss = 1f;
+        col.radiusScale = 0.5f;
+        col.enableDynamicColliders = false;
+        col.maxCollisionShapes = 256;
+        col.collidesWith = ~0;
+
         Clouds(mat, wind, new Color(0.78f, 0.82f, 0.88f, 0.2f), new Color(0.9f, 0.93f, 0.97f, 0.16f), 4f, k * 0.8f);
     }
 
@@ -464,7 +476,8 @@ public class WeatherFx : MonoBehaviour
     }
 
     /// <summary>Scenery buildings (the pagodas, temples...) are found by a word in their name. Add your own words here.</summary>
-    public static string[] DecorNames = { "pagoda", "torii", "lantern", "platform", "house", "shrine", "temple", "tower", "castle", "palace" };
+    public static string[] DecorNames = { "pagoda", "torii", "lantern", "platform", "house", "shrine", "temple", "tower", "castle", "palace",
+                                          "statue", "gobujokyo", "konpira", "misshakukongo", "naraen" };   // the guardian statues get snow / drips too
 
     private void CollectDecor(Transform t, int depth, List<GameObject> outList)
     {
