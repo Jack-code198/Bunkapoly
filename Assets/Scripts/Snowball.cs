@@ -28,6 +28,8 @@ public class Snowball : MonoBehaviour
             dir.y = 0f; dir = dir.sqrMagnitude > 0.0001f ? dir.normalized : Vector3.forward;
             PlayerControl.ApplyHit(c.collider, new CombatHit { attacker = owner, attack = "Snowball", point = point, direction = dir, force = force, damage = damage }, logHits);
         }
+        bool body = c.collider.GetComponentInParent<ICombatHittable>() != null;
+        Sfx.At(body ? Sfx.B?.snowballHit : Sfx.B?.snowballImpact, point);
         Puff(point);
         Destroy(gameObject);
     }

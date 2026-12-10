@@ -138,6 +138,7 @@ public class CharacterSelectUI : MonoBehaviour
     {
         NetworkManager nm = NetworkManager.Singleton;
         if (nm == null) { Flash("No NetworkManager found (start from the menu)."); yield break; }
+        while (nm.ShutdownInProgress) yield return null;   // Training: the menu's room may still be closing
         if (!nm.IsListening && startLocalHostIfNone)
         {
             nm.NetworkConfig.ConnectionApproval = false;
@@ -369,6 +370,15 @@ public class CharacterSelectUI : MonoBehaviour
         fatalMessage = "";
         Debug.Log("[CharacterSelect] Everybody is ready: loading '" + scene + "'.");
         NetworkManager nm = NetworkManager.Singleton;
+        if (MatchSessionData.IsTraining)
+        {
+            // Training is offline: remember the pick, close the little local session, load the map normally
+            MatchSessionData.TrainingModel = CurrentChar();
+            MatchSessionData.TrainingColor = selColor;
+            if (nm != null && nm.IsListening) nm.Shutdown();
+            UnityEngine.SceneManagement.SceneManager.LoadScene(scene);
+            return;
+        }
         if (nm != null && nm.IsListening && nm.IsServer && nm.SceneManager != null)
         {
             var status = nm.SceneManager.LoadScene(scene, UnityEngine.SceneManagement.LoadSceneMode.Single);
@@ -440,7 +450,7 @@ public class CharacterSelectUI : MonoBehaviour
             if (p.ready && p.color >= 0) { row.chip.color = CharacterLibrary.ColorAt(p.color); row.status.text = "LOCKED IN"; row.status.color = new Color(0.5f, 1f, 0.55f); }
             else { row.chip.color = new Color(1f, 1f, 1f, 0.12f); row.status.text = "choosing..."; row.status.color = new Color(1f, 1f, 1f, 0.6f); }
         }
-        int bots = Mathf.Clamp(MatchSessionData.BotCount, 0, 3);
+        int bots = MatchSessionData.IsTraining ? 0 : Mathf.Clamp(MatchSessionData.BotCount, 0, 3);
         botsText.text = bots > 0 ? bots + " bot(s) join with a free colour and a random character" : "";
 
         // countdown

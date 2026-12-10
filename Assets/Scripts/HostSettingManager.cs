@@ -614,6 +614,15 @@ public class HostSettingManager : MonoBehaviour
         if (nm != null && nm.IsListening) nm.Shutdown();
         HideLobbyView();
         Time.timeScale = 1f;
+        MatchSessionData.TrainingModel = -1;
+        MatchSessionData.TrainingColor = -1;
+        // pick a character first (same selection screen as the brawl; it goes back offline before loading the map)
+        if (!string.IsNullOrWhiteSpace(characterSelectSceneName) && Application.CanStreamedLevelBeLoaded(characterSelectSceneName))
+        {
+            MatchSessionData.PendingGameScene = scene;
+            SceneManager.LoadScene(characterSelectSceneName, LoadSceneMode.Single);
+            return;
+        }
         SceneManager.LoadScene(scene, LoadSceneMode.Single);
     }
 

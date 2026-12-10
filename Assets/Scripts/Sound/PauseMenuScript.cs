@@ -121,6 +121,14 @@ public class PauseMenuScript : MonoBehaviour
     public void ReturnToMainMenu()
     {
         if (returning) return;
+        // Brawl host: leaving closes the room for everybody, so ask first (clients can leave freely, the others play on)
+        if (BrawlMatchManager.AskHostBeforeLeaving(LeaveAfterConfirm)) return;
+        LeaveAfterConfirm();
+    }
+
+    private void LeaveAfterConfirm()
+    {
+        if (returning) return;
         returning = true;
         Time.timeScale = 1f;
         PlayerControl.UiOpen = false;

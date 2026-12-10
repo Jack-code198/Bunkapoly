@@ -142,12 +142,12 @@ public class WinCelebration : MonoBehaviour
     private void MeasureCardLine(List<GameObject> all)
     {
         float top = float.MinValue;
-        foreach (GameObject g in all) if (g != null) top = Mathf.Max(top, BoundsOf(g).max.y);
+        foreach (GameObject g in all) if (g != null) top = Mathf.Max(top, unitOverride > 0f ? groundBaseY + HeightOffset + unit : BoundsOf(g).max.y);
         cardBaseY = top + unit * 0.05f;
         cardTopY = cardBaseY + unit * CardWorldW(true) * (270f / 220f);
     }
 
-    private static float CardWorldW(bool isWinner) { return isWinner ? 0.58f : 0.5f; }   // x unit
+    private static float CardWorldW(bool isWinner) { return isWinner ? 0.36f : 0.3f; }   // x unit (small: sits on the head)
 
     private void BuildCard(GameObject who, bool isWinner)
     {
@@ -163,7 +163,8 @@ public class WinCelebration : MonoBehaviour
         root.sizeDelta = new Vector2(W, Hgt);
         float worldW = unit * CardWorldW(isWinner);
         go.transform.localScale = Vector3.one * (worldW / W);
-        go.transform.position = new Vector3(who.transform.position.x, cardBaseY + worldW * (Hgt / W) * 0.5f, who.transform.position.z);
+        float headTop = unitOverride > 0f ? groundBaseY + HeightOffset + unit : BoundsOf(who).max.y;
+        go.transform.position = new Vector3(who.transform.position.x, headTop + unit * 0.06f + worldW * (Hgt / W) * 0.5f, who.transform.position.z);
 
         Color frameCol = isWinner ? winnerColor : info.color;
         Image frame = CardImage(go.transform, "Frame", frameCol, new Vector2(0, 30), new Vector2(W, W));
@@ -247,8 +248,15 @@ public class WinCelebration : MonoBehaviour
     private float HeightOffset => float.IsNaN(heightOffsetOverride) ? centerHeightOffset : heightOffsetOverride;
 
     /// <param name="characterHeight">Real height of the characters (metres). The stage, spacing, cards and camera are sized from it.</param>
-    public void PlayForCharacters(GameObject winner, List<GameObject> losers, string winnerName, bool localIsWinner, bool localTookPart, string localName, Vector3 centre, float characterHeight = 0f)
+    private Vector3 fixedViewDir = Vector3.zero;
+    private bool fixedGround;
+
+    /// <param name="viewForward">Multiplayer: the direction the celebration camera looks. Give every computer the SAME one so the
+    /// stage is built identically everywhere (the characters' positions are synced over the network).</param>
+    public void PlayForCharacters(GameObject winner, List<GameObject> losers, string winnerName, bool localIsWinner, bool localTookPart, string localName, Vector3 centre, float characterHeight = 0f, Vector3 viewForward = default)
     {
+        fixedViewDir = new Vector3(viewForward.x, 0f, viewForward.z);
+        fixedGround = fixedViewDir.sqrMagnitude > 0.0001f;
         if (playing || winner == null) return;
         unitOverride = characterHeight;
         heightOffsetOverride = 0f;   // 3D characters stand on the real ground (the board lift is for board pawns)
@@ -273,14 +281,15 @@ public class WinCelebration : MonoBehaviour
 
         // ---------- stage geometry ----------
         stageCenter = centre;
-        groundBaseY = winner.transform.position.y;
+        groundBaseY = fixedGround ? centre.y : winner.transform.position.y;   // multiplayer: same ground on every computer
         float groundY = groundBaseY + HeightOffset;
         stageCenter.y = groundY;
 
         Bounds wb = BoundsOf(winner.gameObject);
         unit = unitOverride > 0f ? unitOverride : Mathf.Max(0.3f, wb.size.y);
 
-        Vector3 camFwd = mainCam != null ? mainCam.transform.forward : Vector3.forward;
+        Vector3 camFwd = fixedViewDir.sqrMagnitude > 0.0001f ? fixedViewDir
+                       : (mainCam != null ? mainCam.transform.forward : Vector3.forward);
         camFwd.y = 0f;
         if (camFwd.sqrMagnitude < 0.01f) camFwd = Vector3.forward;
         camFwd.Normalize();
@@ -340,10 +349,14 @@ public class WinCelebration : MonoBehaviour
             float vfov = winCam.fieldOfView * Mathf.Deg2Rad;
             float hfov = 2f * Mathf.Atan(Mathf.Tan(vfov * 0.5f) * Mathf.Max(0.5f, winCam.aspect));
             float needW = halfRow / Mathf.Tan(hfov * 0.5f);
-            float needH = top * 0.5f / Mathf.Tan(vfov * 0.5f);
+            const float band = 0.68f;      // part of the screen height the stage may use (top: banner, bottom: button)
+            const float lower = 0.06f;     // stage centre slightly below the screen centre
+            float tanHalf = Mathf.Tan(vfov * 0.5f);
+            float needH = top * 0.5f / (tanHalf * band);
             float dist = Mathf.Max(needW, needH) * 1.04f;
-            lookTarget = rowCenter + Vector3.up * top * 0.5f;
-            camBasePos = rowCenter - camFwd * dist + Vector3.up * top * 0.55f;
+            float lookY = top * 0.5f + lower * dist * tanHalf * 2f;
+            lookTarget = rowCenter + Vector3.up * lookY;
+            camBasePos = rowCenter - camFwd * dist + Vector3.up * (lookY + top * 0.05f);
         }
         winCamTf.position = camBasePos;
         winCamTf.LookAt(lookTarget);
@@ -410,9 +423,9 @@ public class WinCelebration : MonoBehaviour
         // Losers watch the same celebration (no defeat card): a banner at the top says who lost and who won.
         if (localLost)
         {
-            AddBannerLine(backCanvasGo.transform, $"YOU LOSE  {localDisplayName}", 64, new Color(1f, 0.36f, 0.38f, 1f), -60f);
+            AddBannerLine(backCanvasGo.transform, $"YOU LOSE  {localDisplayName}", 54, new Color(1f, 0.36f, 0.38f, 1f), -18f);
             if (!string.IsNullOrEmpty(winnerDisplayName))
-                AddBannerLine(backCanvasGo.transform, $"Winner is {winnerDisplayName}", 44, new Color(1f, 0.88f, 0.4f, 1f), -140f);
+                AddBannerLine(backCanvasGo.transform, $"Winner is {winnerDisplayName}", 36, new Color(1f, 0.88f, 0.4f, 1f), -88f);
         }
 
         var btnGo = new GameObject("BackToMapMenuButton", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
@@ -649,6 +662,17 @@ public class WinCelebration : MonoBehaviour
             foreach (Renderer r in go.GetComponentsInChildren<Renderer>(true))
                 if ((r is MeshRenderer || r is SkinnedMeshRenderer) && !r.enabled) r.enabled = true;
             p.StopAllCoroutines();   // cancel any walking
+        }
+        // 3D characters (not board pawns): reset the Animator so a knocked-out player stands up straight on the stage
+        if (p == null)
+        {
+            Animator an3 = ActiveAnimator(go);
+            if (an3 != null)
+            {
+                an3.speed = 1f;
+                an3.Rebind();
+                an3.Update(0f);
+            }
         }
         // multiplayer characters: stop the network / controller from moving it off the stage (each screen stages its own copy)
         foreach (Unity.Netcode.Components.NetworkTransform nt in go.GetComponents<Unity.Netcode.Components.NetworkTransform>()) nt.enabled = false;

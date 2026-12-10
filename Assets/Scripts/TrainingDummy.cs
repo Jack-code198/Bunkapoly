@@ -13,6 +13,8 @@ public class TrainingDummy : MonoBehaviour, ICombatHittable
     public float maxHP = 100f;
     [Tooltip("Seconds lying on the ground before it stands up again with full HP.")]
     public float respawnDelay = 3f;
+    [Tooltip("Voice when hit / knocked out (character sandbags only): 0 = male, 1 = female, -1 = none.")]
+    public int voice = 0;
 
     [Header("Wobble")]
     [Tooltip("The part that tilts when hit (pivot at the feet). Empty = the child named 'Visual', or the first child.")]
@@ -110,8 +112,18 @@ public class TrainingDummy : MonoBehaviour, ICombatHittable
             SpawnDamageNumber(txt, hit.point != Vector3.zero ? hit.point : transform.position + Vector3.up * 1.4f, col);
         }
 
+        // sounds
+        Vector3 at0 = hit.point != Vector3.zero ? hit.point : transform.position + Vector3.up;
+        if (hit.attack != "Snowball")
+        {
+            if (animator == null) Sfx.At(Sfx.B?.bagHit, at0);                               // straw sandbag: bag thud
+            else Sfx.At(dmg >= 15f ? Sfx.B?.heavyHit : Sfx.B?.punchHit, at0);
+        }
+        if (animator != null && voice >= 0 && HP > 0f && Random.value < 0.5f) Sfx.At(voice == 1 ? Sfx.B?.femaleHurt : Sfx.B?.maleHurt, transform.position);
         if (HP <= 0f)
         {
+            if (animator != null && voice >= 0) Sfx.At(voice == 1 ? Sfx.B?.femaleDeath : Sfx.B?.maleDeath, transform.position);
+            Sfx.AtLater(Sfx.B?.bodyFall, transform.position, animator != null ? 0.55f : 0.25f);
             IsDown = true; downTimer = respawnDelay; fallDir = d; tiltVel = Vector3.zero;
             PlayState(knockedOutState, 0.12f);
             AnyKnockedOut?.Invoke(this);
@@ -163,10 +175,10 @@ public class TrainingDummy : MonoBehaviour, ICombatHittable
             for (int i = 0; i < rends.Count; i++)
             {
                 if (rends[i] == null) continue;
-                rends[i].GetPropertyBlock(mpb);
+                rends[i].GetPropertyBlock(mpb, 0);
                 Color c = Color.Lerp(baseColors[i], flashColor, f);
                 mpb.SetColor("_BaseColor", c); mpb.SetColor("_Color", c);
-                rends[i].SetPropertyBlock(mpb);
+                rends[i].SetPropertyBlock(mpb, 0);   // first material only (the body): the outline keeps its colour
             }
         }
     }
@@ -194,9 +206,18 @@ public class TrainingDummy : MonoBehaviour, ICombatHittable
         if (animator.HasState(0, h)) animator.CrossFadeInFixedTime(h, blend, 0);
     }
 
+    private float feetFitTimer = 0.35f;
+    private bool feetFitted;
+
     private void LateUpdate()
     {
         if (label != null) FaceCamera(label.transform);
+        // character sandbag: soles on the floor in the real idle pose (once)
+        if (!feetFitted && animator != null && !IsDown)
+        {
+            feetFitTimer -= Time.deltaTime;
+            if (feetFitTimer <= 0f) { feetFitted = true; PlayerControl.FitFeetNow(animator.transform, transform.position.y); }
+        }
     }
 
     private void UpdateLabel()
@@ -213,6 +234,75 @@ public class TrainingDummy : MonoBehaviour, ICombatHittable
     {
         Camera c = Camera.main;
         if (c != null) t.rotation = Quaternion.LookRotation(t.position - c.transform.position, Vector3.up);
+    }
+
+    /// <summary>
+    /// Training: a real character as a sandbag (random from the Character Library), with a red outline.
+    /// Same rules as the sandbag: HP bar, hit reaction, falls at 0 HP and gets back up.
+    /// </summary>
+    public static TrainingDummy SpawnCharacter(Vector3 pos, Quaternion rot, float height, Color outline, RuntimeAnimatorController fallbackController, float hp = 100f)
+    {
+        CharacterLibrary lib = CharacterLibrary.Load();
+        if (lib == null || lib.characters == null) return null;
+        List<int> ok = new List<int>();
+        for (int i = 0; i < lib.characters.Count; i++) if (lib.characters[i] != null && lib.characters[i].prefab != null) ok.Add(i);
+        if (ok.Count == 0) return null;
+        CharacterLibrary.Entry e = lib.characters[ok[Random.Range(0, ok.Count)]];
+        if (height <= 0f) height = 1.1f;
+
+        GameObject root = new GameObject("Sparring Partner (" + e.displayName + ")");
+        root.SetActive(false);   // Awake runs after everything below is set
+        root.transform.SetPositionAndRotation(pos, rot);
+        CapsuleCollider col = root.AddComponent<CapsuleCollider>();
+        col.height = height;
+        col.radius = height * 0.2f;
+        col.center = new Vector3(0f, height * 0.5f, 0f);
+
+        Transform visual = new GameObject("Visual").transform;
+        visual.SetParent(root.transform, false);
+        GameObject model = Instantiate(e.prefab, visual, false);
+        model.name = "Model";
+        model.SetActive(true);
+        model.transform.localPosition = Vector3.zero;
+        model.transform.localRotation = Quaternion.identity;
+        foreach (Collider c in model.GetComponentsInChildren<Collider>(true)) DestroyImmediate(c);
+        if (PlayerControl.TrueModelBounds(model, out Bounds b) && b.size.y > 0.01f)
+        {
+            model.transform.localScale *= height / b.size.y;
+            if (PlayerControl.TrueModelBounds(model, out b))
+                model.transform.position += new Vector3(pos.x - b.center.x, pos.y - b.min.y, pos.z - b.center.z);   // feet on the floor, centred
+        }
+
+        Animator anim = model.GetComponentInChildren<Animator>(true);
+        if (anim != null)
+        {
+            RuntimeAnimatorController ctrl = e.controller3D != null ? e.controller3D : fallbackController;
+            if (ctrl != null) anim.runtimeAnimatorController = ctrl;
+            anim.applyRootMotion = false;
+            anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+        }
+
+        // red outline: the characters' second material is the outline
+        foreach (Renderer r in model.GetComponentsInChildren<Renderer>(true))
+        {
+            Material[] ms = r.materials;
+            foreach (Material m in ms)
+                if (m != null && m.name.ToLowerInvariant().Contains("outline"))
+                    foreach (string prop in new[] { "_BaseColor", "_Color", "_OutlineColor", "_Outline_Color", "_EdgeColor" })
+                        if (m.HasProperty(prop)) m.SetColor(prop, outline);
+        }
+
+        TrainingDummy td = root.AddComponent<TrainingDummy>();
+        td.visual = visual;
+        td.animator = anim;
+        td.tiltWhenKnockedOut = anim == null;
+        td.wobblePerForce = anim == null ? 2.5f : 0f;
+        td.labelHeight = height + 0.45f;
+        td.maxHP = hp;
+        td.respawnDelay = 3f;
+        td.voice = e.gender == CharacterLibrary.Gender.Female ? 1 : 0;
+        root.SetActive(true);
+        return td;
     }
 
     /// <summary>World-space text (used for HP labels, name tags and damage numbers).</summary>

@@ -64,8 +64,28 @@ public class BrawlMatchManager : NetworkBehaviour
     private NetworkVariable<int> startedWith = new NetworkVariable<int>(0);
     private NetworkVariable<FixedString64Bytes> winnerName = new NetworkVariable<FixedString64Bytes>(new FixedString64Bytes(""));
     private NetworkVariable<ulong> winnerClient = new NetworkVariable<ulong>(ulong.MaxValue);
+    // the winner's NetworkObjectId: bots are owned by the host, so the owner id alone cannot tell the host from a bot
+    private NetworkVariable<ulong> winnerObject = new NetworkVariable<ulong>(ulong.MaxValue);
+
+    private bool IsWinner(BrawlPlayer p) => p != null && p.IsSpawned && winnerObject.Value != ulong.MaxValue && p.NetworkObjectId == winnerObject.Value;
+    private BrawlPlayer WinnerPlayer { get { foreach (BrawlPlayer p in BrawlPlayer.All) if (IsWinner(p)) return p; return null; } }
     private NetworkList<Vector3> pilePositions;
     private NetworkList<int> pileStock;
+
+    // ---- rematch: the winner asks, every other human must accept ----
+    private NetworkVariable<bool> rematchOpen = new NetworkVariable<bool>(false);
+    private NetworkVariable<FixedString64Bytes> rematchFrom = new NetworkVariable<FixedString64Bytes>(new FixedString64Bytes(""));
+    private NetworkList<ulong> rematchAccepted;
+    private NetworkVariable<ulong> rematchAsker = new NetworkVariable<ulong>(ulong.MaxValue);   // who may ask (clients cannot read the connection list)
+    private NetworkVariable<int> rematchNeed = new NetworkVariable<int>(0);                     // humans still connected
+    private bool rematchStarting;
+    private string rematchNotice = ""; private float rematchNoticeUntil;
+    private bool iAnswered;
+    private bool popupSounded;
+
+    /// <summary>Who played last round (host only, survives the scene reload) so the rematch keeps the same names, characters and colours.</summary>
+    private struct RosterEntry { public ulong client; public bool bot; public string name; public int model, color; }
+    private static List<RosterEntry> rematchRoster;
     private float[] pileRespawnAt = new float[0];
     private readonly List<SnowPile> piles = new List<SnowPile>();
 
@@ -73,6 +93,19 @@ public class BrawlMatchManager : NetworkBehaviour
     private bool spawnedPlayers;
     private float waitStart;
     private double fightStartedAt = -1;
+
+    [Header("Arena walls")]
+    [Tooltip("The table the map stands on. Empty = the object named Table Object Name. Invisible walls are put along its edges.")]
+    public GameObject tableObject;
+    public string tableObjectName = "table";
+    [Tooltip("Not used any more (the old AirWall objects stay switched off).")]
+    public string airWallPrefix = "AirWall";
+    [Tooltip("How high the table edge walls go above this object (metres), so jumping off a pagoda cannot clear them.")]
+    public float airWallHeight = 60f;
+    [Tooltip("Thickness of the table edge walls (metres).")]
+    public float edgeWallThickness = 1f;
+    [Tooltip("ON: nobody can ever get past the air walls, however high they jump (their position is kept inside the walls every frame).")]
+    public bool hardArenaLimit = true;
 
     [Header("Weather")]
     [Tooltip("Chance that a rain / thunderstorm / snow starts as soon as the round begins (the normal weather cycle carries on after).")]
@@ -87,13 +120,61 @@ public class BrawlMatchManager : NetworkBehaviour
         WeatherFx.SetArea(transform.position, area);
         ActivateScenePauseMenu();
         EnsureAudioListener();
+        RaiseAirWalls();
 
         var nm = NetworkManager.Singleton;
+        if (nm != null)
+        {
+            hookedNm = nm;
+            nm.OnClientStopped += OnLocalClientStopped;
+            nm.OnClientDisconnectCallback += OnSomebodyLeft;
+        }
         if (nm == null || !nm.IsListening)
         {
             TrainingGuide.Ensure();
             if (Random.value < weatherOnStartChance) Invoke(nameof(StartWeatherNow), 4f);
         }
+    }
+
+    /// <summary>Training: swap the scene's character for the one picked on the selection screen (same height, no outline colour).</summary>
+    private void ApplyTrainingCharacter()
+    {
+        int idx = MatchSessionData.TrainingModel;
+        if (offlinePlayer == null || idx < 0) return;
+        CharacterLibrary lib = CharacterLibrary.Load();
+        if (lib == null || lib.characters == null || idx >= lib.characters.Count || lib.characters[idx] == null || lib.characters[idx].prefab == null) return;
+        PlayerControl ctl = offlinePlayer.GetComponent<PlayerControl>();
+        Animator oldAnim = ctl != null && ctl.animator != null ? ctl.animator : offlinePlayer.GetComponentInChildren<Animator>();
+        if (oldAnim == null || oldAnim.gameObject == offlinePlayer) { Debug.LogWarning("[Training] The player's model is not a child object, cannot swap it."); return; }
+
+        Transform old = oldAnim.transform;
+        float height = PlayerControl.TrueModelBounds(old.gameObject, out Bounds ob) ? ob.size.y : 1.1f;
+        CharacterLibrary.Entry e = lib.characters[idx];
+
+        GameObject m = Instantiate(e.prefab, old.parent);
+        m.name = "Model (" + e.displayName + ")";
+        m.SetActive(true);
+        m.transform.localPosition = old.localPosition;
+        m.transform.localRotation = old.localRotation;
+        foreach (Collider c in m.GetComponentsInChildren<Collider>(true)) DestroyImmediate(c);
+        Animator a = m.GetComponentInChildren<Animator>(true);
+        if (a != null)
+        {
+            a.runtimeAnimatorController = e.controller3D != null ? e.controller3D : oldAnim.runtimeAnimatorController;
+            a.applyRootMotion = oldAnim.applyRootMotion;
+            a.updateMode = oldAnim.updateMode;
+            a.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+        }
+        if (PlayerControl.TrueModelBounds(m, out Bounds nb) && nb.size.y > 0.01f)
+        {
+            m.transform.localScale *= height / nb.size.y;
+            if (PlayerControl.TrueModelBounds(m, out nb)) m.transform.position += Vector3.up * (ob.min.y - nb.min.y);
+        }
+        old.gameObject.SetActive(false);
+        Destroy(old.gameObject);
+        if (ctl != null && a != null) ctl.SetAnimator(a);
+        float newH = PlayerControl.TrueModelBounds(m, out Bounds fb) ? fb.size.y : -1f;
+        Debug.Log("[Training] Playing as " + e.displayName + " (old model " + height.ToString("F2") + " m tall, new model " + newH.ToString("F2") + " m, scale " + m.transform.localScale.ToString("F3") + ").");
     }
 
     /// <summary>Training: the test player's CharacterController is much bigger than the chibi body, so fists could not reach. Make it hug the body.</summary>
@@ -185,9 +266,10 @@ public class BrawlMatchManager : NetworkBehaviour
         Instance = this;
         // before PlayerControl.Start remembers the standing height (crouch), so it keeps the new size
         var nmA = NetworkManager.Singleton;
-        if (nmA == null || !nmA.IsListening) FitOfflinePlayerCollider();
+        if (nmA == null || !nmA.IsListening) { ApplyTrainingCharacter(); FitOfflinePlayerCollider(); }
         pilePositions = new NetworkList<Vector3>();
         pileStock = new NetworkList<int>();
+        rematchAccepted = new NetworkList<ulong>();
     }
 
     public override void OnNetworkSpawn()
@@ -227,12 +309,20 @@ public class BrawlMatchManager : NetworkBehaviour
 
     public override void OnDestroy()
     {
+        if (hookedNm != null)
+        {
+            hookedNm.OnClientStopped -= OnLocalClientStopped;
+            hookedNm.OnClientDisconnectCallback -= OnSomebodyLeft;
+            hookedNm = null;
+        }
         if (Instance == this) Instance = null;
         base.OnDestroy();
     }
 
     private void OnPhaseChanged(int a, int b)
     {
+        if (b == (int)Phase.Countdown) StartCoroutine(CountdownSound());
+        if (b == (int)Phase.Fighting) Sfx.UiLater(Sfx.B?.fightBell, 0.05f);
         if (b == (int)Phase.Fighting) fightStartedAt = Now;
         if (b == (int)Phase.Finished)
         {
@@ -250,6 +340,29 @@ public class BrawlMatchManager : NetworkBehaviour
 
     private bool celebrating;
 
+    /// <summary>The countdown file is 4 beeps 1 s apart (3, 2, 1, GO): start it so GO is the moment the fight begins.</summary>
+    private System.Collections.IEnumerator CountdownSound()
+    {
+        yield return null;   // phaseEndTime arrives with the phase
+        double left = phaseEndTime.Value - Now;
+        float delay = (float)(left - 3.0);
+        if (delay < -0.5f) yield break;   // joined late
+        Sfx.UiLater(Sfx.B?.countdown, Mathf.Max(0f, delay));
+    }
+
+    /// <summary>The stage centre on the real ground (same on every computer).</summary>
+    private Vector3 CelebrationGround()
+    {
+        Vector3 c = transform.position;
+        float best = float.MaxValue;
+        foreach (RaycastHit hit in Physics.RaycastAll(c + Vector3.up * 5f, Vector3.down, 30f, ~0, QueryTriggerInteraction.Ignore))
+        {
+            if (hit.collider.GetComponentInParent<BrawlPlayer>() != null) continue;   // not on somebody's head
+            if (hit.distance < best) { best = hit.distance; c.y = hit.point.y; }
+        }
+        return c;
+    }
+
     /// <summary>Same win screen as the board game (WinCelebration): winner in the middle, the others beside, fireworks, Back to Map Menu.</summary>
     private System.Collections.IEnumerator CelebrateSoon()
     {
@@ -263,7 +376,7 @@ public class BrawlMatchManager : NetworkBehaviour
         foreach (BrawlPlayer p in BrawlPlayer.All)
         {
             if (p == null || !p.IsSpawned) continue;
-            if (p.OwnerClientId == winnerClient.Value) winner = p; else others.Add(p.gameObject);
+            if (IsWinner(p)) winner = p; else others.Add(p.gameObject);
         }
         if (winner == null) yield break;   // draw: simple banner
 
@@ -274,7 +387,11 @@ public class BrawlMatchManager : NetworkBehaviour
         string myName = tookPart ? BrawlPlayer.Local.DisplayName : "";
         foreach (BrawlPlayer p in BrawlPlayer.All)
             if (p != null && p.IsSpawned) wc.SetCardInfo(p.gameObject, p.DisplayName, p.AvatarSprite(), p.DisplayColor);
-        wc.PlayForCharacters(winner.gameObject, others, winner.DisplayName, iWon, tookPart, myName, transform.position, winner.characterHeight);
+        // same stage everywhere: centre = this object, camera looks along this object's forward (turn BrawlMatch to choose the view)
+        Vector3 view = transform.forward; view.y = 0f;
+        if (view.sqrMagnitude < 0.001f) view = Vector3.forward;
+        wc.PlayForCharacters(winner.gameObject, others, winner.DisplayName, iWon, tookPart, myName, CelebrationGround(), winner.characterHeight, view.normalized);
+        Sfx.UiLater(iWon || !tookPart ? Sfx.B?.victory : (Sfx.B != null && Sfx.B.defeat.clips.Length > 0 ? Sfx.B.defeat : Sfx.B?.victory), 0.4f);
     }
 
     private void OnLoadEventCompleted(string sceneName, LoadSceneMode mode, List<ulong> done, List<ulong> timedOut)
@@ -298,6 +415,12 @@ public class BrawlMatchManager : NetworkBehaviour
         }
 
         ServerRespawnPiles();
+        if (CurrentPhase == Phase.Finished && !rematchStarting)
+        {
+            rematchAsker.Value = ServerRematchAsker;
+            rematchNeed.Value = NetworkManager.ConnectedClientsIds.Count;
+            if (rematchOpen.Value) ServerCheckRematch();   // somebody left: maybe everyone left has said yes
+        }
 
         switch (CurrentPhase)
         {
@@ -347,6 +470,9 @@ public class BrawlMatchManager : NetworkBehaviour
             if (string.IsNullOrWhiteSpace(n) && cid == NetworkManager.LocalClientId) n = MatchSessionData.PlayerName;
             if (string.IsNullOrWhiteSpace(n)) n = "Player " + (i + 1);
             if (CharacterPicks.Server.TryGetValue(cid, out PickEntry pick) && pick.ready) { model = pick.model; color = pick.color; }
+            if (rematchRoster != null)
+                foreach (RosterEntry e in rematchRoster)
+                    if (!e.bot && e.client == cid) { if (!string.IsNullOrWhiteSpace(e.name)) n = e.name; model = e.model; color = e.color; break; }
 
             SpawnPose(i, total, out Vector3 pos, out Quaternion rot);
             if (color >= 0) usedColors.Add(color);
@@ -360,19 +486,27 @@ public class BrawlMatchManager : NetworkBehaviour
 
         // bots: random character, a colour nobody uses, owned (and driven) by the host
         int libCount = Mathf.Max(1, CharacterLibrary.Count);
+        List<RosterEntry> oldBots = new List<RosterEntry>();
+        if (rematchRoster != null) foreach (RosterEntry e in rematchRoster) if (e.bot) oldBots.Add(e);
         for (int b = 0; b < bots; b++)
         {
             int color = -1;
-            for (int c = 0; c < CharacterLibrary.PaletteLength; c++) if (!usedColors.Contains(c)) { color = c; break; }
+            string botName = "Bot " + (b + 1);
+            int botModel = Random.Range(0, libCount);
+            if (b < oldBots.Count && (oldBots[b].color < 0 || !usedColors.Contains(oldBots[b].color)))
+            { color = oldBots[b].color; botModel = oldBots[b].model; botName = oldBots[b].name; }   // rematch: same bot again
+            if (color < 0)
+                for (int c = 0; c < CharacterLibrary.PaletteLength; c++) if (!usedColors.Contains(c)) { color = c; break; }
             if (color >= 0) usedColors.Add(color);
             SpawnPose(ids.Count + b, total, out Vector3 pos, out Quaternion rot);
             GameObject go = Instantiate(brawlPlayerPrefab, pos, rot);
-            go.name = "BrawlPlayer Bot " + (b + 1);
+            go.name = "BrawlPlayer " + botName;
             BrawlPlayer bp = go.GetComponent<BrawlPlayer>();
-            if (bp != null) bp.ServerInit("Bot " + (b + 1), Random.Range(0, libCount), color, true);
+            if (bp != null) bp.ServerInit(botName, botModel, color, true);
             go.GetComponent<NetworkObject>().Spawn(true);
         }
 
+        rematchRoster = null;   // used up
         startedWith.Value = total;
         phaseEndTime.Value = Now + countdownSeconds + 0.5f;
         phase.Value = (int)Phase.Countdown;
@@ -598,8 +732,309 @@ public class BrawlMatchManager : NetworkBehaviour
     {
         winnerName.Value = new FixedString64Bytes(winner != null ? winner.DisplayName : "");
         winnerClient.Value = winner != null ? winner.OwnerClientId : ulong.MaxValue;
+        winnerObject.Value = winner != null ? winner.NetworkObjectId : ulong.MaxValue;
         phase.Value = (int)Phase.Finished;
         Debug.Log("[Brawl] Round over. Winner: " + (winner != null ? winner.DisplayName : "nobody (draw)"));
+    }
+
+    // ================================================================
+    //  Leaving
+    // ================================================================
+    private NetworkManager hookedNm;
+
+    /// <summary>
+    /// Invisible walls along the TABLE EDGE (the object named Table Object Name), from the table up to Air Wall Height,
+    /// so nobody can walk or jump off the table - not even from the top of a pagoda.
+    /// The old AirWall objects in the scene are left as they are (switched off).
+    /// </summary>
+    private void RaiseAirWalls()
+    {
+        hasArena = false;
+        if (!FindTableBounds(out Bounds t))
+        {
+            Debug.LogWarning("[Brawl] No table found (object named '" + tableObjectName + "'): no edge walls. Set Table Object on BrawlMatch.");
+            return;
+        }
+        float bottom = t.min.y;
+        float top = Mathf.Max(t.max.y, transform.position.y) + Mathf.Max(1f, airWallHeight);
+        float th = Mathf.Max(0.1f, edgeWallThickness);
+        float h = top - bottom, cy = (bottom + top) * 0.5f;
+        GameObject parent = new GameObject("TableEdgeWalls");
+        MakeEdgeWall(parent.transform, "Left",  new Vector3(t.min.x - th * 0.5f, cy, t.center.z), new Vector3(th, h, t.size.z + th * 2f));
+        MakeEdgeWall(parent.transform, "Right", new Vector3(t.max.x + th * 0.5f, cy, t.center.z), new Vector3(th, h, t.size.z + th * 2f));
+        MakeEdgeWall(parent.transform, "Back",  new Vector3(t.center.x, cy, t.min.z - th * 0.5f), new Vector3(t.size.x + th * 2f, h, th));
+        MakeEdgeWall(parent.transform, "Front", new Vector3(t.center.x, cy, t.max.z + th * 0.5f), new Vector3(t.size.x + th * 2f, h, th));
+        Physics.SyncTransforms();
+
+        // hard limit = the table top
+        arenaMinX = t.min.x; arenaMaxX = t.max.x; arenaMinZ = t.min.z; arenaMaxZ = t.max.z;
+        hasArena = arenaMaxX > arenaMinX && arenaMaxZ > arenaMinZ;
+        Debug.Log("[Brawl] Table edge walls up to " + top.ToString("F0") + " m.  Arena X " + arenaMinX.ToString("F2") + " .. " + arenaMaxX.ToString("F2")
+                  + ",  Z " + arenaMinZ.ToString("F2") + " .. " + arenaMaxZ.ToString("F2"));
+    }
+
+    private static void MakeEdgeWall(Transform parent, string n, Vector3 centre, Vector3 size)
+    {
+        GameObject g = new GameObject("TableEdgeWall_" + n);
+        g.transform.SetParent(parent, false);
+        g.transform.position = centre;
+        g.AddComponent<BoxCollider>().size = size;
+    }
+
+    /// <summary>World box of the table (Table Object if set, else the object named Table Object Name).</summary>
+    private bool FindTableBounds(out Bounds b)
+    {
+        b = new Bounds();
+        GameObject tg = tableObject != null ? tableObject : GameObject.Find(tableObjectName);
+        if (tg == null) return false;
+        bool any = false;
+        foreach (Renderer r in tg.GetComponentsInChildren<Renderer>())
+        {
+            if (r is ParticleSystemRenderer) continue;
+            if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+        }
+        if (!any)
+            foreach (Collider c in tg.GetComponentsInChildren<Collider>())
+            {
+                if (!any) { b = c.bounds; any = true; } else b.Encapsulate(c.bounds);
+            }
+        return any && b.size.x > 1f && b.size.z > 1f;
+    }
+
+    // ---- hard limit: the inside of the 4 air walls ----
+    private bool hasArena;
+    private float arenaMinX, arenaMaxX, arenaMinZ, arenaMaxZ;
+    private PlayerControl[] arenaPlayers = new PlayerControl[0];
+    private float arenaRefresh;
+
+    /// <summary>Every character this computer moves (me, the training player, the host's bots) stays inside the walls.</summary>
+    private void LateUpdate()
+    {
+        if (!hardArenaLimit || !hasArena) return;
+        if (Time.time >= arenaRefresh) { arenaRefresh = Time.time + 1f; arenaPlayers = FindObjectsByType<PlayerControl>(FindObjectsSortMode.None); }
+        foreach (PlayerControl p in arenaPlayers)
+        {
+            if (p == null || !p.isActiveAndEnabled) continue;   // other players' copies are moved by their owner
+            CharacterController body = p.GetComponent<CharacterController>();
+            float r = body != null ? body.radius * Mathf.Max(p.transform.lossyScale.x, p.transform.lossyScale.z) : 0.2f;
+            Vector3 pos = p.transform.position;
+            float x = Mathf.Clamp(pos.x, arenaMinX + r, Mathf.Max(arenaMinX + r, arenaMaxX - r));
+            float z = Mathf.Clamp(pos.z, arenaMinZ + r, Mathf.Max(arenaMinZ + r, arenaMaxZ - r));
+            if (Mathf.Approximately(x, pos.x) && Mathf.Approximately(z, pos.z)) continue;
+            bool was = body != null && body.enabled;
+            if (body != null) body.enabled = false;
+            p.transform.position = new Vector3(x, pos.y, z);
+            if (body != null) body.enabled = was;
+        }
+    }
+
+    /// <summary>A client whose connection ended without pressing Leave (the host quit): back to the menu with a message instead of a frozen screen.</summary>
+    private void OnLocalClientStopped(bool wasHost)
+    {
+        if (wasHost || NetworkGameState.LeavingNow || rematchStarting) return;
+        if (this == null || !gameObject.scene.isLoaded) return;
+        NetworkGameState.PendingMenuMessage = "The host left, so the brawl ended.";
+        NetworkGameState.LeaveMatchToMenu(Application.CanStreamedLevelBeLoaded(menuScene) ? menuScene : "MapSelection");
+    }
+
+    /// <summary>Host: somebody left the match. Their fighter disappears; everybody else plays on.</summary>
+    private void OnSomebodyLeft(ulong clientId)
+    {
+        if (!IsSpawned || !IsServer || clientId == NetworkManager.ServerClientId) return;
+        string n = RoomPlayerState.GetKnownName(clientId);
+        if (string.IsNullOrWhiteSpace(n)) n = "A player";
+        KnockOutRpc(new FixedString64Bytes(n + " left the match"), new FixedString64Bytes(""));
+    }
+
+    private static System.Action pendingHostLeave;
+    private static float hostLeaveAskedAt;
+
+    /// <summary>Pause menu "Return to main menu": the brawl host would close the room for everyone still fighting,
+    /// so show a Stay / Leave dialog first. Returns true when the dialog is shown (the caller waits).</summary>
+    public static bool AskHostBeforeLeaving(System.Action leave)
+    {
+        BrawlMatchManager m = Instance;
+        if (m == null || !m.IsSpawned || !m.IsServer || m.NetworkManager == null) return false;
+        if (m.CurrentPhase == Phase.Finished) return false;
+        if (m.NetworkManager.ConnectedClientsIds.Count <= 1) return false;   // nobody else is here
+        if (pendingHostLeave != null && Time.unscaledTime - hostLeaveAskedAt < 0.3f) return true;
+        pendingHostLeave = leave;
+        hostLeaveAskedAt = Time.unscaledTime;
+        return true;
+    }
+
+    private void DrawHostLeaveGui(float w, float h)
+    {
+        if (pendingHostLeave == null) return;
+        float k = h / 1080f;
+        if (rmTitle == null) DrawRematchGui(-1f, h);   // makes the styles
+        rmTitle.fontSize = Mathf.RoundToInt(30 * k); rmText.fontSize = Mathf.RoundToInt(22 * k); rmButton.fontSize = Mathf.RoundToInt(26 * k);
+        GUI.depth = -1000;
+        Rect box = new Rect(w * 0.5f - 330 * k, h * 0.36f, 660 * k, 230 * k);
+        GUI.Box(box, GUIContent.none); GUI.Box(box, GUIContent.none); GUI.Box(box, GUIContent.none);
+        Shadow(new Rect(box.x + 10 * k, box.y + 12 * k, box.width - 20 * k, 50 * k), "You are the host", rmTitle, new Color(1f, 0.88f, 0.4f));
+        Shadow(new Rect(box.x + 10 * k, box.y + 66 * k, box.width - 20 * k, 60 * k), "If you leave now the brawl ends for everybody.", rmText, Color.white);
+        if (GUI.Button(new Rect(box.x + 40 * k, box.y + 145 * k, 260 * k, 60 * k), "Stay and watch", rmButton)) pendingHostLeave = null;
+        if (GUI.Button(new Rect(box.xMax - 300 * k, box.y + 145 * k, 260 * k, 60 * k), "Leave anyway", rmButton))
+        {
+            System.Action go = pendingHostLeave; pendingHostLeave = null;
+            go?.Invoke();
+        }
+    }
+
+    // ================================================================
+    //  Rematch
+    // ================================================================
+    /// <summary>The client allowed to ask for a rematch: the winner, or the host when a bot won / draw / the winner left.</summary>
+    private ulong ServerRematchAsker
+    {
+        get
+        {
+            if (NetworkManager == null) return ulong.MaxValue;
+            BrawlPlayer wp = WinnerPlayer;
+            if (wp != null && !wp.IsBot && IsConnected(wp.OwnerClientId)) return wp.OwnerClientId;
+            return NetworkManager.ServerClientId;
+        }
+    }
+
+    private bool IsConnected(ulong id)
+    {
+        foreach (ulong c in NetworkManager.ConnectedClientsIds) if (c == id) return true;
+        return false;
+    }
+
+    private bool LocalCanAskRematch => NetworkManager != null && NetworkManager.LocalClientId == rematchAsker.Value;
+
+    private bool LocalAccepted
+    {
+        get
+        {
+            if (NetworkManager == null) return false;
+            foreach (ulong id in rematchAccepted) if (id == NetworkManager.LocalClientId) return true;
+            return false;
+        }
+    }
+
+    [Rpc(SendTo.Server)]
+    private void RequestRematchRpc(RpcParams rpcParams = default)
+    {
+        ulong from = rpcParams.Receive.SenderClientId;
+        if (CurrentPhase != Phase.Finished || rematchOpen.Value || rematchStarting) return;
+        if (from != ServerRematchAsker) return;
+        rematchAccepted.Clear();
+        rematchAccepted.Add(from);
+        rematchFrom.Value = new FixedString64Bytes(NameOfClient(from));
+        rematchOpen.Value = true;
+        Debug.Log("[Brawl] " + NameOfClient(from) + " asked for a rematch.");
+        ServerCheckRematch();   // alone with bots: starts at once
+    }
+
+    [Rpc(SendTo.Server)]
+    private void AnswerRematchRpc(bool yes, RpcParams rpcParams = default)
+    {
+        ulong from = rpcParams.Receive.SenderClientId;
+        if (!rematchOpen.Value || rematchStarting) return;
+        if (!yes)
+        {
+            rematchOpen.Value = false;
+            rematchAccepted.Clear();
+            RematchDeclinedRpc(new FixedString64Bytes(NameOfClient(from)));
+            return;
+        }
+        if (!rematchAccepted.Contains(from)) rematchAccepted.Add(from);
+        ServerCheckRematch();
+    }
+
+    [Rpc(SendTo.Everyone)]
+    private void RematchDeclinedRpc(FixedString64Bytes who)
+    {
+        iAnswered = false;
+        rematchNotice = who.ToString() + " declined the rematch.";
+        rematchNoticeUntil = Time.unscaledTime + 4f;
+    }
+
+    /// <summary>Host: everybody still connected said yes -> play again.</summary>
+    private void ServerCheckRematch()
+    {
+        if (!rematchOpen.Value || rematchStarting) return;
+        rematchNeed.Value = NetworkManager.ConnectedClientsIds.Count;
+        foreach (ulong id in NetworkManager.ConnectedClientsIds)
+            if (!rematchAccepted.Contains(id)) return;
+        ServerStartRematch();
+    }
+
+    private void ServerStartRematch()
+    {
+        rematchStarting = true;
+        rematchRoster = new List<RosterEntry>();
+        foreach (BrawlPlayer p in BrawlPlayer.All)
+        {
+            if (p == null || !p.IsSpawned) continue;
+            rematchRoster.Add(new RosterEntry { client = p.OwnerClientId, bot = p.IsBot, name = p.DisplayName, model = p.ModelIndex.Value, color = p.ColorIndex.Value });
+        }
+        Debug.Log("[Brawl] Everybody accepted: rematch!");
+        Time.timeScale = 1f;
+        string sceneName = gameObject.scene.name;
+        if (NetworkManager.SceneManager != null) NetworkManager.SceneManager.LoadScene(sceneName, LoadSceneMode.Single);
+        else { rematchStarting = false; Debug.LogError("[Brawl] Rematch needs Enable Scene Management on the NetworkManager."); }
+    }
+
+    private string NameOfClient(ulong id)
+    {
+        foreach (BrawlPlayer p in BrawlPlayer.All)
+            if (p != null && p.IsSpawned && !p.IsBot && p.OwnerClientId == id) return p.DisplayName;
+        string n = RoomPlayerState.GetKnownName(id);
+        return string.IsNullOrWhiteSpace(n) ? "Player" : n;
+    }
+
+    private static GUIStyle rmTitle, rmButton, rmText;
+    private void DrawRematchGui(float w, float h)
+    {
+        if (rmTitle == null)
+        {
+            rmTitle = new GUIStyle(GUI.skin.label) { fontSize = 30, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, wordWrap = true };
+            rmText = new GUIStyle(GUI.skin.label) { fontSize = 22, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            rmButton = new GUIStyle(GUI.skin.button) { fontSize = 26, fontStyle = FontStyle.Bold };
+        }
+        if (w < 0f) return;   // only making the styles
+        float k = h / 1080f;   // same scale as the Back to Map Menu button (1920x1080 reference)
+        rmTitle.fontSize = Mathf.RoundToInt(30 * k); rmText.fontSize = Mathf.RoundToInt(22 * k); rmButton.fontSize = Mathf.RoundToInt(26 * k);
+        if (NetworkManager == null) return;
+        int need = rematchNeed.Value;
+        int got = rematchAccepted.Count;
+
+        if (!rematchOpen.Value)
+        {
+            popupSounded = false;
+            if (rematchStarting) return;
+            // the winner (or host) gets a Rematch button just above Back to Map Menu
+            if (LocalCanAskRematch)
+            {
+                Rect r = new Rect(w * 0.5f - 190 * k, h - (50 + 76 + 18 + 70) * k, 380 * k, 70 * k);
+                if (GUI.Button(r, "Rematch", rmButton)) { iAnswered = true; RequestRematchRpc(); }
+            }
+        }
+        else
+        {
+            string from = rematchFrom.Value.ToString();
+            if (!LocalAccepted && !iAnswered)
+            {
+                if (!popupSounded) { popupSounded = true; Sfx.Ui(Sfx.B?.rematchPopup); }
+                // pop-up for everybody else
+                Rect box = new Rect(w * 0.5f - 300 * k, h * 0.40f, 600 * k, 210 * k);
+                GUI.Box(box, GUIContent.none); GUI.Box(box, GUIContent.none);
+                Shadow(new Rect(box.x + 10 * k, box.y + 14 * k, box.width - 20 * k, 80 * k), from + " wants a rematch!", rmTitle, new Color(1f, 0.88f, 0.4f));
+                Shadow(new Rect(box.x, box.y + 88 * k, box.width, 30 * k), "Ready: " + got + " / " + need, rmText, Color.white);
+                if (GUI.Button(new Rect(box.x + 40 * k, box.y + 130 * k, 240 * k, 60 * k), "Accept", rmButton)) { iAnswered = true; AnswerRematchRpc(true); }
+                if (GUI.Button(new Rect(box.xMax - 280 * k, box.y + 130 * k, 240 * k, 60 * k), "Decline", rmButton)) { iAnswered = true; AnswerRematchRpc(false); }
+            }
+            else
+            {
+                Shadow(new Rect(0, h - (50 + 76 + 18 + 50) * k, w, 40 * k), "Rematch: waiting for players  " + got + " / " + need, rmText, new Color(1f, 0.88f, 0.4f));
+            }
+        }
+        if (Time.unscaledTime < rematchNoticeUntil)
+            Shadow(new Rect(0, h * 0.34f, w, 50 * k), rematchNotice, rmTitle, new Color(1f, 0.5f, 0.45f));
     }
 
     // ================================================================
@@ -611,6 +1046,7 @@ public class BrawlMatchManager : NetworkBehaviour
     private void KnockOutRpc(FixedString64Bytes who, FixedString64Bytes by)
     {
         string b = by.ToString();
+        if (!who.ToString().EndsWith(" left the match")) Sfx.Ui(Sfx.B?.knockOut);
         feed.Add(((string.IsNullOrEmpty(b) ? "" : b + "  KO  ") + who.ToString(), Time.time + 5f));
         if (feed.Count > 4) feed.RemoveAt(0);
     }
@@ -626,6 +1062,7 @@ public class BrawlMatchManager : NetworkBehaviour
             small = new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight };
         }
         float w = Screen.width, h = Screen.height;
+        DrawHostLeaveGui(w, h);
 
         int alive = 0;
         foreach (BrawlPlayer p in BrawlPlayer.All) if (p != null && p.IsSpawned && p.Alive.Value) alive++;
@@ -647,8 +1084,9 @@ public class BrawlMatchManager : NetworkBehaviour
                 Shadow(new Rect(0, 20, w, 44), top, mid, Color.white);
                 break;
             case Phase.Finished:
+                DrawRematchGui(w, h);
                 if (celebrating) break;   // WinCelebration draws everything
-                bool me = NetworkManager != null && winnerClient.Value == NetworkManager.LocalClientId;
+                bool me = BrawlPlayer.Local != null && IsWinner(BrawlPlayer.Local);
                 string wn = winnerName.Value.ToString();
                 string banner = string.IsNullOrEmpty(wn) ? "DRAW!" : (me ? "YOU WIN!" : wn + " WINS!");
                 Shadow(new Rect(0, h * 0.28f, w, 140), banner, huge, me ? new Color(1f, 0.85f, 0.2f) : Color.white);

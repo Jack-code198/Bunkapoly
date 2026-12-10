@@ -21,6 +21,8 @@ public class CharacterLibrary : ScriptableObject
         public GameObject prefab;
         [Tooltip("The Idle animation played on the selection screen (the clip inside Idle2.fbx). The model's Rig must be Humanoid. Empty = the idle of the prefab's own Animator Controller.")]
         public AnimationClip idleClip;
+        [Tooltip("Animator Controller used for this character in the 3D modes (brawl / training): walk, run, attacks, crouch, KO + this character's own blink. Empty = the BrawlPlayer's Brawl Controller. Filled by Bunkapoly > Setup Combat Animations.")]
+        public RuntimeAnimatorController controller3D;
     }
 
     [Tooltip("Index = the number stored for the player (Male1, Male2, Female1, Female2 ...). Do not reorder after playing, it is just a list position.")]

@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using UnityEditor;
 using UnityEditor.Animations;
@@ -10,12 +12,18 @@ using UnityEngine;
 /// 3. Adds Punch / KneePunch / Throw triggers + states to PlayerAnim_Male_3D (Any State -> attack -> back to Locomotion).
 /// 5. Adds a "defeated" state (Defeated.fbx) used when a player is knocked out in the brawl.
 /// 4. Adds Crouching (bool) + CrouchTime (float) and a "crouch" state that plays Crouch_To_Stand driven by CrouchTime.
+/// 6. PlayerAnim_Female3D (Female 1) and PlayerAnim_Female2 3D (Female 2) get the same states as the male one,
+///    but keep their OWN blink (the male blink does not move a female face), and the Character Library is told
+///    which controller each character uses in 3D.
 /// Safe to run again: it updates instead of duplicating.
 /// </summary>
 public static class CombatAnimSetup
 {
     private const string AnimFolder = "Assets/Animation/";
-    private static readonly string[] Controllers = { "Assets/Animation/PlayerAnim_Male_3D.controller" };
+    private const string MaleController = "Assets/Animation/PlayerAnim_Male_3D.controller";
+    private const string Female1Controller = "Assets/Animation/PlayerAnim_Female3D.controller";
+    private const string Female2Controller = "Assets/Animation/PlayerAnim_Female2 3D.controller";
+    private static readonly string[] Controllers = { MaleController, Female1Controller, Female2Controller };
 
     // fbx file, clip name, trigger name, editor position
     private static readonly (string file, string clip, string trigger, Vector3 pos)[] Attacks =
@@ -38,14 +46,92 @@ public static class CombatAnimSetup
         ConfigureClip(AnimFolder + CrouchFile, "crouch_to_stand", false, false);
         ConfigureClip(AnimFolder + KoFile, "defeated", false, false);
 
+        MakeFromMale(Female1Controller);
+        MakeFromMale(Female2Controller);
+
         foreach (string cPath in Controllers)
         {
             AnimatorController ctrl = AssetDatabase.LoadAssetAtPath<AnimatorController>(cPath);
             if (ctrl == null) { Debug.LogWarning("[CombatAnimSetup] Controller not found: " + cPath); continue; }
             SetupController(ctrl);
         }
+        AssignToLibrary();
         AssetDatabase.SaveAssets();
-        Debug.Log("[CombatAnimSetup] Done. " + done + " attack clips configured. Check the Animator window of PlayerAnim_Male_3D.");
+        Debug.Log("[CombatAnimSetup] Done. " + done + " attack clips configured in PlayerAnim_Male_3D, PlayerAnim_Female3D and PlayerAnim_Female2 3D.");
+    }
+
+    // ---------------- Female controllers ----------------
+    /// <summary>
+    /// A female controller that is still the simple idle / walk / blink one becomes a copy of PlayerAnim_Male_3D
+    /// (Locomotion, jump, every attack, crouch, KO), with the female's own blink clip put back in the Blink layer.
+    /// Same file, same GUID, so anything already using it keeps working. Skipped once it has a Locomotion state.
+    /// </summary>
+    private static void MakeFromMale(string path)
+    {
+        AnimatorController ctrl = AssetDatabase.LoadAssetAtPath<AnimatorController>(path);
+        if (ctrl == null) { Debug.LogWarning("[CombatAnimSetup] Controller not found: " + path); return; }
+        if (ctrl.layers.Length > 0 && ctrl.layers[0].stateMachine.states.Any(s => s.state.name == "Locomotion")) return;   // done before
+        if (AssetDatabase.LoadAssetAtPath<AnimatorController>(MaleController) == null) { Debug.LogWarning("[CombatAnimSetup] Missing " + MaleController); return; }
+
+        // 1) keep this character's own blink (it lives inside the controller file)
+        List<AnimationClip> blinks = new List<AnimationClip>();
+        for (int l = 1; l < ctrl.layers.Length; l++)
+            foreach (ChildAnimatorState cs in ctrl.layers[l].stateMachine.states)
+                if (cs.state.motion is AnimationClip c && c.name.ToLower().Contains("blink") && !blinks.Any(b => b.name == c.name))
+                {
+                    AnimationClip copy = Object.Instantiate(c);
+                    copy.name = c.name;
+                    blinks.Add(copy);
+                }
+        string name = Path.GetFileNameWithoutExtension(path);
+
+        // 2) same content as the male controller (file copy keeps the .meta, so the GUID stays)
+        File.Copy(Path.GetFullPath(MaleController), Path.GetFullPath(path), true);
+        AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
+        ctrl = AssetDatabase.LoadAssetAtPath<AnimatorController>(path);
+        if (ctrl == null) { Debug.LogError("[CombatAnimSetup] Could not reload " + path); return; }
+        ctrl.name = name;
+
+        // 3) out with the male blink, in with the female one
+        foreach (AnimationClip old in AssetDatabase.LoadAllAssetsAtPath(path).OfType<AnimationClip>().ToArray())
+            if (old.name.ToLower().Contains("blink")) { AssetDatabase.RemoveObjectFromAsset(old); Object.DestroyImmediate(old, true); }
+        foreach (AnimationClip b in blinks) AssetDatabase.AddObjectToAsset(b, ctrl);
+        if (blinks.Count > 0)
+        {
+            for (int l = 1; l < ctrl.layers.Length; l++)
+                foreach (ChildAnimatorState cs in ctrl.layers[l].stateMachine.states)
+                    if (cs.state.motion == null || cs.state.motion.name.ToLower().Contains("blink")) cs.state.motion = blinks[0];
+        }
+        else Debug.LogWarning("[CombatAnimSetup] " + name + " had no blink clip to keep.");
+
+        EditorUtility.SetDirty(ctrl);
+        AssetDatabase.SaveAssets();
+        AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+        Debug.Log("[CombatAnimSetup] " + name + " is now a full 3D controller (kept its blink: " + (blinks.Count > 0 ? blinks[0].name : "none") + ").");
+    }
+
+    /// <summary>Character Library: which controller each character uses in the 3D brawl (Female 1 / Female 2 their own, males the male one).</summary>
+    private static void AssignToLibrary()
+    {
+        CharacterLibrary lib = Resources.Load<CharacterLibrary>("CharacterLibrary");
+        if (lib == null || lib.characters == null) return;
+        RuntimeAnimatorController male = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(MaleController);
+        RuntimeAnimatorController f1 = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(Female1Controller);
+        RuntimeAnimatorController f2 = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(Female2Controller);
+        int femaleSeen = 0;
+        foreach (CharacterLibrary.Entry e in lib.characters)
+        {
+            if (e == null) continue;
+            string n = (e.displayName ?? "").Replace(" ", "").ToLower();
+            RuntimeAnimatorController want;
+            if (n.Contains("female2")) want = f2;
+            else if (n.Contains("female1")) want = f1;
+            else if (e.gender == CharacterLibrary.Gender.Female) want = femaleSeen == 0 ? f1 : f2;
+            else want = male;
+            if (e.gender == CharacterLibrary.Gender.Female) femaleSeen++;
+            if (e.controller3D == null && want != null) e.controller3D = want;
+        }
+        EditorUtility.SetDirty(lib);
     }
 
     /// <summary>clipName null = keep existing names (only change loop).</summary>

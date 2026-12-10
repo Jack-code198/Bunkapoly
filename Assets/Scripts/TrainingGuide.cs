@@ -27,6 +27,7 @@ public class TrainingGuide : MonoBehaviour
     private int index;
     private float doneFlash, stepStart;
     private bool finished;
+    private bool partnerSpawned;
 
     // what the player has done
     private PlayerControl player;
@@ -120,7 +121,7 @@ public class TrainingGuide : MonoBehaviour
             if (doneFlash <= 0f) Next();
             return;
         }
-        if (skip || (Time.time - stepStart > 0.3f && steps[index].done())) { doneFlash = skip ? 0.05f : 1.0f; Show(); }
+        if (skip || (Time.time - stepStart > 0.3f && steps[index].done())) { doneFlash = skip ? 0.05f : 1.0f; if (!skip) Sfx.Ui(Sfx.B?.stepDone); Show(); }
     }
 
     private void Track()
@@ -180,11 +181,73 @@ public class TrainingGuide : MonoBehaviour
     private void Finish()
     {
         finished = true;
+        Sfx.Ui(Sfx.B?.trainingDone);
+        SpawnSparringPartner();
         canvasGo.transform.Find("Panel").gameObject.SetActive(false);
         endPanel.SetActive(true);
         PlayerControl.UiOpen = true;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
+    }
+
+    /// <summary>Training done: a real character (random, red outline) appears in front of the player to practise on.</summary>
+    private void SpawnSparringPartner()
+    {
+        if (partnerSpawned) return;
+        partnerSpawned = true;
+        PlayerControl player = null;
+        foreach (PlayerControl p in FindObjectsByType<PlayerControl>(FindObjectsSortMode.None))
+            if (p.isActiveAndEnabled && p.GetComponent<BrawlPlayer>() == null) { player = p; break; }
+        if (player == null) return;
+
+        float height = player.animator != null && PlayerControl.TrueModelBounds(player.animator.gameObject, out Bounds pb) ? pb.size.y : 1.1f;
+        Vector3 fwd = player.transform.forward; fwd.y = 0f;
+        if (fwd.sqrMagnitude < 0.001f) fwd = Vector3.forward;
+        fwd.Normalize();
+        Vector3 pos = player.transform.position + fwd * 2.5f;
+
+        // next to the sandbag the player knows, on its RIGHT (as the player looks at it), with a gap so they don't overlap
+        TrainingDummy bag = null; float bagDist = float.MaxValue;
+        foreach (TrainingDummy d in FindObjectsByType<TrainingDummy>(FindObjectsSortMode.None))
+        {
+            float dd = (d.transform.position - player.transform.position).sqrMagnitude;
+            if (dd < bagDist) { bagDist = dd; bag = d; }
+        }
+        if (bag != null)
+        {
+            Vector3 look = bag.transform.position - player.transform.position; look.y = 0f;
+            if (look.sqrMagnitude > 0.001f) fwd = look.normalized;
+            // same X as the sandbag, only moved along Z (side by side), on the side that is the player's right
+            Camera cam = Camera.main;
+            Vector3 camRight = cam != null ? cam.transform.right : Vector3.Cross(Vector3.up, fwd);
+            float sign = camRight.z >= 0f ? 1f : -1f;
+            float step = Mathf.Max(1.2f, height * 1.3f);
+            float r = height * 0.25f;
+            pos = bag.transform.position + Vector3.forward * sign * step;
+            for (int k = 0; k < 12; k++)   // something already there: a bit further (then try the other side)
+            {
+                float sgn = k < 6 ? sign : -sign;
+                Vector3 test = bag.transform.position + Vector3.forward * sgn * step * (1f + (k % 6) * 0.5f);
+                bool blocked = false;
+                foreach (Collider c in Physics.OverlapCapsule(test + Vector3.up * (r + 0.05f), test + Vector3.up * Mathf.Max(r + 0.06f, height - r), r, ~0, QueryTriggerInteraction.Ignore))
+                    if (c.GetComponentInParent<TrainingDummy>() != null || c.transform.IsChildOf(player.transform) || c.bounds.max.y > test.y + 0.3f) { blocked = true; break; }
+                if (!blocked) { pos = test; break; }
+            }
+            pos.y = bag.transform.position.y + 1.5f;   // ground found below
+        }
+        float best = float.MaxValue; bool found = false;
+        foreach (RaycastHit h in Physics.RaycastAll(pos + Vector3.up * 3f, Vector3.down, 30f, ~0, QueryTriggerInteraction.Ignore))
+        {
+            if (h.transform.IsChildOf(player.transform) || h.collider.GetComponentInParent<TrainingDummy>() != null) continue;
+            if (bag != null && Mathf.Abs(h.point.y - bag.transform.position.y) > 1f) continue;   // the floor, not a tree / roof above
+            if (h.distance < best) { best = h.distance; pos.y = h.point.y; found = true; }
+        }
+        if (!found) pos.y = player.transform.position.y;
+        RuntimeAnimatorController fallback = player.animator != null ? player.animator.runtimeAnimatorController : null;
+        Vector3 face = player.transform.position - pos; face.y = 0f;   // looks at the player
+        if (face.sqrMagnitude < 0.001f) face = -fwd;
+        TrainingDummy td = TrainingDummy.SpawnCharacter(pos, Quaternion.LookRotation(face.normalized), height, Color.red, fallback);
+        if (td != null) Debug.Log("[Training] Sparring partner: " + td.name);
     }
 
     private void PracticeMore()
@@ -241,13 +304,13 @@ public class TrainingGuide : MonoBehaviour
         Image end = Img(canvasGo.transform, "EndPanel", new Color(0.08f, 0.1f, 0.18f, 0.94f));
         RectTransform er = end.rectTransform;
         er.anchorMin = er.anchorMax = er.pivot = new Vector2(0.5f, 0.5f);
-        er.anchoredPosition = Vector2.zero; er.sizeDelta = new Vector2(720f, 420f);
-        Text t1 = Txt(er, "TRAINING COMPLETE!", 54, new Color(1f, 0.85f, 0.4f), new Vector2(0, -50), new Vector2(700, 70), TextAnchor.UpperCenter);
-        t1.rectTransform.anchorMin = t1.rectTransform.anchorMax = t1.rectTransform.pivot = new Vector2(0.5f, 1f); t1.rectTransform.anchoredPosition = new Vector2(0, -40);
-        Text t2 = Txt(er, "You know every move. Ready for the Brawl!", 26, Color.white, Vector2.zero, new Vector2(700, 40), TextAnchor.UpperCenter);
-        t2.rectTransform.anchorMin = t2.rectTransform.anchorMax = t2.rectTransform.pivot = new Vector2(0.5f, 1f); t2.rectTransform.anchoredPosition = new Vector2(0, -130);
-        Btn(er, "Practice more", new Vector2(0, -40), PracticeMore);
-        Btn(er, "Back to Map Menu", new Vector2(0, -130), () => { PlayerControl.UiOpen = false; NetworkGameState.LeaveMatchToMenu("MapSelection"); });
+        er.anchoredPosition = Vector2.zero; er.sizeDelta = new Vector2(560f, 320f);
+        Text t1 = Txt(er, "TRAINING COMPLETE!", 38, new Color(1f, 0.85f, 0.4f), new Vector2(0, -50), new Vector2(540, 50), TextAnchor.UpperCenter);
+        t1.rectTransform.anchorMin = t1.rectTransform.anchorMax = t1.rectTransform.pivot = new Vector2(0.5f, 1f); t1.rectTransform.anchoredPosition = new Vector2(0, -28);
+        Text t2 = Txt(er, "You know every move! A sparring partner is waiting for you.", 18, Color.white, Vector2.zero, new Vector2(540, 30), TextAnchor.UpperCenter);
+        t2.rectTransform.anchorMin = t2.rectTransform.anchorMax = t2.rectTransform.pivot = new Vector2(0.5f, 1f); t2.rectTransform.anchoredPosition = new Vector2(0, -88);
+        Btn(er, "Practice more", new Vector2(0, -15), PracticeMore);
+        Btn(er, "Back to Map Menu", new Vector2(0, -85), () => { PlayerControl.UiOpen = false; NetworkGameState.LeaveMatchToMenu("MapSelection"); });
         endPanel = end.gameObject;
         endPanel.SetActive(false);
     }
@@ -279,12 +342,12 @@ public class TrainingGuide : MonoBehaviour
         Image img = Img(parent, label, new Color(0.2f, 0.24f, 0.36f, 1f));
         RectTransform rt = img.rectTransform;
         rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
-        rt.anchoredPosition = pos; rt.sizeDelta = new Vector2(420f, 70f);
+        rt.anchoredPosition = pos; rt.sizeDelta = new Vector2(320f, 52f);
         Button b = img.gameObject.AddComponent<Button>();
         b.targetGraphic = img;
         ColorBlock cb = b.colors; cb.highlightedColor = new Color(1f, 0.85f, 0.4f); cb.pressedColor = new Color(0.8f, 0.65f, 0.2f); b.colors = cb;
         b.onClick.AddListener(onClick);
-        Text t = Txt(rt, label, 30, new Color(1f, 0.92f, 0.7f), Vector2.zero, new Vector2(420f, 70f), TextAnchor.MiddleCenter);
+        Text t = Txt(rt, label, 22, new Color(1f, 0.92f, 0.7f), Vector2.zero, new Vector2(320f, 52f), TextAnchor.MiddleCenter);
         t.rectTransform.anchorMin = Vector2.zero; t.rectTransform.anchorMax = Vector2.one; t.rectTransform.offsetMin = t.rectTransform.offsetMax = Vector2.zero;
     }
 }

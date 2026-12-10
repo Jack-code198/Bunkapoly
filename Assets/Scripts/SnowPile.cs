@@ -32,6 +32,7 @@ public class SnowPile : MonoBehaviour
     /// <summary>Snowballs left (-1 = endless). The pile shrinks as it empties and is hidden at 0.</summary>
     public void SetStock(int s)
     {
+        if (stock == 0 && s != 0 && Application.isPlaying) Sfx.At(Sfx.B?.pileRefill, transform.position);   // came back
         stock = s;
         if (!baseScaleSet) { baseScale = transform.localScale; baseScaleSet = true; }
         bool show = stock != 0;

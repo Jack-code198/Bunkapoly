@@ -17,16 +17,20 @@ MonoBehaviour:
     gender: 0
     prefab: {fileID: 3330709276952758729, guid: 5e1166e833c63c448a97d2b675c0f7df, type: 3}
     idleClip: {fileID: -203655887218126122, guid: 0d931311b089e5845830bbd2d4eb62f3, type: 3}
+    controller3D: {fileID: 9100000, guid: 9e045d8ade6eacb4ea517ea5bba285a1, type: 2}
   - displayName: Male 2
     gender: 0
     prefab: {fileID: 1072546178114651838, guid: d73ac09861a0183448a943a36d3b1c08, type: 3}
     idleClip: {fileID: -203655887218126122, guid: 0d931311b089e5845830bbd2d4eb62f3, type: 3}
+    controller3D: {fileID: 9100000, guid: 9e045d8ade6eacb4ea517ea5bba285a1, type: 2}
   - displayName: Female 1
     gender: 1
     prefab: {fileID: 3200622278778120504, guid: 4fe7abc65a763d54f91488ccee9d9605, type: 3}
     idleClip: {fileID: -203655887218126122, guid: 0d931311b089e5845830bbd2d4eb62f3, type: 3}
+    controller3D: {fileID: 9100000, guid: 7f702e6e69bed96449947e6eda4deace, type: 2}
   - displayName: Female 2
     gender: 1
     prefab: {fileID: 3065170716112256153, guid: 13e24d01a4a69f946b02667f22affd97, type: 3}
     idleClip: {fileID: -203655887218126122, guid: 0d931311b089e5845830bbd2d4eb62f3, type: 3}
+    controller3D: {fileID: 9100000, guid: 7c9d44173dc3206468e23533d23c75d3, type: 2}
   colors: []

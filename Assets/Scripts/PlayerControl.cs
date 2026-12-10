@@ -23,6 +23,172 @@ public class PlayerControl : MonoBehaviour
     public float groundOffset = 0f;
     public float snapRayStartHeight = 5f;
 
+    [Header("Feet on the ground (model only, not the collider)")]
+    [Tooltip("A CharacterController always floats 'Skin Width' above the floor. ON: the model is lowered by that much so the feet touch the table.")]
+    public bool sinkModelBySkinWidth = true;
+    [Tooltip("Lower the model a bit more (metres) if the feet still float, e.g. when the table's collider is a little higher than its surface. Negative = raise.")]
+    public float extraModelSink = 0f;
+
+    /// <summary>
+    /// The real size of a character model in world space, from its actual vertices in the current pose.
+    /// (Renderer.bounds of a skinned mesh is often padded, so its bottom is BELOW the feet and the model ends up floating.)
+    /// </summary>
+    public static bool TrueModelBounds(GameObject model, out Bounds b)
+    {
+        b = new Bounds(); bool any = false;
+        if (model == null) return false;
+        Mesh tmp = null;
+        foreach (Renderer r in model.GetComponentsInChildren<Renderer>(true))
+        {
+            if (r == null || !r.enabled || r is ParticleSystemRenderer || r is TrailRenderer || r is LineRenderer) continue;
+            Bounds rb = r.bounds;   // right scale, but padded (bigger than the mesh)
+            Bounds pick = rb;
+            if (r is SkinnedMeshRenderer smr && smr.sharedMesh != null)
+            {
+                if (tmp == null) tmp = new Mesh();
+                smr.BakeMesh(tmp, false);
+                Vector3[] v = tmp.vertices;
+                // Unity versions differ in whether the baked vertices carry the scale: try both ways and keep the one that fits
+                // inside the renderer's own box (the real mesh is never bigger than that box, and not much smaller).
+                Matrix4x4 m1 = smr.transform.localToWorldMatrix;
+                Matrix4x4 m2 = Matrix4x4.TRS(smr.transform.position, smr.transform.rotation, Vector3.one);
+                Bounds b1 = VertBounds(v, m1), b2 = VertBounds(v, m2);
+                bool ok1 = Fits(b1, rb), ok2 = Fits(b2, rb);
+                if (ok1 && ok2) pick = b1.size.y >= b2.size.y ? b1 : b2;
+                else if (ok1) pick = b1;
+                else if (ok2) pick = b2;
+            }
+            else
+            {
+                MeshFilter mf = r.GetComponent<MeshFilter>();
+                if (mf != null && mf.sharedMesh != null && mf.sharedMesh.isReadable)
+                {
+                    Bounds b1 = VertBounds(mf.sharedMesh.vertices, r.transform.localToWorldMatrix);
+                    if (Fits(b1, rb)) pick = b1;
+                }
+            }
+            if (!any) { b = pick; any = true; } else b.Encapsulate(pick);
+        }
+        if (tmp != null) Object.Destroy(tmp);
+        return any;
+    }
+
+    private static Bounds VertBounds(Vector3[] v, Matrix4x4 m)
+    {
+        if (v == null || v.Length == 0) return new Bounds();
+        Bounds b = new Bounds(m.MultiplyPoint3x4(v[0]), Vector3.zero);
+        for (int i = 1; i < v.Length; i++) b.Encapsulate(m.MultiplyPoint3x4(v[i]));
+        return b;
+    }
+
+    /// <summary>Mesh box plausible inside the renderer box (a little slack for poses outside the authored box).</summary>
+    private static bool Fits(Bounds mesh, Bounds box)
+    {
+        if (mesh.size.y < 1e-5f || box.size.y < 1e-5f) return false;
+        float h = mesh.size.y / box.size.y;
+        return h > 0.45f && h < 1.15f && Mathf.Abs(mesh.center.x - box.center.x) < box.size.y && Mathf.Abs(mesh.center.z - box.center.z) < box.size.y;
+    }
+
+    [Tooltip("Shortly after the start, while standing still, the model is moved so its soles touch the floor IN THE REAL IDLE POSE "
+           + "(the idle animation can lift the body compared to the model's default pose, which made the feet float).")]
+    public bool autoFitFeet = true;
+    private float feetFitTimer = 0.35f;
+    private bool feetFitted;
+    private float crunchTimer;
+    private readonly Sfx.Steps steps = new Sfx.Steps();
+
+    /// <summary>Fit the feet again (e.g. after the model was swapped).</summary>
+    public void RefitFeet() { feetFitted = false; feetFitTimer = 0.35f; }
+
+    /// <summary>
+    /// Moves <paramref name="model"/> up / down so the lowest point of its mesh, in the pose it has RIGHT NOW, is at <paramref name="floorY"/>.
+    /// Call it after the Animator has posed the model (LateUpdate). Ignores silly results (more than 30% of the body height).
+    /// </summary>
+    public static bool FitFeetNow(Transform model, float floorY)
+    {
+        if (model == null || !TrueModelBounds(model.gameObject, out Bounds b) || b.size.y < 0.01f) return false;
+        float d = floorY - b.min.y;
+        Debug.Log("[Feet] " + model.name + ": mesh bottom " + b.min.y.ToString("F3") + ", floor " + floorY.ToString("F3")
+                  + ", height " + b.size.y.ToString("F2") + " -> move " + d.ToString("F3") + (Mathf.Abs(d) > b.size.y * 0.3f ? " (too big, skipped)" : ""));
+        if (Mathf.Abs(d) > b.size.y * 0.3f) return false;
+        model.position += Vector3.up * d;
+        return true;
+    }
+
+    /// <summary>The surface right under this character (its own colliders ignored). Falls back to <paramref name="fallback"/>.</summary>
+    public static float GroundUnder(Transform who, float fallback)
+    {
+        float best = float.MaxValue, y = fallback;
+        foreach (RaycastHit h in Physics.RaycastAll(new Vector3(who.position.x, fallback + 0.5f, who.position.z), Vector3.down, 1.5f, ~0, QueryTriggerInteraction.Ignore))
+        {
+            if (h.collider.transform.IsChildOf(who) || h.collider.GetComponentInParent<CharacterController>() != null) continue;
+            if (h.distance < best) { best = h.distance; y = h.point.y; }
+        }
+        return y;
+    }
+
+    [Tooltip("ON: if the floor's collider is a bit higher than the floor you SEE (Mesh / Box Collider not matching the mesh), the feet go down to the visible floor.")]
+    public bool feetOnVisibleFloor = true;
+
+    /// <summary>
+    /// The floor you SEE under <paramref name="at"/>: the highest vertex of the floor's own mesh near this spot that is not above
+    /// the collider floor (and at most 0.5 m below it). Returns <paramref name="colliderFloor"/> if nothing better is found.
+    /// </summary>
+    public static float VisibleFloorY(Vector3 at, float colliderFloor, Transform ignore, out string what)
+    {
+        what = "";
+        float best = float.NegativeInfinity;
+        foreach (RaycastHit h in Physics.RaycastAll(new Vector3(at.x, colliderFloor + 0.5f, at.z), Vector3.down, 1.5f, ~0, QueryTriggerInteraction.Ignore))
+        {
+            if (ignore != null && h.transform.IsChildOf(ignore)) continue;
+            if (h.collider.GetComponentInParent<CharacterController>() != null) continue;
+            Renderer r = h.collider.GetComponent<Renderer>();
+            if (r == null) r = h.collider.GetComponentInParent<Renderer>();
+            MeshFilter mf = r != null ? r.GetComponent<MeshFilter>() : null;
+            if (mf == null || mf.sharedMesh == null || !mf.sharedMesh.isReadable) continue;
+            Matrix4x4 m = r.transform.localToWorldMatrix;
+            Vector3[] v = mf.sharedMesh.vertices;
+            float top = float.NegativeInfinity;
+            for (int i = 0; i < v.Length; i++)
+            {
+                Vector3 w = m.MultiplyPoint3x4(v[i]);
+                if (Mathf.Abs(w.x - at.x) > 0.6f || Mathf.Abs(w.z - at.z) > 0.6f) continue;
+                if (w.y > colliderFloor + 0.02f || w.y < colliderFloor - 0.5f) continue;
+                if (w.y > top) top = w.y;
+            }
+            if (top > best) { best = top; what = r.name; }
+        }
+        return float.IsNegativeInfinity(best) ? colliderFloor : Mathf.Min(colliderFloor, best);
+    }
+
+    private void TryFitFeet()
+    {
+        if (!autoFitFeet || feetFitted || animator == null || animator.transform == transform || cc == null || !cc.enabled) return;
+        if (GetComponent<BrawlPlayer>() != null) { feetFitted = true; return; }   // BrawlPlayer does it (for every copy)
+        if (feetFitTimer > 0f) { feetFitTimer -= Time.deltaTime; return; }
+        if (!cc.isGrounded || jumping || busyTimer > 0f || IsCrouching) return;   // wait for a calm standing pose
+        float colliderFloor = GroundUnder(transform, transform.position.y + (cc.center.y - cc.height * 0.5f) * transform.lossyScale.y);
+        string what = "";
+        float floor = feetOnVisibleFloor ? VisibleFloorY(transform.position, colliderFloor, transform, out what) : colliderFloor;
+        floor -= extraModelSink;
+        float before = animator.transform.position.y;
+        bool ok = FitFeetNow(animator.transform, floor);
+        feetFitted = true;
+        Debug.Log("[PlayerControl] Feet " + (ok ? "fitted" : "NOT fitted (would move too far)") + ": model moved " + ((animator.transform.position.y - before) * 100f).ToString("F1")
+                  + " cm. Floor collider y=" + colliderFloor.ToString("F3") + ", visible floor y=" + (floor + extraModelSink).ToString("F3")
+                  + (string.IsNullOrEmpty(what) ? " (floor mesh not readable / not found)" : " ('" + what + "' is " + ((colliderFloor - floor - extraModelSink) * 100f).ToString("F1") + " cm below its collider)"), this);
+    }
+
+    /// <summary>How far the model is drawn below the bottom of the CharacterController.</summary>
+    public float ModelSink
+    {
+        get
+        {
+            CharacterController c = cc != null ? cc : GetComponent<CharacterController>();
+            return (sinkModelBySkinWidth && c != null ? c.skinWidth * transform.lossyScale.y : 0f) + extraModelSink;
+        }
+    }
+
     [Header("Keep the character on the table (flat map)")]
     [Tooltip("ON: the character can never be pushed or climb higher than the floor + a small step (or a jump height while jumping). Stops 'flying into the sky' caused by overlapping colliders.")]
     public bool flatMapClamp = true;
@@ -196,6 +362,16 @@ public class PlayerControl : MonoBehaviour
     [Header("Combat - aiming (hold right mouse, left click = throw)")]
     [Tooltip("ON: hold right mouse to aim (camera zooms in, crosshair shows), then left click throws. OFF: right click / G throws straight away.")]
     public bool aimToThrow = true;
+    [Tooltip("While aiming you can look this far UP (negative degrees), e.g. at somebody on a roof.")]
+    public float aimMinPitch = -60f;
+    [Tooltip("While aiming you can look this far DOWN, e.g. from a roof at somebody below.")]
+    public float aimMaxPitch = 75f;
+    [Tooltip("ON: the snowball flies in an arc that lands exactly where the crosshair points, at any height (roof to street, street to roof).")]
+    public bool snowballHitsCrosshair = true;
+    [Tooltip("Upper limit for the extra upward speed of that arc (very far targets).")]
+    public float snowballMaxLift = 15f;
+    [Tooltip("The camera never goes lower than this (metres) above the floor you stand on, so it can't look under the table. Aiming up still works: the camera stays above the floor and just tilts up.")]
+    public float minCameraAboveFloor = 0.35f;
     [Tooltip("Camera distance while aiming.")]
     public float aimDistance = 3.4f;
     [Tooltip("Over-the-shoulder offset while aiming (bigger = the character moves more to the left of the screen).")]
@@ -529,6 +705,16 @@ public class PlayerControl : MonoBehaviour
         EnsureValidController();
         cc.slopeLimit = Mathf.Min(cc.slopeLimit, maxSlope);
         if (snapToGroundOnStart) SnapToGround();
+        // the scene's own character (Training / Play in this scene): lower the model onto the table.
+        // Brawl fighters do it in BrawlPlayer when their model is fitted.
+        if (GetComponent<BrawlPlayer>() == null && animator != null && animator.transform != transform)
+        {
+            float bottom = transform.position.y + (cc.center.y - cc.height * 0.5f) * transform.lossyScale.y - ModelSink;
+            if (TrueModelBounds(animator.gameObject, out Bounds mb) && mb.size.y > 0.05f)
+                animator.transform.position += Vector3.up * (bottom - mb.min.y);   // soles exactly on the floor
+            else
+                animator.transform.position -= Vector3.up * ModelSink;
+        }
         startPos = transform.position;
         floorY = transform.position.y;
         InitCrouch();
@@ -673,7 +859,15 @@ public class PlayerControl : MonoBehaviour
         bool menuOpen = UiOpen && bot == null;
         if (inputLocked || menuOpen) { move = Vector2.zero; run = false; jump = false; }
         if (menuOpen) { look = false; wheel = 0f; }
-        if (look) { yaw += delta.x * mouseSensitivity; pitch = Mathf.Clamp(pitch + (invertY ? delta.y : -delta.y) * mouseSensitivity, minPitch, maxPitch); }
+        if (look)
+        {
+            yaw += delta.x * mouseSensitivity;
+            float lo = aiming ? Mathf.Min(minPitch, aimMinPitch) : Mathf.Min(minPitch, pitch);   // aiming: look much further up / down
+            float hi = aiming ? Mathf.Max(maxPitch, aimMaxPitch) : Mathf.Max(maxPitch, pitch);
+            pitch = Mathf.Clamp(pitch + (invertY ? delta.y : -delta.y) * mouseSensitivity, lo, hi);
+        }
+        if (!aiming && (pitch < minPitch || pitch > maxPitch))   // stopped aiming: glide back into the normal range
+            pitch = Mathf.MoveTowards(pitch, Mathf.Clamp(pitch, minPitch, maxPitch), 150f * Time.deltaTime);
         if (Mathf.Abs(wheel) > 0.01f) distance = Mathf.Clamp(distance - Mathf.Sign(wheel) * 0.6f, minDistance, maxDistance);
 
         // movement relative to camera yaw
@@ -695,6 +889,7 @@ public class PlayerControl : MonoBehaviour
         {
             vy = Mathf.Sqrt(jumpHeight * -2f * gravity);
             jumping = true;
+            Sfx.At(Sfx.B?.jump, transform.position);
             if (!PlayFittedJump() && hasJumpTrigger) { animator.SetTrigger(jumpHash); AnimTriggerFired?.Invoke(jumpTrigger); }
         }
         float dt = Mathf.Min(Time.deltaTime, 0.033f);   // a slow frame never makes a big jump
@@ -719,6 +914,9 @@ public class PlayerControl : MonoBehaviour
 
     private void LateUpdate()
     {
+        TryFitFeet();
+        if (cc != null && cc.enabled && enabled && GetComponent<BrawlPlayer>() == null)   // brawl fighters: BrawlPlayer does the steps for every copy
+            steps.Tick(transform, cc.isGrounded && !jumping, cc.height * transform.lossyScale.y * 0.55f, 0.45f, animator);
         if (bot != null) return;
         if (useCinemachine)
         {
@@ -740,8 +938,13 @@ public class PlayerControl : MonoBehaviour
                     && !vHit.transform.IsChildOf(transform))
                     vWanted = vFocus + vToCam.normalized * Mathf.Max(0.6f, vHit.distance - 0.1f);
                 Transform vt = playerVcam.transform;
+                vWanted = KeepCameraAboveFloor(vWanted, out bool vLifted);
                 vt.position = rigidCamera ? vWanted : Vector3.Lerp(vt.position, vWanted, 1f - Mathf.Exp(-cameraSmooth * Time.deltaTime));
-                vt.rotation = Quaternion.LookRotation((vFocus + vRot * Vector3.right * camShoulder * 0.5f) - vt.position);
+                vt.position = KeepCameraAboveFloor(vt.position, out _);
+                Quaternion vLook = Quaternion.LookRotation((vFocus + vRot * Vector3.right * camShoulder * 0.5f) - vt.position);
+                // lifted while aiming up: keep pointing where the mouse aims (not down at the player), so you can still throw high
+                if (vLifted) vLook = Quaternion.Slerp(vLook, vRot, aimBlend);
+                vt.rotation = vLook;
             }
             return;
         }
@@ -757,8 +960,25 @@ public class PlayerControl : MonoBehaviour
             wanted = focus + toCam.normalized * Mathf.Max(0.5f, hit.distance);
 
         float t = rigidCamera ? 1f : 1f - Mathf.Exp(-cameraSmooth * Time.deltaTime);
-        cam.transform.position = Vector3.Lerp(cam.transform.position, wanted, t);
-        cam.transform.rotation = Quaternion.LookRotation(focus - cam.transform.position);
+        wanted = KeepCameraAboveFloor(wanted, out bool lifted);
+        cam.transform.position = KeepCameraAboveFloor(Vector3.Lerp(cam.transform.position, wanted, t), out _);
+        Quaternion look = Quaternion.LookRotation(focus - cam.transform.position);
+        if (lifted) look = Quaternion.Slerp(look, rot, aimBlend);
+        cam.transform.rotation = look;
+    }
+
+    private float cameraFloorY = float.NaN;
+
+    /// <summary>Camera never below the floor the player stands on (+ Min Camera Above Floor).</summary>
+    private Vector3 KeepCameraAboveFloor(Vector3 p, out bool lifted)
+    {
+        lifted = false;
+        if (cc != null && cc.isGrounded)
+            cameraFloorY = transform.position.y + (cc.center.y - cc.height * 0.5f) * transform.lossyScale.y;
+        float f = float.IsNaN(cameraFloorY) ? transform.position.y + (cc != null ? (cc.center.y - cc.height * 0.5f) * transform.lossyScale.y : 0f) : cameraFloorY;
+        float minY = f + Mathf.Max(0f, minCameraAboveFloor);
+        if (p.y < minY) { p.y = minY; lifted = true; }
+        return p;
     }
 
     // =====================================================================
@@ -804,6 +1024,7 @@ public class PlayerControl : MonoBehaviour
         if (jumpAnimPlaying && grounded && !wasGrounded)
         {
             jumpAnimPlaying = false;
+            Sfx.At(Sfx.B?.land, transform.position);
             if (animator != null && busyTimer <= 0f && !inCrouchState)
             {
                 AnimatorStateInfo st = animator.GetCurrentAnimatorStateInfo(0);
@@ -936,6 +1157,7 @@ public class PlayerControl : MonoBehaviour
             }
             if (inCombo) { if (click) comboClicks = Mathf.Min(comboClicks + 1, 3); UpdateComboHits(); }
 
+            UpdateLunge();
             UpdateContactHits();
             busyTimer -= Time.deltaTime;
             eventTime -= Time.deltaTime;
@@ -952,7 +1174,7 @@ public class PlayerControl : MonoBehaviour
 
         if (throwClick || throwPressed)
         {
-            if (limitSnowballs && Snowballs <= 0) noAmmoTimer = 1.5f;   // HUD: "No snowballs!"
+            if (limitSnowballs && Snowballs <= 0) { noAmmoTimer = 1.5f; if (bot == null) Sfx.Ui(Sfx.B?.noAmmo); }   // HUD: "No snowballs!"
             else StartThrow();
         }
         else if (click) StartMelee(spaceHeld || !cc.isGrounded ? kneePunch : punch);
@@ -992,6 +1214,7 @@ public class PlayerControl : MonoBehaviour
         for (int i = 0; i < n; i++) comboHitTimes[i] = Mathf.Clamp01(comboHitFractions[i]) * comboDuration;
         busyTimer = comboDuration;
         BeginContact(comboPunch, comboDuration);
+        BeginLunge(0.35f);
         moveSpeedMultiplier = comboPunch.moveMultiplier;
         FireTrigger(comboTrigger);
     }
@@ -1016,6 +1239,7 @@ public class PlayerControl : MonoBehaviour
         while (comboNextHit < n && comboNextHit < allowed && comboTime >= comboHitTimes[comboNextHit])
         {
             if (contactAttack == null) DoMeleeHit(comboPunch);   // contact hits do the damage themselves
+            Sfx.At(Sfx.B?.punchWhoosh, transform.position);
             comboNextHit++;
         }
     }
@@ -1063,7 +1287,9 @@ public class PlayerControl : MonoBehaviour
         gathering = allowed && held && nearPile != null && cc.isGrounded && !IsCrouching && Snowballs < maxSnowballs;
         if (!gathering) { gatherProgress = 0f; return; }
         gatherProgress += Time.deltaTime;
-        if (gatherProgress >= gatherTime) { gatherProgress = 0f; Snowballs = Mathf.Min(maxSnowballs, Snowballs + 1); nearPile.TakeOne(); }
+        crunchTimer -= Time.deltaTime;
+        if (crunchTimer <= 0f) { crunchTimer = 0.38f; Sfx.At(Sfx.B?.snowCrunch, transform.position); }
+        if (gatherProgress >= gatherTime) { gatherProgress = 0f; Snowballs = Mathf.Min(maxSnowballs, Snowballs + 1); nearPile.TakeOne(); Sfx.At(Sfx.B?.snowReady, transform.position); }
     }
 
     private static GUIStyle hudStyle, hudBig;
@@ -1114,9 +1340,11 @@ public class PlayerControl : MonoBehaviour
         currentMelee = a;
         busyTimer = a.duration;
         bool contact = BeginContact(a, a.duration);
+        BeginLunge(a.duration * Mathf.Max(0.15f, a.activeFrom + 0.15f));
         eventTime = a.hitTime; eventPending = !contact; pending = Pending.Melee;
         moveSpeedMultiplier = a.moveMultiplier;
         FireTrigger(a.trigger);
+        Sfx.At(Sfx.B?.punchWhoosh, transform.position);   // the others hear it through BrawlPlayer
     }
 
     private void StartThrow()
@@ -1141,7 +1369,7 @@ public class PlayerControl : MonoBehaviour
     private void EndAttack()
     {
         busyTimer = 0f; eventPending = false; pending = Pending.None;
-        inCombo = false; currentMelee = null; contactAttack = null;
+        inCombo = false; currentMelee = null; contactAttack = null; lungeTarget = null;
         if (hitStopTimer > 0f && animator != null) { animator.speed = 1f; hitStopTimer = 0f; }
         moveSpeedMultiplier = 1f;
         lockFacing = false;
@@ -1158,6 +1386,69 @@ public class PlayerControl : MonoBehaviour
 
     [Tooltip("Combo: the same target can be hit again after this many seconds.")]
     public float comboRehitDelay = 0.22f;
+    [Tooltip("Hitbox size: the fists / knees hit as if they were this many times thicker than Strike Radius (chibi arms are short). 1 = exact.")]
+    public float hitboxScale = 1.8f;
+    [Tooltip("Extra reach in front of the character (metres): the hitbox reaches this much further forward than the fist / knee.")]
+    public float extraReach = 0.15f;
+
+    [Header("Attack lunge (step in so short arms connect)")]
+    [Tooltip("When you punch / knee and someone is close in front of you, turn to them and step in until the fist / knee can touch.")]
+    public bool attackLunge = true;
+    [Tooltip("How far away (metres) a target can be for the step-in.")]
+    public float lungeRange = 1.6f;
+    [Tooltip("Only targets within this angle of where you face (degrees, each side).")]
+    public float lungeAngle = 70f;
+    [Tooltip("Step-in speed (metres per second).")]
+    public float lungeSpeed = 6f;
+    [Tooltip("Space left between the two bodies after the step-in (metres).")]
+    public float lungeGap = 0.05f;
+
+    private Collider lungeTarget;
+    private float lungeTimeLeft;
+
+    /// <summary>Pick the closest hittable thing in front (within Lunge Range / Angle) to step in to.</summary>
+    private void BeginLunge(float seconds)
+    {
+        lungeTarget = null;
+        if (!attackLunge || cc == null) return;
+        Vector3 me = transform.position;
+        Vector3 fwd = transform.forward; fwd.y = 0f; fwd.Normalize();
+        float best = float.MaxValue;
+        foreach (Collider col in Physics.OverlapSphere(me + Vector3.up * 0.5f, lungeRange + 0.5f, hitMask, QueryTriggerInteraction.Ignore))
+        {
+            if (col == null || col.transform.IsChildOf(transform) || !IsHittable(col)) continue;
+            Vector3 to = col.bounds.center - me; to.y = 0f;
+            float d = to.magnitude;
+            if (d < 0.001f || d > lungeRange + 0.5f) continue;
+            if (Vector3.Angle(fwd, to) > lungeAngle) continue;
+            if (d < best) { best = d; lungeTarget = col; }
+        }
+        lungeTimeLeft = seconds;
+    }
+
+    private void UpdateLunge()
+    {
+        if (lungeTarget == null || lungeTimeLeft <= 0f || cc == null || !cc.enabled) return;
+        lungeTimeLeft -= Time.deltaTime;
+        Vector3 to = lungeTarget.bounds.center - transform.position; to.y = 0f;
+        float dist = to.magnitude;
+        if (dist < 0.001f) return;
+        Vector3 dir = to / dist;
+        transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), 1f - Mathf.Exp(-25f * Time.deltaTime));   // face the target
+        float myR = cc.radius * Mathf.Max(Mathf.Abs(transform.lossyScale.x), Mathf.Abs(transform.lossyScale.z));
+        Vector3 e = lungeTarget.bounds.extents;
+        float theirR = Mathf.Min(e.x, e.z);
+        float stopAt = myR + theirR + lungeGap;
+        if (dist <= stopAt) return;
+        cc.Move(dir * Mathf.Min(lungeSpeed * Time.deltaTime, dist - stopAt));
+    }
+
+    /// <summary>Only things that can be hit count (players, dummies, loose physics objects) - not the floor, walls or trees.</summary>
+    private static bool IsHittable(Collider col)
+    {
+        if (col.GetComponentInParent<ICombatHittable>() != null) return true;
+        return col.attachedRigidbody != null && !col.attachedRigidbody.isKinematic;
+    }
     [Tooltip("Hit stop: the attacker's animation freezes this long when a hit lands (makes hits feel solid). 0 = off.")]
     public float hitStop = 0.06f;
     private float hitStopTimer;
@@ -1246,14 +1537,16 @@ public class PlayerControl : MonoBehaviour
 
             // the limb as a capsule, tested at a few points between last frame and now (fast swings never pass through)
             float travel = Mathf.Max((ca - pa).magnitude, (cb - pb).magnitude);
-            int steps = Mathf.Clamp(Mathf.CeilToInt(travel / Mathf.Max(0.02f, a.strikeRadius)), 1, 6);
+            float hr = a.strikeRadius * Mathf.Max(0.1f, hitboxScale);
+            Vector3 reach = transform.forward * Mathf.Max(0f, extraReach);
+            int steps = Mathf.Clamp(Mathf.CeilToInt(travel / Mathf.Max(0.02f, hr)), 1, 6);
             for (int st = 1; st <= steps; st++)
             {
                 float t = st / (float)steps;
-                Vector3 A = Vector3.Lerp(pa, ca, t), B = Vector3.Lerp(pb, cb, t);
-                foreach (Collider col in Physics.OverlapCapsule(A, B, a.strikeRadius, hitMask, QueryTriggerInteraction.Ignore))
+                Vector3 A = Vector3.Lerp(pa, ca, t), B = Vector3.Lerp(pb, cb, t) + reach;
+                foreach (Collider col in Physics.OverlapCapsule(A, B, hr, hitMask, QueryTriggerInteraction.Ignore))
                 {
-                    if (col == null || col.transform.IsChildOf(transform)) continue;
+                    if (col == null || col.transform.IsChildOf(transform) || !IsHittable(col)) continue;
                     Transform root = col.attachedRigidbody != null ? col.attachedRigidbody.transform : col.transform.root;
                     if (inCombo)
                     {
@@ -1264,7 +1557,7 @@ public class PlayerControl : MonoBehaviour
 
                     Vector3 dir = col.bounds.center - transform.position; dir.y = 0f;
                     dir = dir.sqrMagnitude > 0.0001f ? dir.normalized : transform.forward;
-                    ApplyHit(col, new CombatHit { attacker = gameObject, attack = a.trigger, point = col.ClosestPoint(B), direction = dir, force = a.force, damage = a.damage }, logHits);
+                    ApplyHit(col, new CombatHit { attacker = gameObject, attack = a.trigger, point = SafeClosestPoint(col, B), direction = dir, force = a.force, damage = a.damage }, logHits);
                     hitSomething = true;
                 }
             }
@@ -1281,21 +1574,29 @@ public class PlayerControl : MonoBehaviour
     private void DoMeleeHit(MeleeAttack a)
     {
         Vector3 center = MeleeCenter(a);
-        Collider[] cols = Physics.OverlapSphere(center, a.radius, hitMask, QueryTriggerInteraction.Ignore);
+        Collider[] cols = Physics.OverlapSphere(center, a.radius * Mathf.Max(0.1f, hitboxScale * 0.75f), hitMask, QueryTriggerInteraction.Ignore);
         System.Collections.Generic.HashSet<Transform> done = new System.Collections.Generic.HashSet<Transform>();
         bool hitSomething = false;
         foreach (Collider col in cols)
         {
-            if (col == null || col.transform.IsChildOf(transform)) continue;
+            if (col == null || col.transform.IsChildOf(transform) || !IsHittable(col)) continue;
             Transform root = col.attachedRigidbody != null ? col.attachedRigidbody.transform : col.transform.root;
             if (!done.Add(root)) continue;
 
             Vector3 dir = col.bounds.center - transform.position; dir.y = 0f;
             dir = dir.sqrMagnitude > 0.0001f ? dir.normalized : transform.forward;
-            ApplyHit(col, new CombatHit { attacker = gameObject, attack = a.trigger, point = col.ClosestPoint(center), direction = dir, force = a.force, damage = a.damage }, logHits);
+            ApplyHit(col, new CombatHit { attacker = gameObject, attack = a.trigger, point = SafeClosestPoint(col, center), direction = dir, force = a.force, damage = a.damage }, logHits);
             hitSomething = true;
         }
         if (hitSomething && shakeOnHit) ScreenShake.Play(0.35f, 0.15f);
+    }
+
+    /// <summary>Collider.ClosestPoint only works on Box / Sphere / Capsule / convex Mesh colliders (buildings, trees, the floor are not): use the bounds for the others.</summary>
+    private static Vector3 SafeClosestPoint(Collider col, Vector3 p)
+    {
+        if (col is BoxCollider || col is SphereCollider || col is CapsuleCollider || col is CharacterController
+            || (col is MeshCollider mc && mc.convex)) return col.ClosestPoint(p);
+        return col.bounds.ClosestPoint(p);
     }
 
     /// <summary>Shared by punches and snowballs: tells the target, pushes rigidbodies and other players.</summary>
@@ -1372,8 +1673,17 @@ public class PlayerControl : MonoBehaviour
         rb.mass = 0.2f;
         rb.interpolation = RigidbodyInterpolation.Interpolate;
         rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
-        rb.linearVelocity = dir * snowballSpeed + Vector3.up * snowballUpward;
+        float lift = snowballUpward;
+        if (snowballHitsCrosshair)
+        {
+            // gravity pulls the ball down 0.5*g*t^2 on the way: add exactly that much upward speed so it arrives at the target, high or low
+            float flight = Vector3.Distance(start, target) / Mathf.Max(1f, snowballSpeed);
+            lift = Mathf.Min(0.5f * Mathf.Abs(Physics.gravity.y) * flight, snowballMaxLift);
+        }
+        rb.useGravity = true;
+        rb.linearVelocity = dir * snowballSpeed + Vector3.up * lift;
         SnowballThrown?.Invoke(start, rb.linearVelocity);
+        Sfx.At(Sfx.B?.throwWhoosh, start);
 
         Collider ballCol = ball.GetComponent<Collider>();
         if (ballCol != null)

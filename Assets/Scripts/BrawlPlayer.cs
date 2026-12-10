@@ -220,6 +220,7 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
             index = Mathf.Clamp(defaultModel, 0, lib.characters.Count - 1);
         if (index == appliedModel || lib.characters[index].prefab == null) return;
         appliedModel = index;
+        feetFitted = false; feetFitTimer = 0.35f;
 
         if (modelInstance != null) Destroy(modelInstance);
         outlineMats.Clear();
@@ -233,7 +234,9 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
         anim = modelInstance.GetComponentInChildren<Animator>(true);
         if (anim != null)
         {
-            if (brawlController != null) anim.runtimeAnimatorController = brawlController;
+            RuntimeAnimatorController own = lib.characters[index].controller3D;   // e.g. Female 1 -> PlayerAnim_Female3D (her own blink)
+            if (own != null) anim.runtimeAnimatorController = own;
+            else if (brawlController != null) anim.runtimeAnimatorController = brawlController;
             anim.applyRootMotion = false;
             anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             animParams.Clear();
@@ -291,11 +294,14 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
         if (!ModelBounds(out b)) return;
         CharacterController cc = GetComponent<CharacterController>();
         float feet = transform.position.y + (cc != null ? (cc.center.y - cc.height * 0.5f) * transform.lossyScale.y : 0f);
+        PlayerControl ctl = GetComponent<PlayerControl>();
+        if (ctl != null) feet -= ctl.ModelSink;   // the controller floats Skin Width above the floor: put the feet ON the floor
         modelInstance.transform.position += Vector3.up * (feet - b.min.y);
     }
 
     private bool ModelBounds(out Bounds b)
     {
+        if (PlayerControl.TrueModelBounds(modelInstance, out b) && b.size.y > 0.01f) return true;   // real vertices: feet really on the floor
         b = new Bounds(); bool any = false;
         foreach (Renderer r in modelInstance.GetComponentsInChildren<Renderer>(true))
         {
@@ -316,6 +322,7 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
 
         if (IsOwner)
         {
+            if (Alive.Value && pc != null && pc.IsGrounded) steps.Tick(transform, true, characterHeight * 0.55f, 0.45f, anim);
             pc.inputLocked = !Alive.Value || !BrawlMatchManager.AllowFighting;
             if (anim != null)
             {
@@ -327,6 +334,7 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
         }
         else if (anim != null && Alive.Value)
         {
+            steps.Tick(transform, netGrounded.Value, characterHeight * 0.55f, 0.45f, anim);   // other players' footsteps (mine: below)
             if (HasParam(SpeedH)) anim.SetFloat(SpeedH, netSpeed.Value, 0.1f, Time.deltaTime);
             if (HasParam(GroundedH)) anim.SetBool(GroundedH, netGrounded.Value);
             if (HasParam(CrouchingH)) anim.SetBool(CrouchingH, netCrouching.Value);
@@ -364,6 +372,26 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
     private void LateUpdate()
     {
         if (IsSpawned && IsOwner && !IsBot && !Alive.Value && !HideHud) Spectate();
+        TryFitFeet();
+    }
+
+    // ---- soles on the floor in the real idle pose (every copy, owner or not) ----
+    private float feetFitTimer = 0.35f;
+    private bool feetFitted;
+
+    private void TryFitFeet()
+    {
+        if (feetFitted || !IsSpawned || modelInstance == null || !Alive.Value || HideHud) return;
+        if (feetFitTimer > 0f) { feetFitTimer -= Time.deltaTime; return; }
+        if (!netGrounded.Value || netSpeed.Value > 0.05f || netCrouching.Value) return;   // wait for a calm standing pose
+        CharacterController body = GetComponent<CharacterController>();
+        if (body == null || !body.enabled) return;
+        if (pc == null) pc = GetComponent<PlayerControl>();
+        float floor = PlayerControl.GroundUnder(transform, transform.position.y + (body.center.y - body.height * 0.5f) * transform.lossyScale.y);
+        if (pc == null || pc.feetOnVisibleFloor) floor = PlayerControl.VisibleFloorY(transform.position, floor, transform, out _);   // collider higher than the floor you see
+        if (pc != null) floor -= pc.extraModelSink;
+        PlayerControl.FitFeetNow(modelInstance.transform, floor);
+        feetFitted = true;
     }
 
     // ================================================================
@@ -378,6 +406,8 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
     private void AnimTriggerRpc(FixedString32Bytes trigger)
     {
         if (anim == null || !Alive.Value) return;
+        string tn = trigger.ToString();
+        if (tn == "Punch" || tn == "KneePunch" || tn == "PunchCombo") Sfx.At(Sfx.B?.punchWhoosh, transform.position);
         int h = Animator.StringToHash(trigger.ToString());
         if (HasParam(h)) anim.SetTrigger(h);
     }
@@ -399,6 +429,7 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
     [Rpc(SendTo.NotOwner)]
     private void SnowballRpc(Vector3 start, Vector3 velocity)
     {
+        Sfx.At(Sfx.B?.throwWhoosh, start);
         GameObject ball = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         ball.name = "Snowball (copy)";
         ball.transform.position = start;
@@ -458,6 +489,10 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
     {
         flashT = flashTime;
         if (Alive.Value && Health.Value > 0f) StartCoroutine(ImpactFreeze(snowball ? impactFreeze * 0.5f : impactFreeze));
+        // sounds (the snowball's own splat is played by the snowball)
+        Vector3 at0 = point != Vector3.zero ? point : transform.position + Vector3.up * characterHeight * 0.7f;
+        if (!snowball) Sfx.At(damage >= 15f ? Sfx.B?.heavyHit : Sfx.B?.punchHit, at0);
+        if (Alive.Value && Health.Value > 0f && Random.value < (snowball ? 0.35f : 0.6f)) Sfx.At(IsFemale ? Sfx.B?.femaleHurt : Sfx.B?.maleHurt, transform.position);
         if (damage > 0f)
         {
             Color col = snowball ? new Color(0.6f, 0.85f, 1f) : (damage >= 15f ? new Color(1f, 0.55f, 0.1f) : Color.white);
@@ -492,8 +527,51 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
         UpdateTag();
     }
 
+    /// <summary>KO: the body lies on the ground and can no longer be hit, lunged at or bumped into - on every computer
+    /// (it runs from the synced Alive variable).</summary>
+    private void DisableBody()
+    {
+        CharacterController body = GetComponent<CharacterController>();
+        float feetOffset = body != null ? (body.center.y - body.height * 0.5f) * transform.lossyScale.y : 0f;
+        foreach (Collider c in GetComponentsInChildren<Collider>(true)) c.enabled = false;
+        if (IsOwner)
+        {
+            // knocked out in the air: drop onto the ground (nothing else moves the body any more)
+            Vector3 p = transform.position;
+            float best = float.MaxValue, groundY = float.NaN;
+            foreach (RaycastHit h in Physics.RaycastAll(p + Vector3.up * 0.3f, Vector3.down, 60f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (h.collider.GetComponentInParent<BrawlPlayer>() != null) continue;
+                if (h.distance < best) { best = h.distance; groundY = h.point.y; }
+            }
+            float skin = body != null ? body.skinWidth * transform.lossyScale.y : 0f;   // same height as when standing, so the model meets the floor
+            if (!float.IsNaN(groundY)) { p.y = groundY - feetOffset + skin; transform.position = p; }
+        }
+        Physics.SyncTransforms();
+    }
+
+    /// <summary>The character's voice: from the Character Library (Female 1 / Female 2 ...).</summary>
+    private bool IsFemale
+    {
+        get
+        {
+            CharacterLibrary lib = CharacterLibrary.Load();
+            int i = appliedModel;
+            return lib != null && lib.characters != null && i >= 0 && i < lib.characters.Count && lib.characters[i] != null
+                   && lib.characters[i].gender == CharacterLibrary.Gender.Female;
+        }
+    }
+
+    private readonly Sfx.Steps steps = new Sfx.Steps();
+
     private void EnterKnockedOut(bool instant)
     {
+        DisableBody();
+        if (!instant)
+        {
+            Sfx.At(IsFemale ? Sfx.B?.femaleDeath : Sfx.B?.maleDeath, transform.position);
+            Sfx.AtLater(Sfx.B?.bodyFall, transform.position, 0.55f);
+        }
         if (anim != null)
         {
             foreach (AnimatorControllerParameter prm in anim.parameters)

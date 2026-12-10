@@ -521,6 +521,9 @@ public static class MatchSessionData
 
     /// <summary>The real game scene. Set by HostSettingManager when the character-selection scene is loaded first; that scene loads this one when everybody is ready.</summary>
     public static string PendingGameScene = "";
+    /// <summary>Training mode: the character (CharacterLibrary index) and colour picked on the selection screen. -1 = keep the scene's own character.</summary>
+    public static int TrainingModel = -1;
+    public static int TrainingColor = -1;
 
     public static event Action OnProfileUpdated;
 

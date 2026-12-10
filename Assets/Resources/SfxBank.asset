@@ -1,0 +1,240 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 03742efe5e314186b9a26f3451cf7a95, type: 3}
+  m_Name: SfxBank
+  m_EditorClassIdentifier: 
+  punchWhoosh:
+    clips:
+    - {fileID: 8300000, guid: 846c025c229cca84eb973bc58d0cc506, type: 3}
+    - {fileID: 8300000, guid: 56efa06d8b3884144bacc3bf065a2f7d, type: 3}
+    volume: 0.7
+    start: 0
+    maxLength: 0.4
+    randomStart: 0
+    pitchJitter: 0.08
+  punchHit:
+    clips:
+    - {fileID: 8300000, guid: 3e5e6754effd6c24bbac7e3d030c5112, type: 3}
+    volume: 0.9
+    start: 0
+    maxLength: 0.6
+    randomStart: 0
+    pitchJitter: 0.08
+  heavyHit:
+    clips:
+    - {fileID: 8300000, guid: b9e3f20b0c5adfe42817193629daa277, type: 3}
+    volume: 1
+    start: 0
+    maxLength: 1.1
+    randomStart: 0
+    pitchJitter: 0.05
+  bodyFall:
+    clips:
+    - {fileID: 8300000, guid: 1873bc66dd3fa8648b03b653cfb8641d, type: 3}
+    volume: 0.9
+    start: 0
+    maxLength: 0
+    randomStart: 0
+    pitchJitter: 0.04
+  maleHurt:
+    clips:
+    - {fileID: 8300000, guid: 7e11a80f0026d0f40b01ceb7f67884f6, type: 3}
+    volume: 0.8
+    start: 0
+    maxLength: 0
+    randomStart: 0
+    pitchJitter: 0.06
+  femaleHurt:
+    clips:
+    - {fileID: 8300000, guid: 6177b6b059e859d47a76d1b6ba6a08e5, type: 3}
+    volume: 0.8
+    start: 0
+    maxLength: 0.35
+    randomStart: 0
+    pitchJitter: 0.06
+  maleDeath:
+    clips:
+    - {fileID: 8300000, guid: d05c59e1ae5ff8d4d9651e20476716b7, type: 3}
+    volume: 0.9
+    start: 0
+    maxLength: 0
+    randomStart: 0
+    pitchJitter: 0.03
+  femaleDeath:
+    clips:
+    - {fileID: 8300000, guid: 846facc77420bde41bc34b3869e65ad7, type: 3}
+    volume: 0.9
+    start: 0
+    maxLength: 0
+    randomStart: 0
+    pitchJitter: 0.03
+  bagHit:
+    clips:
+    - {fileID: 8300000, guid: 68530c2b85bcb2540973874e15bd1c97, type: 3}
+    volume: 0.9
+    start: 2.15
+    maxLength: 0.9
+    randomStart: 0
+    pitchJitter: 0.08
+  throwWhoosh:
+    clips:
+    - {fileID: 8300000, guid: 1fbd7f2a04cdaf94e9b4ee4b97973417, type: 3}
+    volume: 0.6
+    start: 0.05
+    maxLength: 0.9
+    randomStart: 0
+    pitchJitter: 0.08
+  snowballHit:
+    clips:
+    - {fileID: 8300000, guid: c78496c8d31c98547a62e27bef730542, type: 3}
+    volume: 0.9
+    start: 0
+    maxLength: 0
+    randomStart: 0
+    pitchJitter: 0.08
+  snowballImpact:
+    clips:
+    - {fileID: 8300000, guid: 1ea8d39bec67f7a4094b16b2d6813e9c, type: 3}
+    volume: 0.7
+    start: 0.15
+    maxLength: 0.55
+    randomStart: 0
+    pitchJitter: 0.1
+  snowCrunch:
+    clips:
+    - {fileID: 8300000, guid: 13c5595b7d79b604a96a5df27da9e1d3, type: 3}
+    volume: 0.7
+    start: 0
+    maxLength: 0.4
+    randomStart: 1
+    pitchJitter: 0.05
+  snowReady:
+    clips:
+    - {fileID: 8300000, guid: 02ceaeb7971fa4948a02b39959d630cd, type: 3}
+    volume: 0.6
+    start: 0
+    maxLength: 0.25
+    randomStart: 0
+    pitchJitter: 0.08
+  noAmmo:
+    clips:
+    - {fileID: 8300000, guid: 3f50bde895db64845b3b5de38bf46caa, type: 3}
+    volume: 0.8
+    start: 0
+    maxLength: 0
+    randomStart: 0
+    pitchJitter: 0.02
+  pileRefill:
+    clips:
+    - {fileID: 8300000, guid: 02ceaeb7971fa4948a02b39959d630cd, type: 3}
+    volume: 0.5
+    start: 0
+    maxLength: 0.25
+    randomStart: 0
+    pitchJitter: 0.1
+  footstep:
+    clips:
+    - {fileID: 8300000, guid: d474741606e40674ca29d1aaadfcb9f8, type: 3}
+    volume: 0.5
+    start: 0.06
+    maxLength: 0.35
+    randomStart: 0
+    pitchJitter: 0.1
+  jump:
+    clips:
+    - {fileID: 8300000, guid: a6583bcf45115fe4eae3de7491c44c59, type: 3}
+    volume: 0.5
+    start: 0
+    maxLength: 0
+    randomStart: 0
+    pitchJitter: 0.06
+  land:
+    clips:
+    - {fileID: 8300000, guid: d474741606e40674ca29d1aaadfcb9f8, type: 3}
+    volume: 0.8
+    start: 0
+    maxLength: 0
+    randomStart: 0
+    pitchJitter: 0.05
+  crouch:
+    clips: []
+    volume: 1
+    start: 0
+    maxLength: 0
+    randomStart: 0
+    pitchJitter: 0.05
+  countdown:
+    clips:
+    - {fileID: 8300000, guid: a0edda5ff168cb84db188f16cd3b7c08, type: 3}
+    volume: 0.8
+    start: 0
+    maxLength: 0
+    randomStart: 0
+    pitchJitter: 0
+  fightBell:
+    clips:
+    - {fileID: 8300000, guid: 8c2a677991e4c5d438301feab5f9a33f, type: 3}
+    volume: 0.9
+    start: 0.1
+    maxLength: 0
+    randomStart: 0
+    pitchJitter: 0
+  knockOut:
+    clips:
+    - {fileID: 8300000, guid: 60c9e82850c6e0843874b8bad855d82f, type: 3}
+    volume: 0.8
+    start: 0
+    maxLength: 0
+    randomStart: 0
+    pitchJitter: 0
+  victory:
+    clips:
+    - {fileID: 8300000, guid: f867c1ca79afdab43b943aece0421b49, type: 3}
+    volume: 0.8
+    start: 0
+    maxLength: 0
+    randomStart: 0
+    pitchJitter: 0
+  defeat:
+    clips: []
+    volume: 0.8
+    start: 0
+    maxLength: 0
+    randomStart: 0
+    pitchJitter: 0
+  rematchPopup:
+    clips:
+    - {fileID: 8300000, guid: 25a72e2efc91f01488512388175ee49e, type: 3}
+    volume: 0.8
+    start: 0.1
+    maxLength: 0
+    randomStart: 0
+    pitchJitter: 0
+  stepDone:
+    clips:
+    - {fileID: 8300000, guid: 3bec62674e7cb334a87b78d99a03d949, type: 3}
+    volume: 0.6
+    start: 0
+    maxLength: 1.25
+    randomStart: 0
+    pitchJitter: 0
+  trainingDone:
+    clips:
+    - {fileID: 8300000, guid: f867c1ca79afdab43b943aece0421b49, type: 3}
+    volume: 0.8
+    start: 0
+    maxLength: 0
+    randomStart: 0
+    pitchJitter: 0
+  minDistance: 4
+  maxDistance: 45
+  spatialBlend: 0.75
