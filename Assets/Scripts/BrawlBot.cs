@@ -50,6 +50,7 @@ public class BrawlBot : MonoBehaviour
         // one-frame buttons
         input.attack = false; input.jump = false;
         input.move = Vector2.zero; input.run = false; input.gather = false; input.kneeHeld = false;
+        input.kick = false; input.flipKick = false; input.roll = false;
 
         if (!me.Alive.Value || !BrawlMatchManager.AllowFighting) { input.aimHeld = false; return; }
 
@@ -113,9 +114,13 @@ public class BrawlBot : MonoBehaviour
             if (attackCooldown <= 0f && !pc.IsAttacking && !pc.IsStaggered)
             {
                 float r = Random.value;
-                if (r < 0.2f) input.kneeHeld = true;                                     // knee
-                else if (r < 0.5f && pc.enableCombo) { wantCombo = true; comboWindow = 1.5f; }   // combo: keep clicking
-                input.attack = true;
+                bool clicked = true;
+                if (r < 0.15f) input.kneeHeld = true;                                    // knee
+                else if (r < 0.35f && pc.enableKicks) { input.kick = true; clicked = false; }      // MMA kick
+                else if (r < 0.45f && pc.enableKicks) { input.flipKick = true; clicked = false; }  // flip kick
+                else if (r < 0.52f && pc.enableRoll) { input.roll = true; clicked = false; }       // dodge roll
+                else if (r < 0.75f && pc.enableCombo) { wantCombo = true; comboWindow = 1.5f; }   // combo: keep clicking
+                input.attack = clicked;
                 attackCooldown = AttackDelay + Random.Range(0f, ReactionJitter);
             }
             else if (distT < melee * 0.5f) input.move = new Vector2(Random.value < 0.5f ? -0.6f : 0.6f, -0.5f);   // too close: step back a bit

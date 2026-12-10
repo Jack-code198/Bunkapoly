@@ -17,6 +17,7 @@ public class BoardCameraGuard : CinemachineExtension
     [Tooltip("What the camera looks at (main: the orbit pivot, dice: the dice pivot). Empty = the camera's Look At / Tracking Target.")]
     public Transform pivot;
     private bool hasFirst;
+    private float smooth = 1f;
     private Vector3 firstCam;
 
     // ---- shared building list (one per scene, rebuilt now and then so new TileBuilding_ show up) ----
@@ -79,8 +80,11 @@ public class BoardCameraGuard : CinemachineExtension
             if (!moved) break;
         }
 
-        if (!roomLimited && keep < dist * MinKeep) keep = dist;   // a building would put it in the player's face: leave it
-        if (keep < dist - 0.001f) state.RawPosition = p + dir * keep;
+        if (keep < dist * MinKeep) keep = roomLimited ? dist * MinKeep : dist;   // never right up close
+        // glide instead of jumping in / out
+        float want = keep / dist;
+        smooth = deltaTime < 0f ? want : Mathf.MoveTowards(smooth, want, Mathf.Max(0.01f, deltaTime) * (want < smooth ? 3f : 1.5f));
+        if (smooth < 0.999f) state.RawPosition = p + dir * (dist * smooth);
     }
 
     /// <summary>Distance along dir from a point INSIDE box b to where the line leaves it.</summary>

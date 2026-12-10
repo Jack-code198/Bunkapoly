@@ -10,7 +10,7 @@ using UnityEngine;
 public class TrainingDummy : MonoBehaviour, ICombatHittable
 {
     [Header("Health")]
-    public float maxHP = 100f;
+    public float maxHP = 250f;
     [Tooltip("Seconds lying on the ground before it stands up again with full HP.")]
     public float respawnDelay = 3f;
     [Tooltip("Voice when hit / knocked out (character sandbags only): 0 = male, 1 = female, -1 = none.")]
@@ -240,7 +240,7 @@ public class TrainingDummy : MonoBehaviour, ICombatHittable
     /// Training: a real character as a sandbag (random from the Character Library), with a red outline.
     /// Same rules as the sandbag: HP bar, hit reaction, falls at 0 HP and gets back up.
     /// </summary>
-    public static TrainingDummy SpawnCharacter(Vector3 pos, Quaternion rot, float height, Color outline, RuntimeAnimatorController fallbackController, float hp = 100f)
+    public static TrainingDummy SpawnCharacter(Vector3 pos, Quaternion rot, float height, Color outline, RuntimeAnimatorController fallbackController, float hp = 250f)
     {
         CharacterLibrary lib = CharacterLibrary.Load();
         if (lib == null || lib.characters == null) return null;

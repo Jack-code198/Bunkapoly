@@ -33,6 +33,16 @@ public static class CombatAnimSetup
         ("throw.fbx",       "throw",       "Throw",     new Vector3(420, 300, 0)),
         ("punch combo.fbx", "punch_combo", "PunchCombo", new Vector3(640, 140, 0)),
         ("Hit Reaction.fbx", "hit_reaction", "Hit",     new Vector3(640, 220, 0)),
+        // kicks (F, F F F chain, F while running / in the air, Q) and rolls (C)
+        ("Mma_Kick.fbx",       "mma_kick",       "MmaKick",    new Vector3(860, 60, 0)),
+        ("Mma_Kick_1.fbx",     "mma_kick_1",     "MmaKick1",   new Vector3(860, 130, 0)),
+        ("Mma_Kick_2.fbx",     "mma_kick_2",     "MmaKick2",   new Vector3(860, 200, 0)),
+        ("Mma_Kick_3.fbx",     "mma_kick_3",     "MmaKick3",   new Vector3(860, 270, 0)),
+        ("Flying_Kick.fbx",    "flying_kick",    "FlyingKick", new Vector3(860, 340, 0)),
+        ("Drop_Kick.fbx",      "drop_kick",      "DropKick",   new Vector3(860, 410, 0)),
+        ("Flip_Kick.fbx",      "flip_kick",      "FlipKick",   new Vector3(860, 480, 0)),
+        ("Stand_To_Roll.fbx",  "stand_to_roll",  "Roll",       new Vector3(1080, 140, 0)),
+        ("Run_To_Rolling.fbx", "run_to_rolling", "RunRoll",    new Vector3(1080, 220, 0)),
     };
 
     [MenuItem("Bunkapoly/Setup Combat Animations")]
@@ -204,6 +214,13 @@ public static class CombatAnimSetup
             if (st == null) st = sm.AddState(a.clip, a.pos);
             st.motion = clip;
             st.writeDefaultValues = true;
+            // kicks / rolls play at the AttackSpeed float (PlayerControl sets it: faster moves, shorter recovery)
+            if (a.trigger.Contains("Kick") || a.trigger.Contains("Roll"))
+            {
+                EnsureFloat(ctrl, "AttackSpeed", 1f);
+                st.speedParameterActive = true;
+                st.speedParameter = "AttackSpeed";
+            }
 
             // Any State -> attack (remove old ones first so running again never duplicates)
             foreach (AnimatorStateTransition t in sm.anyStateTransitions.Where(t => t.destinationState == st).ToArray())
@@ -228,6 +245,15 @@ public static class CombatAnimSetup
         SetupJumpSpeed(ctrl, sm);
         SetupCrouch(ctrl, sm, loco);
         EditorUtility.SetDirty(ctrl);
+    }
+
+    private static void EnsureFloat(AnimatorController ctrl, string name, float def)
+    {
+        if (ctrl.parameters.Any(p => p.name == name)) return;
+        ctrl.AddParameter(name, AnimatorControllerParameterType.Float);
+        AnimatorControllerParameter[] ps = ctrl.parameters;
+        for (int i = 0; i < ps.Length; i++) if (ps[i].name == name) ps[i].defaultFloat = def;
+        ctrl.parameters = ps;
     }
 
     /// <summary>ComboEnd trigger: stops the punch combo early (when the player stops clicking).</summary>

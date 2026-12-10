@@ -31,7 +31,7 @@ public class TrainingGuide : MonoBehaviour
 
     // what the player has done
     private PlayerControl player;
-    private Vector3 lastPos; private float walked, runTime, airTime, crouchTime, aimTime, lookTurned, lastCamYaw;
+    private Vector3 lastPos; private float walked, runTime, airTime, crouchTime, aimTime, lookTurned, lastCamYaw, rollTime;
     private int lastSnowballs = -1; private bool madeSnowball;
     private readonly HashSet<string> hitsBy = new HashSet<string>();
     private bool knockedOut;
@@ -63,6 +63,12 @@ public class TrainingGuide : MonoBehaviour
         steps.Add(new Step("Punch", "Walk up to the sandbag and LEFT CLICK to punch it.", () => hitsBy.Contains("Punch")));
         steps.Add(new Step("Punch combo", "LEFT CLICK again and again while punching for a combo.", () => hitsBy.Contains("PunchCombo")));
         steps.Add(new Step("Flying knee", "Hold SPACE and LEFT CLICK to knee the sandbag.", () => hitsBy.Contains("KneePunch")));
+        steps.Add(new Step("Kick", "Press F to kick the sandbag.", () => hitsBy.Contains("MmaKick")));
+        steps.Add(new Step("Kick combo", "Press F again and again while kicking: up to 4 kicks in a row.", () => hitsBy.Contains("MmaKick1") || hitsBy.Contains("MmaKick2") || hitsBy.Contains("MmaKick3")));
+        steps.Add(new Step("Flying kick", "Jump (SPACE) and press F in the air - or hold SPACE and press F.", () => hitsBy.Contains("FlyingKick")));
+        steps.Add(new Step("Drop kick", "Run at the sandbag (hold SHIFT) and press F.", () => hitsBy.Contains("DropKick")));
+        steps.Add(new Step("Flip kick", "Press Q for a flip kick.", () => hitsBy.Contains("FlipKick")));
+        steps.Add(new Step("Roll", "Press C to roll (standing or running). Nobody can hit you while you roll - use it to dodge!", () => rollTime > 0.25f));
         steps.Add(new Step("Make snowballs", "Stand on a snow pile and hold E (bottom right shows how many you carry).", () => madeSnowball));
         steps.Add(new Step("Aim", "Hold RIGHT MOUSE to aim (the camera zooms in).", () => aimTime > 0.5f));
         steps.Add(new Step("Throw", "While aiming, LEFT CLICK to throw. Hit the sandbag with a snowball!", () => hitsBy.Contains("Snowball")));
@@ -135,6 +141,7 @@ public class TrainingGuide : MonoBehaviour
         if (speed > player.walkSpeed * 1.25f && player.IsGrounded) runTime += dt;
         if (!player.IsGrounded) airTime += dt; else if (airTime < 0.2f) airTime = 0f;
         if (player.IsCrouching) crouchTime += dt;
+        if (player.IsRolling) rollTime += dt;
         if (player.IsAiming) aimTime += dt;
         lastPos = p;
 
@@ -170,12 +177,18 @@ public class TrainingGuide : MonoBehaviour
         doneText.gameObject.SetActive(doneFlash > 0f);
         panelImg.color = doneFlash > 0f ? new Color(0.1f, 0.35f, 0.15f, 0.88f) : new Color(0.08f, 0.1f, 0.18f, 0.85f);
 
-        string list = "";
-        for (int i = 0; i < steps.Count; i++)
+        // the list shows the steps around the current one (it no longer fits all at once)
+        const int Shown = 9;
+        int from = Mathf.Clamp(index - 3, 0, Mathf.Max(0, steps.Count - Shown));
+        int to = Mathf.Min(steps.Count, from + Shown);
+        string list = from > 0 ? "<color=#9AA0B0>   ...</color>\n" : "";
+        for (int i = from; i < to; i++)
             list += (i < index || (i == index && doneFlash > 0f) ? "<color=#7CFF8A>v  " : i == index ? "<color=#FFD966>>  " : "<color=#9AA0B0>-  ") + steps[i].title + "</color>\n";
+        if (to < steps.Count) list += "<color=#9AA0B0>   ...</color>\n";
         listText.text = list;
 
-        bool noSandbag = FindFirstObjectByType<TrainingDummy>() == null && index >= 5 && index != 8 && index != 9;
+        string cur = steps[index].title;
+        bool noSandbag = FindFirstObjectByType<TrainingDummy>() == null && index >= 5 && cur != "Make snowballs" && cur != "Aim" && cur != "Roll";
         hintText.text = noSandbag ? "No sandbag in this scene: add one with Bunkapoly > Create Sandbag Character (or press TAB to skip)." : "TAB = skip this step     ESC = pause";
     }
 

@@ -261,7 +261,7 @@ public class PlayerControl : MonoBehaviour
     // =====================================================================
     //  COMBAT  (left click punch, Space + left click knee punch, right click / G snowball)
     // =====================================================================
-    public enum StrikeLimb { Auto, Fists, Knees, FistsAndFeet, KneesAndFeet }
+    public enum StrikeLimb { Auto, Fists, Knees, FistsAndFeet, KneesAndFeet, Feet }
 
     [System.Serializable]
     public class MeleeAttack
@@ -298,6 +298,16 @@ public class PlayerControl : MonoBehaviour
         [Range(0f, 1f)] public float activeTo = 0.85f;
         [Tooltip("0 = cannot walk during the attack, 1 = full speed.")]
         [Range(0f, 1f)] public float moveMultiplier = 0f;
+        [Tooltip("Plays the animation this many times faster (needs 'Setup Combat Animations': the state uses the AttackSpeed parameter).")]
+        public float animSpeed = 1f;
+        [Tooltip("Only this first part of the animation is used; the rest (slow recovery) is cut.")]
+        [Range(0.3f, 1f)] public float clipPart = 0.85f;
+        [Tooltip("Step-in range for this attack (metres). 0 = the general Lunge Range.")]
+        public float lungeRange = 0f;
+        [Tooltip("Extra reach in front for this attack (metres). -1 = the general Extra Reach.")]
+        public float extraReach = -1f;
+        [Tooltip("At the end, blend straight back to standing / running (no recovery pose).")]
+        public bool cutToLocomotion = false;
     }
 
     [Header("Combat - melee")]
@@ -328,6 +338,120 @@ public class PlayerControl : MonoBehaviour
     [Tooltip("Range / radius / height / force / move speed used by every combo punch (duration / hit time are not used).")]
     public MeleeAttack comboPunch = new MeleeAttack { trigger = "PunchCombo", clipName = "punch_combo", range = 0.9f, radius = 0.6f, height = 1.2f, force = 5f, damage = 8f, moveMultiplier = 0f };
 
+    [Header("Combat - kicks (F) / flip kick (Q) / roll (C)")]
+    public bool enableKicks = true;
+#if ENABLE_INPUT_SYSTEM
+    public Key kickKey = Key.F;
+    public Key flipKickKey = Key.Q;
+    public Key rollKey = Key.C;
+#else
+    public KeyCode kickKey = KeyCode.F;
+    public KeyCode flipKickKey = KeyCode.Q;
+    public KeyCode rollKey = KeyCode.C;
+#endif
+    [Tooltip("F, F, F ... : the MMA kicks one after another (press again after this part of the current kick).")]
+    [Range(0f, 1f)] public float kickChainFrom = 0.45f;
+    public MeleeAttack[] mmaKicks =
+    {
+        new MeleeAttack { trigger = "MmaKick",  clipName = "mma_kick",   hitFraction = 0.4f, damage = 12f, range = 1.0f, radius = 0.6f, height = 0.9f, force = 7f, strikeWith = StrikeLimb.Feet, strikeRadius = 0.2f, activeFrom = 0.2f, activeTo = 0.75f },
+        new MeleeAttack { trigger = "MmaKick1", clipName = "mma_kick_1", hitFraction = 0.4f, damage = 12f, range = 1.0f, radius = 0.6f, height = 0.9f, force = 7f, strikeWith = StrikeLimb.Feet, strikeRadius = 0.2f, activeFrom = 0.2f, activeTo = 0.75f },
+        new MeleeAttack { trigger = "MmaKick2", clipName = "mma_kick_2", hitFraction = 0.4f, damage = 13f, range = 1.0f, radius = 0.6f, height = 0.9f, force = 8f, strikeWith = StrikeLimb.Feet, strikeRadius = 0.2f, activeFrom = 0.2f, activeTo = 0.75f },
+        new MeleeAttack { trigger = "MmaKick3", clipName = "mma_kick_3", hitFraction = 0.4f, damage = 16f, range = 1.0f, radius = 0.6f, height = 0.9f, force = 11f, strikeWith = StrikeLimb.Feet, strikeRadius = 0.2f, activeFrom = 0.2f, activeTo = 0.8f },
+    };
+    [Tooltip("F in the air, or SPACE + F.")]
+    public MeleeAttack flyingKick = new MeleeAttack { trigger = "FlyingKick", clipName = "flying_kick", hitFraction = 0.45f, damage = 22f, range = 1.1f, radius = 0.7f, height = 1.0f, force = 12f, strikeWith = StrikeLimb.Feet, strikeRadius = 0.22f, activeFrom = 0.25f, activeTo = 0.8f, moveMultiplier = 0.3f };
+    [Tooltip("F while running (SHIFT).")]
+    public MeleeAttack dropKick = new MeleeAttack { trigger = "DropKick", clipName = "drop_kick", hitFraction = 0.35f, damage = 25f, range = 1.2f, radius = 0.7f, height = 0.8f, force = 14f, strikeWith = StrikeLimb.Feet, strikeRadius = 0.24f, activeFrom = 0.2f, activeTo = 0.6f };
+    [Tooltip("Q.")]
+    public MeleeAttack flipKick = new MeleeAttack { trigger = "FlipKick", clipName = "flip_kick", hitFraction = 0.45f, damage = 18f, range = 1.0f, radius = 0.7f, height = 1.1f, force = 10f, strikeWith = StrikeLimb.Feet, strikeRadius = 0.22f, activeFrom = 0.25f, activeTo = 0.8f };
+
+    [Tooltip("C = roll (standing: Stand To Roll, running: Run To Rolling). Rolling = cannot be hit.")]
+    public bool enableRoll = true;
+    public string rollTrigger = "Roll";
+    public string runRollTrigger = "RunRoll";
+    public string rollClipName = "stand_to_roll";
+    public string runRollClipName = "run_to_rolling";
+    public float rollDuration = 1.0f;
+    public float runRollDuration = 1.1f;
+    [Tooltip("Nobody can hit you while rolling.")]
+    public bool rollDodges = true;
+    [Tooltip("How far a roll carries you forward (metres). Fast at the start, slowing down at the end.")]
+    public float rollDistance = 3.2f;
+    [Tooltip("Only this first part of the roll animation is used (the slow getting-up at the end is cut, you can act again at once).")]
+    [Range(0.3f, 1f)] public float rollClipPart = 0.55f;
+    [Tooltip("Roll animation speed (x faster).")]
+    public float rollAnimSpeed = 1.6f;
+    [Tooltip("Extra forward push while rolling (metres per second), on top of Roll Distance. 0 = none.")]
+    public float rollPush = 0f;
+    private readonly MeleeAttack rollMove = new MeleeAttack { trigger = "Roll", damage = 0f, contactHits = false, useRootMotion = false, moveMultiplier = 0f, cutToLocomotion = true };
+    private bool rolling;
+    private float rollLength;
+    /// <summary>True while rolling (dodging: hits are ignored).</summary>
+    public bool IsRolling => rolling;
+
+    [SerializeField, HideInInspector] private int moveTuning;
+    private const int MoveTuningVersion = 2;
+
+    /// <summary>Fast kicks with long reach and a quick roll (applied once to players saved with older numbers).</summary>
+    private void ApplyMoveTuning()
+    {
+        if (moveTuning >= MoveTuningVersion) return;
+        moveTuning = MoveTuningVersion;
+        void Fast(MeleeAttack a, float speed, float part, float reach, float lunge, float radius)
+        {
+            if (a == null) return;
+            a.animSpeed = speed; a.clipPart = part; a.extraReach = reach; a.lungeRange = lunge;
+            a.strikeRadius = radius; a.cutToLocomotion = true; a.strikeWith = StrikeLimb.Feet;
+            a.range = Mathf.Max(a.range, 1.3f); a.radius = Mathf.Max(a.radius, 0.8f);
+        }
+        if (mmaKicks != null) foreach (MeleeAttack k in mmaKicks) Fast(k, 1.45f, 0.68f, 0.35f, 2.6f, 0.3f);
+        Fast(flyingKick, 1.35f, 0.72f, 0.4f, 3.0f, 0.32f);
+        Fast(dropKick, 1.35f, 0.62f, 0.45f, 3.5f, 0.34f);
+        Fast(flipKick, 1.55f, 0.68f, 0.35f, 2.4f, 0.32f);
+        rollAnimSpeed = 1.6f; rollClipPart = 0.55f; rollDistance = 3.4f;
+    }
+
+    private void OnValidate() { ApplyMoveTuning(); }
+
+    private static readonly int AttackSpeedHash = Animator.StringToHash("AttackSpeed");
+    private bool hasAttackSpeed;
+
+    /// <summary>The kick / roll states play at AttackSpeed (set before the trigger, sent to the other players too).</summary>
+    private void SetAttackSpeed(float s)
+    {
+        if (animator == null || !hasAttackSpeed) return;
+        s = Mathf.Max(0.1f, s);
+        animator.SetFloat(AttackSpeedHash, s);
+        AnimFloatSet?.Invoke(AttackSpeedHash, s);
+    }
+
+    private bool IsMmaKick(MeleeAttack a, out int index)
+    {
+        index = -1;
+        if (a == null || mmaKicks == null) return false;
+        for (int i = 0; i < mmaKicks.Length; i++) if (mmaKicks[i] == a) { index = i; return true; }
+        return false;
+    }
+
+    private void StartRoll(bool running)
+    {
+        // roll where you are moving (or straight ahead)
+        Vector3 v = cc != null ? cc.velocity : Vector3.zero; v.y = 0f;
+        if (v.sqrMagnitude > 0.25f) transform.rotation = Quaternion.LookRotation(v.normalized);
+        lockFacing = true;
+        rollMove.trigger = running ? runRollTrigger : rollTrigger;
+        currentMelee = rollMove;
+        rollLength = running ? runRollDuration : rollDuration;
+        busyTimer = rollLength;
+        eventPending = false; pending = Pending.None;
+        contactAttack = null; lungeTarget = null;
+        moveSpeedMultiplier = 0f;
+        rolling = true;
+        SetAttackSpeed(rollAnimSpeed);
+        FireTrigger(rollMove.trigger);
+        Sfx.At(Sfx.B?.jump, transform.position);
+    }
+
     [Header("Combat - snowball")]
     public string throwTrigger = "Throw";
     public string throwClipName = "throw";
@@ -340,7 +464,7 @@ public class PlayerControl : MonoBehaviour
     public float snowballUpward = 2.5f;
     public float snowballRadius = 0.12f;
     public float snowballForce = 4f;
-    public float snowballDamage = 5f;
+    public float snowballDamage = 8f;
     public float snowballLifetime = 6f;
     [Tooltip("Optional. Empty = a white sphere is made automatically.")]
     public GameObject snowballPrefab;
@@ -426,6 +550,7 @@ public class PlayerControl : MonoBehaviour
 
     private void Awake()
     {
+        ApplyMoveTuning();
         cc = GetComponent<CharacterController>();
         if (animator == null) animator = GetComponentInChildren<Animator>();
         if (useCinemachine)
@@ -473,6 +598,7 @@ public class PlayerControl : MonoBehaviour
     {
         animator = a;
         RefreshAnimatorParams();
+        if (matchClipLength && animator != null) ReadClipLengths();   // new character: its own clip lengths / AttackSpeed
         if (animator != null)
         {
             if (animator.GetComponent<StepSoundRelay>() == null) animator.gameObject.AddComponent<StepSoundRelay>();
@@ -506,6 +632,7 @@ public class PlayerControl : MonoBehaviour
         public bool kneeHeld;         // like holding Space when clicking
         public bool aimHeld;          // like holding the right mouse button
         public bool crouch, gather;
+        public bool kick, flipKick, roll;   // F / Q / C
         public float yaw;             // where the bot looks / walks (degrees)
         public bool hasAimPoint; public Vector3 aimPoint;   // where a thrown snowball should go
     }
@@ -1075,13 +1202,22 @@ public class PlayerControl : MonoBehaviour
     private void ReadClipLengths()
     {
         if (animator == null || animator.runtimeAnimatorController == null) return;
+        hasAttackSpeed = false;
+        foreach (AnimatorControllerParameter p in animator.parameters) if (p.nameHash == AttackSpeedHash) { hasAttackSpeed = true; break; }
         AnimationClip[] clips = animator.runtimeAnimatorController.animationClips;
         float Len(string n) { foreach (AnimationClip c in clips) if (c != null && c.name == n) return c.length; return -1f; }
-        foreach (MeleeAttack a in new[] { punch, kneePunch })
+        List<MeleeAttack> all = new List<MeleeAttack> { punch, kneePunch, flyingKick, dropKick, flipKick };
+        if (mmaKicks != null) all.AddRange(mmaKicks);
+        foreach (MeleeAttack a in all)
         {
+            if (a == null) continue;
             float l = Len(a.clipName);
-            if (l > 0f) { a.duration = l * 0.85f; a.hitTime = l * a.hitFraction; }
+            float sp = hasAttackSpeed ? Mathf.Max(0.1f, a.animSpeed) : 1f;
+            if (l > 0f) { a.duration = l * a.clipPart / sp; a.hitTime = l * a.hitFraction / sp; }
         }
+        float rsp = hasAttackSpeed ? Mathf.Max(0.1f, rollAnimSpeed) : 1f;
+        float rl = Len(rollClipName); if (rl > 0f) rollDuration = rl * rollClipPart / rsp;
+        float rrl = Len(runRollClipName); if (rrl > 0f) runRollDuration = rrl * rollClipPart / rsp;
         float cl = Len(comboClipName);
         if (cl > 0f) comboDuration = cl * 0.9f;
         float tl = Len(throwClipName);
@@ -1106,6 +1242,7 @@ public class PlayerControl : MonoBehaviour
         if (!enableCombat && busyTimer <= 0f) { UpdateAim(false); return; }
 
         bool click = false, spaceHeld = false, throwPressed = false, rightHeld = false;
+        bool kickPressed = false, flipPressed = false, rollPressed = false;
         bool cursorLocked = Cursor.lockState == CursorLockMode.Locked;
 #if ENABLE_INPUT_SYSTEM
         Mouse m = Mouse.current; Keyboard k = Keyboard.current;
@@ -1116,16 +1253,19 @@ public class PlayerControl : MonoBehaviour
             if (!aimToThrow && useRightMouseToThrow && lookMode != LookMode.HoldRightMouse) throwPressed |= m.rightButton.wasPressedThisFrame;
         }
         if (k != null) { spaceHeld = k.spaceKey.isPressed; if (!aimToThrow) throwPressed |= k[throwKey].wasPressedThisFrame; }
+        if (k != null) { kickPressed = k[kickKey].wasPressedThisFrame; flipPressed = k[flipKickKey].wasPressedThisFrame; rollPressed = k[rollKey].wasPressedThisFrame; }
 #else
         click = Input.GetMouseButtonDown(0);
         rightHeld = Input.GetMouseButton(1);
         if (!aimToThrow && useRightMouseToThrow && lookMode != LookMode.HoldRightMouse) throwPressed |= Input.GetMouseButtonDown(1);
         spaceHeld = Input.GetKey(KeyCode.Space);
         if (!aimToThrow) throwPressed |= Input.GetKeyDown(throwKey);
+        kickPressed = Input.GetKeyDown(kickKey); flipPressed = Input.GetKeyDown(flipKickKey); rollPressed = Input.GetKeyDown(rollKey);
 #endif
         if (bot != null)
         {
             click = bot.attack; spaceHeld = bot.kneeHeld; rightHeld = bot.aimHeld;
+            kickPressed = bot.kick; flipPressed = bot.flipKick; rollPressed = bot.roll;
             throwPressed = false; cursorLocked = true;
         }
         // In "mouse always" mode a click on a free cursor only locks it again - don't punch.
@@ -1146,9 +1286,31 @@ public class PlayerControl : MonoBehaviour
         UpdateAim(wantAim);
         bool throwClick = aiming && click;
         if (aiming) click = false;
+        // kicks / roll: same rules as a click (no menus, not crouched, not stunned, not gathering, not aiming)
+        bool blockedNow = IsCrouching || inputLocked || menuOpenNow || staggerTimer > 0f || gathering || aiming
+                          || (!cursorLocked && lookMode == LookMode.MouseAlways && bot == null);
+        if (blockedNow || !enableKicks) { kickPressed = false; flipPressed = false; }
+        if (blockedNow || !enableRoll) rollPressed = false;
+        bool runningNow = cc != null && cc.isGrounded && new Vector2(cc.velocity.x, cc.velocity.z).magnitude > walkSpeed * 1.15f;
 
         if (busyTimer > 0f)
         {
+            // F again during an MMA kick -> the next kick of the chain
+            if (kickPressed && IsMmaKick(currentMelee, out int ki) && ki + 1 < mmaKicks.Length
+                && busyTimer <= currentMelee.duration * (1f - kickChainFrom))
+            {
+                MeleeAttack next = mmaKicks[ki + 1];
+                EndAttack();
+                StartMelee(next);
+                return;
+            }
+            if (rolling && cc != null && cc.enabled)
+            {
+                // forward dash: speed falls from 2x average to 0 over the roll, so the total is Roll Distance
+                float t = 1f - Mathf.Clamp01(busyTimer / Mathf.Max(0.05f, rollLength));
+                float v = rollDistance / Mathf.Max(0.05f, rollLength) * 2f * (1f - t) + rollPush;
+                cc.Move(transform.forward * v * Time.deltaTime + Vector3.down * 2f * Time.deltaTime);
+            }
             // click again during a normal punch -> punch combo
             if (click && enableCombo && !inCombo && currentMelee == punch && pending != Pending.Snowball && HasTrigger(comboTrigger) && cc.isGrounded && !spaceHeld)
             {
@@ -1178,6 +1340,10 @@ public class PlayerControl : MonoBehaviour
             else StartThrow();
         }
         else if (click) StartMelee(spaceHeld || !cc.isGrounded ? kneePunch : punch);
+        else if (rollPressed && cc.isGrounded) StartRoll(runningNow);
+        else if (flipPressed) StartMelee(flipKick);
+        else if (kickPressed && mmaKicks != null && mmaKicks.Length > 0)
+            StartMelee(spaceHeld || !cc.isGrounded ? flyingKick : runningNow ? dropKick : mmaKicks[0]);
     }
 
     // ---------------- aiming ----------------
@@ -1343,6 +1509,7 @@ public class PlayerControl : MonoBehaviour
         BeginLunge(a.duration * Mathf.Max(0.15f, a.activeFrom + 0.15f));
         eventTime = a.hitTime; eventPending = !contact; pending = Pending.Melee;
         moveSpeedMultiplier = a.moveMultiplier;
+        SetAttackSpeed(a.animSpeed);
         FireTrigger(a.trigger);
         Sfx.At(Sfx.B?.punchWhoosh, transform.position);   // the others hear it through BrawlPlayer
     }
@@ -1360,14 +1527,28 @@ public class PlayerControl : MonoBehaviour
     private void FireTrigger(string trigger)
     {
         if (!HasTrigger(trigger)) return;
-        foreach (string t in new[] { punch.trigger, kneePunch.trigger, throwTrigger, comboTrigger, comboEndTrigger })
+        foreach (string t in AllAttackTriggers())
             if (t != trigger && HasTrigger(t)) animator.ResetTrigger(t);
         animator.SetTrigger(trigger);
         AnimTriggerFired?.Invoke(trigger);
     }
 
+    private IEnumerable<string> AllAttackTriggers()
+    {
+        yield return punch.trigger; yield return kneePunch.trigger; yield return throwTrigger; yield return comboTrigger; yield return comboEndTrigger;
+        yield return flyingKick.trigger; yield return dropKick.trigger; yield return flipKick.trigger; yield return rollTrigger; yield return runRollTrigger;
+        if (mmaKicks != null) foreach (MeleeAttack a in mmaKicks) if (a != null) yield return a.trigger;
+    }
+
     private void EndAttack()
     {
+        if ((rolling || (currentMelee != null && currentMelee.cutToLocomotion)) && animator != null)
+        {
+            // the roll / kick is cut short: go straight back to standing / running instead of playing the get-up
+            int loco = Animator.StringToHash("Locomotion");
+            if (animator.HasState(0, loco)) { animator.CrossFadeInFixedTime(loco, 0.12f, 0); AnimCrossFaded?.Invoke(loco, 0.12f, 0f); }
+        }
+        rolling = false;
         busyTimer = 0f; eventPending = false; pending = Pending.None;
         inCombo = false; currentMelee = null; contactAttack = null; lungeTarget = null;
         if (hitStopTimer > 0f && animator != null) { animator.speed = 1f; hitStopTimer = 0f; }
@@ -1404,7 +1585,7 @@ public class PlayerControl : MonoBehaviour
     public float lungeGap = 0.05f;
 
     private Collider lungeTarget;
-    private float lungeTimeLeft;
+    private float lungeTimeLeft, lungeSpeedNow = 6f;
 
     /// <summary>Pick the closest hittable thing in front (within Lunge Range / Angle) to step in to.</summary>
     private void BeginLunge(float seconds)
@@ -1414,12 +1595,14 @@ public class PlayerControl : MonoBehaviour
         Vector3 me = transform.position;
         Vector3 fwd = transform.forward; fwd.y = 0f; fwd.Normalize();
         float best = float.MaxValue;
-        foreach (Collider col in Physics.OverlapSphere(me + Vector3.up * 0.5f, lungeRange + 0.5f, hitMask, QueryTriggerInteraction.Ignore))
+        float range = currentMelee != null && currentMelee.lungeRange > 0f ? currentMelee.lungeRange : lungeRange;
+        lungeSpeedNow = Mathf.Clamp(range / Mathf.Max(0.1f, seconds), lungeSpeed, 14f);   // long-range kicks close the gap in time
+        foreach (Collider col in Physics.OverlapSphere(me + Vector3.up * 0.5f, range + 0.5f, hitMask, QueryTriggerInteraction.Ignore))
         {
             if (col == null || col.transform.IsChildOf(transform) || !IsHittable(col)) continue;
             Vector3 to = col.bounds.center - me; to.y = 0f;
             float d = to.magnitude;
-            if (d < 0.001f || d > lungeRange + 0.5f) continue;
+            if (d < 0.001f || d > range + 0.5f) continue;
             if (Vector3.Angle(fwd, to) > lungeAngle) continue;
             if (d < best) { best = d; lungeTarget = col; }
         }
@@ -1440,7 +1623,7 @@ public class PlayerControl : MonoBehaviour
         float theirR = Mathf.Min(e.x, e.z);
         float stopAt = myR + theirR + lungeGap;
         if (dist <= stopAt) return;
-        cc.Move(dir * Mathf.Min(lungeSpeed * Time.deltaTime, dist - stopAt));
+        cc.Move(dir * Mathf.Min(lungeSpeedNow * Time.deltaTime, dist - stopAt));
     }
 
     /// <summary>Only things that can be hit count (players, dummies, loose physics objects) - not the floor, walls or trees.</summary>
@@ -1474,6 +1657,13 @@ public class PlayerControl : MonoBehaviour
             AddLimb(HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, 0.15f);
             AddLimb(HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot, 0f);          // shin
             AddLimb(HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot, 0f);
+        }
+        if (limb == StrikeLimb.Feet)
+        {
+            AddLimb(HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot, 0.45f);   // shin + foot
+            AddLimb(HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot, 0.45f);
+            AddLimb(HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg, 0f);  // knee
+            AddLimb(HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, 0f);
         }
         if (limb == StrikeLimb.FistsAndFeet || limb == StrikeLimb.KneesAndFeet)
         {
@@ -1538,7 +1728,7 @@ public class PlayerControl : MonoBehaviour
             // the limb as a capsule, tested at a few points between last frame and now (fast swings never pass through)
             float travel = Mathf.Max((ca - pa).magnitude, (cb - pb).magnitude);
             float hr = a.strikeRadius * Mathf.Max(0.1f, hitboxScale);
-            Vector3 reach = transform.forward * Mathf.Max(0f, extraReach);
+            Vector3 reach = transform.forward * Mathf.Max(0f, a.extraReach >= 0f ? a.extraReach : extraReach);
             int steps = Mathf.Clamp(Mathf.CeilToInt(travel / Mathf.Max(0.02f, hr)), 1, 6);
             for (int st = 1; st <= steps; st++)
             {

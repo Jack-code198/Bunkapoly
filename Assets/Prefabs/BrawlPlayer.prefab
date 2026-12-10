@@ -304,7 +304,7 @@ MonoBehaviour:
   brawlController: {fileID: 9100000, guid: 9e045d8ade6eacb4ea517ea5bba285a1, type: 2}
   characterHeight: 1.2191572
   defaultModel: 0
-  maxHealth: 100
+  maxHealth: 250
   meleeStagger: 0.35
   meleeStaggerMove: 0
   snowballStagger: 0.7

@@ -13,11 +13,36 @@ public class Snowball : MonoBehaviour
     [HideInInspector] public bool cosmetic;
 
     private bool done;
+    private Vector3 lastVelocity;
+    private Rigidbody body;
+
+    private void FixedUpdate()
+    {
+        if (body == null) body = GetComponent<Rigidbody>();
+        if (body != null) lastVelocity = body.linearVelocity;
+    }
+
+    /// <summary>A rolling player dodges: the ball goes straight through.</summary>
+    private static bool Dodging(Collider col)
+    {
+        BrawlPlayer bp = col.GetComponentInParent<BrawlPlayer>();
+        if (bp != null) return bp.IsRollingNow;
+        PlayerControl pc = col.GetComponentInParent<PlayerControl>();
+        return pc != null && pc.IsRolling && pc.rollDodges;
+    }
 
     private void OnCollisionEnter(Collision c)
     {
         if (done) return;
         if (owner != null && c.transform.IsChildOf(owner.transform)) return;
+        if (Dodging(c.collider))
+        {
+            Collider mine = GetComponent<Collider>();
+            if (mine != null) Physics.IgnoreCollision(mine, c.collider);
+            if (body == null) body = GetComponent<Rigidbody>();
+            if (body != null) body.linearVelocity = lastVelocity;   // undo the bounce, keep flying
+            return;
+        }
         done = true;
 
         Vector3 point = c.contactCount > 0 ? c.GetContact(0).point : transform.position;
@@ -28,8 +53,8 @@ public class Snowball : MonoBehaviour
             dir.y = 0f; dir = dir.sqrMagnitude > 0.0001f ? dir.normalized : Vector3.forward;
             PlayerControl.ApplyHit(c.collider, new CombatHit { attacker = owner, attack = "Snowball", point = point, direction = dir, force = force, damage = damage }, logHits);
         }
-        bool body = c.collider.GetComponentInParent<ICombatHittable>() != null;
-        Sfx.At(body ? Sfx.B?.snowballHit : Sfx.B?.snowballImpact, point);
+        bool hitBody = c.collider.GetComponentInParent<ICombatHittable>() != null;
+        Sfx.At(hitBody ? Sfx.B?.snowballHit : Sfx.B?.snowballImpact, point);
         Puff(point);
         Destroy(gameObject);
     }

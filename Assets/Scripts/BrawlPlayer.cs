@@ -36,7 +36,7 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
     public float impactFreeze = 0.08f;
 
     [Header("Health")]
-    public float maxHealth = 100f;
+    public float maxHealth = 250f;
 
     [Header("Hit reaction")]
     [Tooltip("Seconds you can't attack / move freely after a punch or knee.")]
@@ -60,7 +60,7 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
     public bool showNameTag = true;
 
     // ---------- synced state ----------
-    public NetworkVariable<float> Health = new NetworkVariable<float>(100f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+    public NetworkVariable<float> Health = new NetworkVariable<float>(250f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
     public NetworkVariable<bool> Alive = new NetworkVariable<bool>(true, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
     public NetworkVariable<int> ModelIndex = new NetworkVariable<int>(-1, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
     public NetworkVariable<int> ColorIndex = new NetworkVariable<int>(-1, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
@@ -74,6 +74,10 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
     private NetworkVariable<bool> netGrounded = new NetworkVariable<bool>(true, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
     private NetworkVariable<bool> netCrouching = new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
     private NetworkVariable<float> netCrouchTime = new NetworkVariable<float>(1f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+    // rolling = dodging: the host ignores hits while it is true
+    private NetworkVariable<bool> netRolling = new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+    /// <summary>True while this player rolls (on every computer): snowballs fly through, hits do nothing.</summary>
+    public bool IsRollingNow => IsSpawned && netRolling.Value;
 
     public string DisplayName => PlayerName.Value.ToString();
     public Color DisplayColor => ColorIndex.Value >= 0 ? CharacterLibrary.ColorAt(ColorIndex.Value) : Color.white;
@@ -324,6 +328,8 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
         {
             if (Alive.Value && pc != null && pc.IsGrounded) steps.Tick(transform, true, characterHeight * 0.55f, 0.45f, anim);
             pc.inputLocked = !Alive.Value || !BrawlMatchManager.AllowFighting;
+            bool rollingNow = pc.IsRolling && pc.rollDodges;
+            if (rollingNow != netRolling.Value) netRolling.Value = rollingNow;
             if (anim != null)
             {
                 if (HasParam(SpeedH)) { float v = anim.GetFloat(SpeedH); if (Mathf.Abs(v - netSpeed.Value) > 0.03f) netSpeed.Value = v; }
@@ -407,7 +413,8 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
     {
         if (anim == null || !Alive.Value) return;
         string tn = trigger.ToString();
-        if (tn == "Punch" || tn == "KneePunch" || tn == "PunchCombo") Sfx.At(Sfx.B?.punchWhoosh, transform.position);
+        if (tn == "Punch" || tn == "KneePunch" || tn == "PunchCombo" || tn.Contains("Kick")) Sfx.At(Sfx.B?.punchWhoosh, transform.position);
+        else if (tn == "Roll" || tn == "RunRoll") Sfx.At(Sfx.B?.jump, transform.position);
         int h = Animator.StringToHash(trigger.ToString());
         if (HasParam(h)) anim.SetTrigger(h);
     }
@@ -454,7 +461,7 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
     /// <summary>Called on the ATTACKER's computer by PlayerControl.ApplyHit when its punch / snowball touches this player.</summary>
     public void OnCombatHit(CombatHit hit)
     {
-        if (!IsSpawned || !Alive.Value || hit.attacker == null || hit.attacker == gameObject) return;
+        if (!IsSpawned || !Alive.Value || netRolling.Value || hit.attacker == null || hit.attacker == gameObject) return;   // rolling: dodged
         BrawlPlayer attacker = hit.attacker.GetComponent<BrawlPlayer>();
         if (attacker == null || !attacker.IsOwner) return;   // only the attacker's own machine reports a hit
         DamageRpc(hit.damage, hit.direction, hit.force, new FixedString32Bytes(hit.attack ?? ""), attacker.NetworkObjectId, hit.point);
@@ -463,7 +470,7 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
     [Rpc(SendTo.Server)]
     private void DamageRpc(float damage, Vector3 direction, float force, FixedString32Bytes attack, ulong attackerObjectId, Vector3 point, RpcParams rpcParams = default)
     {
-        if (!Alive.Value || !BrawlMatchManager.AllowFighting) return;
+        if (!Alive.Value || !BrawlMatchManager.AllowFighting || netRolling.Value) return;   // rolling: dodged
 
         // the attacker must exist, belong to whoever sent this, be alive, and (for punches) be close
         if (!NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(attackerObjectId, out NetworkObject atkObj)) return;
