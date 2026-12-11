@@ -16,6 +16,13 @@ public class Snowball : MonoBehaviour
     private Vector3 lastVelocity;
     private Rigidbody body;
 
+    private void Awake()
+    {
+        // own physics layer: snowballs pass through each other (Project Settings > Physics > collision matrix)
+        int l = LayerMask.NameToLayer("Snowball");
+        if (l >= 0) gameObject.layer = l;
+    }
+
     private void FixedUpdate()
     {
         if (body == null) body = GetComponent<Rigidbody>();

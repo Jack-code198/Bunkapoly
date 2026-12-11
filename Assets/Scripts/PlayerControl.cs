@@ -308,6 +308,8 @@ public class PlayerControl : MonoBehaviour
         public float extraReach = -1f;
         [Tooltip("At the end, blend straight back to standing / running (no recovery pose).")]
         public bool cutToLocomotion = false;
+        [Tooltip("Extra seconds after the move before you can attack again (recovery / end lag - stops spamming).")]
+        public float recovery = 0f;
     }
 
     [Header("Combat - melee")]
@@ -390,24 +392,26 @@ public class PlayerControl : MonoBehaviour
     public bool IsRolling => rolling;
 
     [SerializeField, HideInInspector] private int moveTuning;
-    private const int MoveTuningVersion = 2;
+    private const int MoveTuningVersion = 3;
 
     /// <summary>Fast kicks with long reach and a quick roll (applied once to players saved with older numbers).</summary>
     private void ApplyMoveTuning()
     {
         if (moveTuning >= MoveTuningVersion) return;
         moveTuning = MoveTuningVersion;
-        void Fast(MeleeAttack a, float speed, float part, float reach, float lunge, float radius)
+        // v3: kicks slower (less spammy) with a short recovery after each one
+        void Fast(MeleeAttack a, float speed, float part, float reach, float lunge, float radius, float recovery)
         {
             if (a == null) return;
-            a.animSpeed = speed; a.clipPart = part; a.extraReach = reach; a.lungeRange = lunge;
+            a.animSpeed = speed; a.clipPart = part; a.extraReach = reach; a.lungeRange = lunge; a.recovery = recovery;
             a.strikeRadius = radius; a.cutToLocomotion = true; a.strikeWith = StrikeLimb.Feet;
             a.range = Mathf.Max(a.range, 1.3f); a.radius = Mathf.Max(a.radius, 0.8f);
         }
-        if (mmaKicks != null) foreach (MeleeAttack k in mmaKicks) Fast(k, 1.45f, 0.68f, 0.35f, 2.6f, 0.3f);
-        Fast(flyingKick, 1.35f, 0.72f, 0.4f, 3.0f, 0.32f);
-        Fast(dropKick, 1.35f, 0.62f, 0.45f, 3.5f, 0.34f);
-        Fast(flipKick, 1.55f, 0.68f, 0.35f, 2.4f, 0.32f);
+        if (mmaKicks != null) foreach (MeleeAttack k in mmaKicks) Fast(k, 1.1f, 0.82f, 0.35f, 2.6f, 0.3f, 0.15f);
+        Fast(flyingKick, 1.05f, 0.85f, 0.4f, 3.0f, 0.32f, 0.25f);
+        Fast(dropKick, 1.05f, 0.8f, 0.45f, 3.5f, 0.34f, 0.3f);
+        Fast(flipKick, 1.15f, 0.85f, 0.35f, 2.4f, 0.32f, 0.25f);
+        kickChainFrom = 0.6f;   // the next kick of a combo only from 60% of the current one
         rollAnimSpeed = 1.6f; rollClipPart = 0.55f; rollDistance = 3.4f;
     }
 
@@ -498,6 +502,12 @@ public class PlayerControl : MonoBehaviour
     public float minCameraAboveFloor = 0.35f;
     [Tooltip("Camera distance while aiming.")]
     public float aimDistance = 3.4f;
+    [Tooltip("Field of view zoom while aiming: the view narrows by this many degrees (focus on the target).")]
+    public float aimFovZoom = 8f;
+    [Tooltip("ON: while aiming the camera stays far enough back to show the character from the waist up.")]
+    public bool aimShowUpperBody = true;
+    [Tooltip("Short FOV kick (degrees) when you get hit hard - a quick tension punch.")]
+    public float hitFovKick = 6f;
     [Tooltip("Over-the-shoulder offset while aiming (bigger = the character moves more to the left of the screen).")]
     public float aimShoulderOffset = 1.1f;
     [Tooltip("Moves the camera's focus point up / down while aiming (metres). Negative = lower, shows more of the character.")]
@@ -551,6 +561,12 @@ public class PlayerControl : MonoBehaviour
     private void Awake()
     {
         ApplyMoveTuning();
+        // the camera is never pushed in by flying snowballs or pure effects
+        foreach (string ln in new[] { "Snowball", "Effects" })
+        {
+            int l = LayerMask.NameToLayer(ln);
+            if (l >= 0) cameraBlockMask &= ~(1 << l);
+        }
         cc = GetComponent<CharacterController>();
         if (animator == null) animator = GetComponentInChildren<Animator>();
         if (useCinemachine)
@@ -1047,6 +1063,7 @@ public class PlayerControl : MonoBehaviour
         if (cc != null && cc.enabled && enabled && GetComponent<BrawlPlayer>() == null)   // brawl fighters: BrawlPlayer does the steps for every copy
             steps.Tick(transform, cc.isGrounded && !jumping, cc.height * transform.lossyScale.y * 0.55f, 0.45f, animator);
         if (bot != null) return;
+        ApplyFov();
         if (useCinemachine)
         {
             if (cameraTarget != null)
@@ -1056,10 +1073,10 @@ public class PlayerControl : MonoBehaviour
             }
             if (driveVcamDirectly && playerVcam != null)
             {
-                Vector3 vFocus = transform.position + targetOffset + Vector3.up * (aimHeightOffset * aimBlend);
+                Vector3 vFocus = transform.position + targetOffset + Vector3.up * (AimHeight() * aimBlend);
                 Quaternion vRot = Quaternion.Euler(pitch, yaw, 0f);
-                float camDist = Mathf.Lerp(distance, aimDistance, aimBlend);
-                float camShoulder = Mathf.Lerp(shoulderOffset, aimShoulderOffset, aimBlend);
+                float camDist = Mathf.Lerp(distance, AimDist(), aimBlend);
+                float camShoulder = Mathf.Lerp(shoulderOffset, AimShoulder(), aimBlend);
                 Vector3 vWanted = vFocus - vRot * Vector3.forward * camDist + vRot * Vector3.right * camShoulder;
                 Vector3 vToCam = vWanted - vFocus;
                 if (cameraCollision && vToCam.sqrMagnitude > 0.0001f &&
@@ -1071,16 +1088,17 @@ public class PlayerControl : MonoBehaviour
                 vt.position = rigidCamera ? vWanted : Vector3.Lerp(vt.position, vWanted, 1f - Mathf.Exp(-cameraSmooth * Time.deltaTime));
                 vt.position = KeepCameraAboveFloor(vt.position, out _);
                 Quaternion vLook = Quaternion.LookRotation((vFocus + vRot * Vector3.right * camShoulder * 0.5f) - vt.position);
-                // lifted while aiming up: keep pointing where the mouse aims (not down at the player), so you can still throw high
-                if (vLifted) vLook = Quaternion.Slerp(vLook, vRot, aimBlend);
+                // aiming: look straight along the aim (over the shoulder) so the character stays to the side and the
+                // crosshair is clear; lifted while aiming up keeps pointing where the mouse aims, so you can still throw high
+                if (vLifted || aimShowUpperBody) vLook = Quaternion.Slerp(vLook, vRot, aimBlend);
                 vt.rotation = vLook;
             }
             return;
         }
         if (cam == null) { cam = Camera.main; if (cam == null) return; }
-        Vector3 focus = transform.position + targetOffset + Vector3.up * (aimHeightOffset * aimBlend);
+        Vector3 focus = transform.position + targetOffset + Vector3.up * (AimHeight() * aimBlend);
         Quaternion rot = Quaternion.Euler(pitch, yaw, 0f);
-        Vector3 wanted = focus - rot * Vector3.forward * Mathf.Lerp(distance, aimDistance, aimBlend);
+        Vector3 wanted = focus - rot * Vector3.forward * Mathf.Lerp(distance, AimDist(), aimBlend);
 
         // pull the camera in if something is between it and the player
         Vector3 toCam = wanted - focus;
@@ -1094,6 +1112,59 @@ public class PlayerControl : MonoBehaviour
         Quaternion look = Quaternion.LookRotation(focus - cam.transform.position);
         if (lifted) look = Quaternion.Slerp(look, rot, aimBlend);
         cam.transform.rotation = look;
+    }
+
+    // size of the VISIBLE model (not the capsule), measured once per model
+    private Vector3 modelSize; private Animator modelSizeOf;
+    private Vector3 ModelSize()
+    {
+        if (animator != modelSizeOf || modelSize == Vector3.zero)
+        {
+            modelSizeOf = animator;
+            modelSize = animator != null && TrueModelBounds(animator.gameObject, out Bounds b) ? b.size
+                      : new Vector3(0.6f, cc != null ? cc.height * Mathf.Abs(transform.lossyScale.y) : 1.5f, 0.6f);
+        }
+        return modelSize;
+    }
+
+    /// <summary>Aim: the camera sits far enough to the side that the (big) head is never in front of the crosshair.</summary>
+    private float AimShoulder()
+    {
+        if (!aimShowUpperBody) return aimShoulderOffset;
+        Vector3 s = ModelSize();
+        return Mathf.Max(aimShoulderOffset, Mathf.Max(s.x, s.z) * 0.9f + 0.15f);
+    }
+
+    private float AimHeight() => aimHeightOffset;
+
+    /// <summary>Aim camera distance: at least far enough to frame the upper body at the current FOV.</summary>
+    private float AimDist()
+    {
+        if (!aimShowUpperBody) return aimDistance;
+        float h = ModelSize().y;
+        float fov = useCinemachine && playerVcam != null ? playerVcam.Lens.FieldOfView : (cam != null ? cam.fieldOfView : 60f);
+        float need = (h * 0.6f) / Mathf.Tan(Mathf.Clamp(fov, 20f, 100f) * 0.5f * Mathf.Deg2Rad) + 0.2f;   // waist up fills the view
+        return Mathf.Min(distance, Mathf.Max(aimDistance, need));
+    }
+
+    // ---------------- FOV zoom (aiming = narrow focus, heavy hit = short kick) ----------------
+    private float baseFov = -1f, fovKick;
+
+    /// <summary>A quick FOV punch, e.g. when this player takes a heavy hit (BrawlPlayer / TrainingDummy can call it).</summary>
+    public void KickFov(float strength = 1f) { fovKick = Mathf.Max(fovKick, hitFovKick * Mathf.Clamp01(strength)); }
+
+    private void ApplyFov()
+    {
+        if (IsBot) return;                                     // remote copies are disabled, so this is always the local camera
+        bool vcam = useCinemachine && playerVcam != null;
+        if (!vcam && cam == null) return;
+        float current = vcam ? playerVcam.Lens.FieldOfView : cam.fieldOfView;
+        if (baseFov < 0f) baseFov = current;                       // the FOV set in the scene is the normal view
+        fovKick = Mathf.MoveTowards(fovKick, 0f, Time.deltaTime * hitFovKick * 4f);
+        float target = Mathf.Clamp(baseFov - aimFovZoom * aimBlend + fovKick, 20f, 100f);
+        float fov = Mathf.Lerp(current, target, 1f - Mathf.Exp(-12f * Time.deltaTime));
+        if (vcam) { var lens = playerVcam.Lens; lens.FieldOfView = fov; playerVcam.Lens = lens; }
+        else cam.fieldOfView = fov;
     }
 
     private float cameraFloorY = float.NaN;
@@ -1215,7 +1286,7 @@ public class PlayerControl : MonoBehaviour
             if (a == null) continue;
             float l = Len(a.clipName);
             float sp = hasAttackSpeed ? Mathf.Max(0.1f, a.animSpeed) : 1f;
-            if (l > 0f) { a.duration = l * a.clipPart / sp; a.hitTime = l * a.hitFraction / sp; }
+            if (l > 0f) { a.duration = l * a.clipPart / sp + Mathf.Max(0f, a.recovery); a.hitTime = l * a.hitFraction / sp; }
         }
         float rsp = hasAttackSpeed ? Mathf.Max(0.1f, rollAnimSpeed) : 1f;
         float rl = Len(rollClipName); if (rl > 0f) rollDuration = rl * rollClipPart / rsp;

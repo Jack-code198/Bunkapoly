@@ -210,6 +210,17 @@ public class WeatherFx : MonoBehaviour
         var ssh = splash.shape; ssh.enabled = true; ssh.shapeType = ParticleSystemShapeType.Cone; ssh.angle = 38f; ssh.radius = S * 0.0015f;
         var se = splash.emission; se.enabled = true; se.rateOverTime = 0f;
         se.SetBursts(new[] { new ParticleSystem.Burst(0f, 2, 3) });
+        // splash droplets: bright white at the impact, then clear blue and gone
+        var scol = splash.colorOverLifetime; scol.enabled = true;
+        scol.color = Fade(new Color(1f, 1f, 1f), new Color(0.7f, 0.85f, 1f), 0.9f);
+
+        // raindrops: fade in high up, full in the middle, a little paler just before they land
+        var rcol = ps.colorOverLifetime; rcol.enabled = true;
+        var rg = new Gradient();
+        rg.SetKeys(
+            new[] { new GradientColorKey(new Color(0.85f, 0.92f, 1f), 0f), new GradientColorKey(new Color(0.75f, 0.85f, 1f), 1f) },
+            new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.15f), new GradientAlphaKey(1f, 0.8f), new GradientAlphaKey(0.6f, 1f) });
+        rcol.color = rg;
 
         var col = ps.collision;
         col.enabled = true;
@@ -261,7 +272,44 @@ public class WeatherFx : MonoBehaviour
         col.maxCollisionShapes = 256;
         col.collidesWith = ~0;
 
+        // flakes: fade in when they appear, stay white, fade out at the end of their life
+        var fcol = ps.colorOverLifetime; fcol.enabled = true;
+        var fg = new Gradient();
+        fg.SetKeys(
+            new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(new Color(0.9f, 0.95f, 1f), 1f) },
+            new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.1f), new GradientAlphaKey(1f, 0.85f), new GradientAlphaKey(0f, 1f) });
+        fcol.color = fg;
+
+        // sub-emitter: a tiny powder puff where a flake lands (roofs, statues, players, ground)
+        var puff = NewSystem("SnowPuff", mat, 56);
+        puff.transform.SetParent(ps.transform, false);
+        var pm = puff.main; pm.duration = 0.5f; pm.loop = false; pm.playOnAwake = false;
+        pm.startLifetime = new ParticleSystem.MinMaxCurve(0.25f, 0.5f);
+        pm.startSpeed = new ParticleSystem.MinMaxCurve(S * 0.01f, S * 0.03f);
+        pm.startSize = new ParticleSystem.MinMaxCurve(S * 0.002f, S * 0.0045f);
+        pm.startColor = new Color(1f, 1f, 1f, 0.8f);
+        pm.gravityModifier = 0.15f;
+        pm.maxParticles = 3000;
+        pm.simulationSpace = ParticleSystemSimulationSpace.World;
+        var psh = puff.shape; psh.enabled = true; psh.shapeType = ParticleSystemShapeType.Hemisphere; psh.radius = S * 0.002f;
+        var pe = puff.emission; pe.enabled = true; pe.rateOverTime = 0f;
+        pe.SetBursts(new[] { new ParticleSystem.Burst(0f, 2, 4) });
+        var pcol = puff.colorOverLifetime; pcol.enabled = true;
+        pcol.color = Fade(Color.white, new Color(0.85f, 0.92f, 1f), 0.8f);
+        var fsubs = ps.subEmitters;
+        fsubs.enabled = true;
+        fsubs.AddSubEmitter(puff, ParticleSystemSubEmitterType.Collision, ParticleSystemSubEmitterProperties.InheritNothing);
+
         Clouds(mat, wind, new Color(0.78f, 0.82f, 0.88f, 0.2f), new Color(0.9f, 0.93f, 0.97f, 0.16f), 4f, k * 0.8f);
+    }
+
+    /// <summary>Colour from 'from' to 'to' while fading from 'startAlpha' to fully clear.</summary>
+    private static Gradient Fade(Color from, Color to, float startAlpha)
+    {
+        var g = new Gradient();
+        g.SetKeys(new[] { new GradientColorKey(from, 0f), new GradientColorKey(to, 1f) },
+                  new[] { new GradientAlphaKey(startAlpha, 0f), new GradientAlphaKey(0f, 1f) });
+        return g;
     }
 
     private void Clouds(Material mat, Vector3 wind, Color a, Color b, float rate, float k)

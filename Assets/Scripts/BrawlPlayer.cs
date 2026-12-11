@@ -497,6 +497,8 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
     {
         flashT = flashTime;
         if (Alive.Value && Health.Value > 0f) StartCoroutine(ImpactFreeze(snowball ? impactFreeze * 0.5f : impactFreeze));
+        // my own player took a hard hit: short camera FOV kick (tension)
+        if (IsOwner && pc != null && !snowball) pc.KickFov(kick || damage >= 15f ? 1f : 0.5f);
         // sounds (the snowball's own splat is played by the snowball)
         Vector3 at0 = point != Vector3.zero ? point : transform.position + Vector3.up * characterHeight * 0.7f;
         if (!snowball)

@@ -54,7 +54,7 @@ public static class CombatAnimSetup
 
         ConfigureClip(AnimFolder + "Idle2.fbx", null, true);   // fix idle not looping
         ConfigureClip(AnimFolder + CrouchFile, "crouch_to_stand", false, false);
-        ConfigureClip(AnimFolder + KoFile, "defeated", false, false);
+        ConfigureClip(AnimFolder + KoFile, "die", false, false);   // clip "die" (Defeated.fbx already has a clip called "defeated")
 
         MakeFromMale(Female1Controller);
         MakeFromMale(Female2Controller);
@@ -242,6 +242,8 @@ public static class CombatAnimSetup
         }
         SetupComboEnd(ctrl, sm, loco);
         SetupKnockedOut(sm);
+        RemoveEyesClosed(ctrl);
+        RemoveAimPose(ctrl);
         SetupJumpSpeed(ctrl, sm);
         SetupCrouch(ctrl, sm, loco);
         EditorUtility.SetDirty(ctrl);
@@ -299,6 +301,42 @@ public static class CombatAnimSetup
         st.motion = clip;
         st.writeDefaultValues = true;
         foreach (AnimatorStateTransition t in st.transitions.ToArray()) st.RemoveTransition(t);
+    }
+
+    // ---------------- Aim pose: removed (aiming keeps the normal animation) ----------------
+    private const string UpperBodyMaskPath = "Assets/Animation/UpperBodyMask.mask";
+
+    /// <summary>Takes out the "AimPose" layer, its AimWeight / AimPoseTime parameters and the upper-body mask, if an older run added them.</summary>
+    private static void RemoveAimPose(AnimatorController ctrl)
+    {
+        for (int i = ctrl.layers.Length - 1; i >= 0; i--)
+            if (ctrl.layers[i].name == "AimPose") ctrl.RemoveLayer(i);
+        foreach (string p in new[] { "AimWeight", "AimPoseTime" })
+        {
+            int pi = System.Array.FindIndex(ctrl.parameters, x => x.name == p);
+            if (pi >= 0) ctrl.RemoveParameter(pi);
+        }
+        if (AssetDatabase.LoadAssetAtPath<AvatarMask>(UpperBodyMaskPath) != null) AssetDatabase.DeleteAsset(UpperBodyMaskPath);
+    }
+
+    // ---------------- Eyes closed on KO: removed (the Blink layer just keeps blinking) ----------------
+    /// <summary>Takes out the EyesClosed state, its clip and the "Dead" bool if an older run added them. The Blink state stays.</summary>
+    private static void RemoveEyesClosed(AnimatorController ctrl)
+    {
+        for (int l = 1; l < ctrl.layers.Length; l++)
+        {
+            AnimatorStateMachine bsm = ctrl.layers[l].stateMachine;
+            foreach (ChildAnimatorState cs in bsm.states.Where(s => s.state.name == "EyesClosed").ToArray())
+            {
+                foreach (AnimatorStateTransition t in bsm.anyStateTransitions.Where(t => t.destinationState == cs.state).ToArray()) bsm.RemoveAnyStateTransition(t);
+                bsm.RemoveState(cs.state);
+            }
+        }
+        int pi = System.Array.FindIndex(ctrl.parameters, x => x.name == "Dead");
+        if (pi >= 0) ctrl.RemoveParameter(pi);
+        string path = AssetDatabase.GetAssetPath(ctrl);
+        foreach (AnimationClip old in AssetDatabase.LoadAllAssetsAtPath(path).OfType<AnimationClip>().Where(c => c.name.StartsWith("EyesClosed_")).ToArray())
+        { AssetDatabase.RemoveObjectFromAsset(old); Object.DestroyImmediate(old, true); }
     }
 
     // ---------------- Crouch ----------------
