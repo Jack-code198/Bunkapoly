@@ -413,7 +413,8 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
     {
         if (anim == null || !Alive.Value) return;
         string tn = trigger.ToString();
-        if (tn == "Punch" || tn == "KneePunch" || tn == "PunchCombo" || tn.Contains("Kick")) Sfx.At(Sfx.B?.punchWhoosh, transform.position);
+        if (tn.Contains("Kick")) Sfx.At(Sfx.Or(Sfx.B?.kickWhoosh, Sfx.B?.punchWhoosh), transform.position);
+        else if (tn == "Punch" || tn == "KneePunch" || tn == "PunchCombo") Sfx.At(Sfx.B?.punchWhoosh, transform.position);
         else if (tn == "Roll" || tn == "RunRoll") Sfx.At(Sfx.B?.jump, transform.position);
         int h = Animator.StringToHash(trigger.ToString());
         if (HasParam(h)) anim.SetTrigger(h);
@@ -482,7 +483,7 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
 
         float dmg = Mathf.Clamp(damage, 0f, 50f);
         Health.Value = Mathf.Max(0f, Health.Value - dmg);
-        HitFxRpc(direction, Mathf.Clamp(force, 0f, 20f), snowball, dmg, point);
+        HitFxRpc(direction, Mathf.Clamp(force, 0f, 20f), snowball, dmg, point, attack.ToString().Contains("Kick"));
 
         if (Health.Value <= 0f)
         {
@@ -492,13 +493,17 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
     }
 
     [Rpc(SendTo.Everyone)]
-    private void HitFxRpc(Vector3 direction, float force, bool snowball, float damage, Vector3 point)
+    private void HitFxRpc(Vector3 direction, float force, bool snowball, float damage, Vector3 point, bool kick)
     {
         flashT = flashTime;
         if (Alive.Value && Health.Value > 0f) StartCoroutine(ImpactFreeze(snowball ? impactFreeze * 0.5f : impactFreeze));
         // sounds (the snowball's own splat is played by the snowball)
         Vector3 at0 = point != Vector3.zero ? point : transform.position + Vector3.up * characterHeight * 0.7f;
-        if (!snowball) Sfx.At(damage >= 15f ? Sfx.B?.heavyHit : Sfx.B?.punchHit, at0);
+        if (!snowball)
+        {
+            SfxBank.Sound fist = damage >= 15f ? Sfx.B?.heavyHit : Sfx.B?.punchHit;
+            Sfx.At(kick ? Sfx.Or(Sfx.B?.kickHit, fist) : fist, at0);
+        }
         if (Alive.Value && Health.Value > 0f && Random.value < (snowball ? 0.35f : 0.6f)) Sfx.At(IsFemale ? Sfx.B?.femaleHurt : Sfx.B?.maleHurt, transform.position);
         if (damage > 0f)
         {

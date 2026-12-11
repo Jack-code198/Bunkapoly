@@ -15,7 +15,8 @@ public class SfxBank : ScriptableObject
     public class Sound
     {
         public AudioClip[] clips = new AudioClip[0];
-        [Range(0f, 1f)] public float volume = 1f;
+        [Tooltip("Above 1 = louder than the file: a second copy is layered on top (max 2).")]
+        [Range(0f, 2f)] public float volume = 1f;
         [Tooltip("Seconds into the file where the sound starts.")]
         public float start = 0f;
         [Tooltip("Stop after this many seconds (0 = play to the end).")]
@@ -31,6 +32,10 @@ public class SfxBank : ScriptableObject
     public Sound punchWhoosh = new Sound();
     public Sound punchHit = new Sound();
     public Sound heavyHit = new Sound();
+    [Tooltip("Kicks swinging through the air. Empty = Punch Whoosh.")]
+    public Sound kickWhoosh = new Sound();
+    [Tooltip("A kick landing. Empty = Punch Hit / Heavy Hit.")]
+    public Sound kickHit = new Sound();
     public Sound bodyFall = new Sound();
     public Sound maleHurt = new Sound();
     public Sound femaleHurt = new Sound();
@@ -94,6 +99,9 @@ public static class Sfx
 
     private static float SfxVolume => PlayerPrefs.GetFloat("SFXVolume", 1f);
 
+    /// <summary>a if it has clips, otherwise b (e.g. kick sound, falling back to the punch sound).</summary>
+    public static SfxBank.Sound Or(SfxBank.Sound a, SfxBank.Sound b) => a != null && a.clips != null && a.clips.Length > 0 ? a : b;
+
     /// <summary>A sound in the world (heard from the camera, quieter far away).</summary>
     public static AudioSource At(SfxBank.Sound s, Vector3 pos, float volume = 1f) => Play(s, pos, true, volume);
 
@@ -133,7 +141,8 @@ public static class Sfx
         SfxBank b = B;
         src.transform.position = pos;
         src.clip = clip;
-        src.volume = Mathf.Clamp01(s.volume * volume * SfxVolume);
+        float want = Mathf.Max(0f, s.volume * volume * SfxVolume);
+        src.volume = Mathf.Clamp01(want);
         src.pitch = 1f + Random.Range(-s.pitchJitter, s.pitchJitter);
         src.spatialBlend = world ? (b != null ? b.spatialBlend : 0.75f) : 0f;
         src.minDistance = b != null ? b.minDistance : 4f;
@@ -146,6 +155,25 @@ public static class Sfx
         src.time = start;
         src.Play();
         if (s.maxLength > 0f) src.SetScheduledEndTime(AudioSettings.dspTime + s.maxLength / Mathf.Max(0.1f, src.pitch));
+
+        // louder than 1: an AudioSource cannot go above 1, so a second identical copy plays on top
+        if (want > 1.01f)
+        {
+            AudioSource extra = FreeSource();
+            if (extra != src)
+            {
+                extra.transform.position = pos;
+                extra.clip = clip;
+                extra.volume = Mathf.Clamp01(want - 1f);
+                extra.pitch = src.pitch;
+                extra.spatialBlend = src.spatialBlend;
+                extra.minDistance = src.minDistance;
+                extra.maxDistance = src.maxDistance;
+                extra.time = start;
+                extra.Play();
+                if (s.maxLength > 0f) extra.SetScheduledEndTime(AudioSettings.dspTime + s.maxLength / Mathf.Max(0.1f, extra.pitch));
+            }
+        }
         return src;
     }
 
