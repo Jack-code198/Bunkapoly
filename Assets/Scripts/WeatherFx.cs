@@ -55,7 +55,8 @@ public class WeatherFx : MonoBehaviour
     public static float GroundPatchiness = 0.85f;
     public static string[] GroundSkipNames = { "quad" };                 // parts of the ground that never get snow (the Bunkapoly logo is a Quad)
     public static bool AutoThickness = true;                              // thickness follows the size of each object, so it looks right whatever the scene scale
-    public static float SnowThickness = 0.006f;                           // roof snow thickness as a fraction of the building height (0.006 = natural)
+    public static float SnowThickness = 0.006f;
+    public static float CharacterSnowThickness = 0.012f;                  // players: a bit thicker so it shows on small characters                           // roof snow thickness as a fraction of the building height (0.006 = natural)
     public static float GroundThicknessOfBoard = 0.0004f;                 // ground snow thickness as a fraction of the board size                           // snow on flat ground is this fraction as thick as on roofs
     public static float SnowMeltStart = 0.9f;      // melting starts at this fraction of the weather time...
     public static float SnowMeltSeconds = 35f;     // ...and takes this many real seconds (it keeps melting after the snowfall has ended)
@@ -217,7 +218,7 @@ public class WeatherFx : MonoBehaviour
         col.quality = ParticleSystemCollisionQuality.Low;
         col.dampen = 1f; col.bounce = 0f; col.lifetimeLoss = 1f;
         col.radiusScale = 0.3f;
-        col.enableDynamicColliders = false;
+        col.enableDynamicColliders = true;    // also players / moving characters
         col.maxCollisionShapes = 256;
         col.collidesWith = ~0;
         var subs = ps.subEmitters;
@@ -256,7 +257,7 @@ public class WeatherFx : MonoBehaviour
         col.quality = ParticleSystemCollisionQuality.Low;
         col.dampen = 1f; col.bounce = 0f; col.lifetimeLoss = 1f;
         col.radiusScale = 0.5f;
-        col.enableDynamicColliders = false;
+        col.enableDynamicColliders = true;    // also players / moving characters
         col.maxCollisionShapes = 256;
         col.collidesWith = ~0;
 
@@ -361,6 +362,57 @@ public class WeatherFx : MonoBehaviour
                 drips.Add(new Drip { building = b, ps = ps });
             }
         }
+
+        AddCharacterEffects(particleMat, k);
+    }
+
+    // ------------------------------------------------------------------ players: snow piles on them / rain drips off them
+    private void AddCharacterEffects(Material particleMat, float k)
+    {
+        var roots = new HashSet<GameObject>();
+        foreach (var c in Object.FindObjectsByType<PlayerController>(FindObjectsSortMode.None)) if (c != null) roots.Add(c.gameObject);
+        foreach (var c in Object.FindObjectsByType<PlayerControl>(FindObjectsSortMode.None)) if (c != null) roots.Add(c.gameObject);
+        foreach (var c in Object.FindObjectsByType<BrawlPlayer>(FindObjectsSortMode.None)) if (c != null) roots.Add(c.gameObject);
+        foreach (var c in Object.FindObjectsByType<TrainingDummy>(FindObjectsSortMode.None)) if (c != null) roots.Add(c.gameObject);
+
+        int n = 0;
+        foreach (GameObject p in roots)
+        {
+            var rends = new List<Renderer>();
+            foreach (Renderer r in p.GetComponentsInChildren<Renderer>())
+                if (r != null && r.enabled && (r is SkinnedMeshRenderer || r is MeshRenderer) && r.gameObject.name != "SnowOverlay") rends.Add(r);
+            if (rends.Count == 0) continue;
+            Bounds all = rends[0].bounds;
+            foreach (Renderer r in rends) all.Encapsulate(r.bounds);
+
+            if (kind == WeatherKind.Snow)
+            {
+                AddSnowTo(p, rends, CharacterSnowThickness);
+            }
+            else
+            {
+                // a few drops running off the head and shoulders, following the player around
+                var ps = NewSystem("PlayerDrip", particleMat, 56);
+                ps.transform.SetParent(p.transform, false);
+                ps.transform.position = new Vector3(all.center.x, all.max.y - all.size.y * 0.15f, all.center.z);
+                ps.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+                var main = ps.main; main.duration = total; main.loop = false; main.playOnAwake = false;
+                main.startLifetime = 0.5f; main.startSpeed = 0f; main.maxParticles = 40;
+                float sz = Mathf.Max(0.004f, all.size.y * 0.012f);
+                main.startSize = new ParticleSystem.MinMaxCurve(sz * 0.6f, sz);
+                main.startColor = new Color(0.78f, 0.9f, 1f, 0.85f);
+                main.gravityModifier = 1f;
+                main.simulationSpace = ParticleSystemSimulationSpace.World;   // drops stay behind when the player runs
+                var sh = ps.shape; sh.enabled = true; sh.shapeType = ParticleSystemShapeType.Rectangle;
+                sh.scale = new Vector3(all.size.x * 0.6f, all.size.z * 0.6f, 1f);
+                Rate(ps, 8f * k);
+                var r = ps.GetComponent<ParticleSystemRenderer>();
+                r.renderMode = ParticleSystemRenderMode.Stretch; r.velocityScale = 0.02f; r.lengthScale = 1f; r.cameraVelocityScale = 0f;
+                drips.Add(new Drip { building = p, ps = ps });
+            }
+            n++;
+        }
+        Debug.Log("[WeatherFx] " + (kind == WeatherKind.Snow ? "snow on " : "rain drips on ") + n + " players.");
     }
 
 
@@ -434,8 +486,9 @@ public class WeatherFx : MonoBehaviour
 
 
     // snow overlay copies for the given renderers; the whole object gets its own snow amount
-    private void AddSnowTo(GameObject b, List<Renderer> rends)
+    private void AddSnowTo(GameObject b, List<Renderer> rends, float thickness = -1f)
     {
+        if (thickness < 0f) thickness = SnowThickness;
         if (capMat == null) return;
         // keep the nearest level of detail visible so the snow always sits on what you see
         foreach (LODGroup lg in b.GetComponentsInChildren<LODGroup>())
@@ -445,7 +498,7 @@ public class WeatherFx : MonoBehaviour
         {
             Bounds bb = rends[0].bounds; foreach (Renderer rr in rends) bb.Encapsulate(rr.bounds);
             float h = Mathf.Max(bb.size.y, 0.01f), wide = Mathf.Max(bb.size.x, bb.size.z, 0.01f);
-            bm.SetFloat("_Inflate", Mathf.Max(0.0004f, h * SnowThickness));
+            bm.SetFloat("_Inflate", Mathf.Max(0.0004f, h * thickness));
             bm.SetFloat("_NoiseScale", 5f / wide);                 // lumps are a fraction of the building size
         }
         snowMats.Add(new SnowMat { m = bm, off = Random.value * SnowStagger });
@@ -458,6 +511,26 @@ public class WeatherFx : MonoBehaviour
         }
         foreach (Renderer r in rends)
         {
+            if (r is SkinnedMeshRenderer smr)
+            {
+                // animated characters: a second skinned copy on the same bones, so the snow moves with the body
+                if (smr.sharedMesh == null || skip.Contains(r)) continue;
+                var sgo = new GameObject("SnowOverlay");
+                sgo.transform.SetParent(smr.transform, false);
+                var osmr = sgo.AddComponent<SkinnedMeshRenderer>();
+                osmr.sharedMesh = smr.sharedMesh;
+                osmr.bones = smr.bones;
+                osmr.rootBone = smr.rootBone;
+                osmr.localBounds = smr.localBounds;
+                var smats = new Material[Mathf.Max(1, smr.sharedMesh.subMeshCount)];
+                for (int mi = 0; mi < smats.Length; mi++) smats[mi] = bm;
+                osmr.sharedMaterials = smats;
+                osmr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                osmr.receiveShadows = false;
+                sgo.AddComponent<SnowOverlaySync>().source = smr;   // hidden when the body is hidden
+                overlays.Add(sgo);
+                continue;
+            }
             var mr = r as MeshRenderer;
             if (mr == null || skip.Contains(r)) continue;
             var mf = r.GetComponent<MeshFilter>();
@@ -670,6 +743,7 @@ public class WeatherFx : MonoBehaviour
     {
         if (lightFound && sun != null) { if (!dayNight) sun.intensity = baseIntensity; sun.color = baseColor; }
         foreach (GameObject o in overlays) if (o != null) Destroy(o);
+        foreach (Drip d in drips) if (d.ps != null) Destroy(d.ps.gameObject);   // player drips live on the players, not under this object
         foreach (LODGroup lg in forcedLods) if (lg != null) lg.ForceLOD(-1);
         foreach (SnowMat sm in snowMats) if (sm.m != null) Destroy(sm.m);
         if (capMat != null) Destroy(capMat);
@@ -694,5 +768,19 @@ public class WeatherFx : MonoBehaviour
         tex.SetPixels32(px);
         tex.Apply(true);
         return tex;
+    }
+}
+
+/// <summary>Keeps a snow overlay hidden whenever the renderer it copies is hidden (knocked-out or swapped players).</summary>
+public class SnowOverlaySync : MonoBehaviour
+{
+    public Renderer source;
+    private Renderer me;
+    private void Awake() { me = GetComponent<Renderer>(); }
+    private void LateUpdate()
+    {
+        if (me == null) return;
+        bool show = source != null && source.enabled && source.gameObject.activeInHierarchy;
+        if (me.enabled != show) me.enabled = show;
     }
 }
