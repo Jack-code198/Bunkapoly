@@ -116,8 +116,10 @@ public class TrainingDummy : MonoBehaviour, ICombatHittable
         Vector3 at0 = hit.point != Vector3.zero ? hit.point : transform.position + Vector3.up;
         if (hit.attack != "Snowball")
         {
-            if (animator == null) Sfx.At(Sfx.B?.bagHit, at0);                               // straw sandbag: bag thud
-            else Sfx.At(dmg >= 15f ? Sfx.B?.heavyHit : Sfx.B?.punchHit, at0);
+            bool kick = (hit.attack ?? "").Contains("Kick");
+            SfxBank.Sound normal = animator == null ? Sfx.B?.bagHit                             // straw sandbag: bag thud
+                                                    : (dmg >= 15f ? Sfx.B?.heavyHit : Sfx.B?.punchHit);
+            Sfx.At(kick ? Sfx.Or(Sfx.B?.kickHit, normal) : normal, at0);
         }
         if (animator != null && voice >= 0 && HP > 0f && Random.value < 0.5f) Sfx.At(voice == 1 ? Sfx.B?.femaleHurt : Sfx.B?.maleHurt, transform.position);
         if (HP <= 0f)

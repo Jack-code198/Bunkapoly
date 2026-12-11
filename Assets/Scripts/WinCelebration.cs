@@ -613,6 +613,13 @@ public class WinCelebration : MonoBehaviour
 
     private void LateUpdate()
     {
+        // the pause menu has its own Return to Map Menu: hide ours (and the lose banner) while it is open
+        if (backCanvasGo != null)
+        {
+            bool show = !PauseMenuScript.Paused;
+            if (backCanvasGo.activeSelf != show) backCanvasGo.SetActive(show);
+        }
+
         if (!playing || winCamTf == null) return;
         HideGameUI();
 

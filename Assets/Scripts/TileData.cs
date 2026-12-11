@@ -352,7 +352,7 @@ public class TileData : MonoBehaviour
             {
                 scale = buildingScalePerLevel[buildingLevel - 1];
             }
-            ownBuildingInstance.transform.localScale = Vector3.one * scale;
+            ownBuildingInstance.transform.localScale = Vector3.one * scale * MapScaleFactor();
         }
         else
         {
@@ -362,6 +362,14 @@ public class TileData : MonoBehaviour
             float h = 0.6f * buildingLevel;
             ownBuildingInstance.transform.localScale = new Vector3(0.8f, h, 0.8f);
         }
+    }
+
+    /// <summary>The map can sit under a scaled "MapScale" object (Bunkapoly > Scale Board Map): bought buildings grow with it.</summary>
+    private float MapScaleFactor()
+    {
+        for (Transform p = transform; p != null; p = p.parent)
+            if (p.name == "MapScale") return Mathf.Max(0.01f, p.localScale.x);
+        return 1f;
     }
 
     public void ClearOwnBuilding()
