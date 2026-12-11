@@ -1511,7 +1511,8 @@ public class PlayerControl : MonoBehaviour
         moveSpeedMultiplier = a.moveMultiplier;
         SetAttackSpeed(a.animSpeed);
         FireTrigger(a.trigger);
-        Sfx.At(Sfx.B?.punchWhoosh, transform.position);   // the others hear it through BrawlPlayer
+        bool kick = (a.trigger ?? "").Contains("Kick");
+        Sfx.At(kick ? Sfx.Or(Sfx.B?.kickWhoosh, Sfx.B?.punchWhoosh) : Sfx.B?.punchWhoosh, transform.position);   // the others hear it through BrawlPlayer
     }
 
     private void StartThrow()

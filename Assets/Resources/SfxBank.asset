@@ -24,15 +24,31 @@ MonoBehaviour:
   punchHit:
     clips:
     - {fileID: 8300000, guid: 3e5e6754effd6c24bbac7e3d030c5112, type: 3}
-    volume: 0.9
+    volume: 1.8
     start: 0
     maxLength: 0.6
     randomStart: 0
     pitchJitter: 0.08
+  kickWhoosh:
+    clips:
+    - {fileID: 8300000, guid: 4e3dfb11f139e6841b39d1bdad2eb0a0, type: 3}
+    volume: 0.8
+    start: 0
+    maxLength: 0.6
+    randomStart: 0
+    pitchJitter: 0.08
+  kickHit:
+    clips:
+    - {fileID: 8300000, guid: f438a15c6e5d7c44885eab448818d1a3, type: 3}
+    volume: 2
+    start: 0
+    maxLength: 0.8
+    randomStart: 0
+    pitchJitter: 0.06
   heavyHit:
     clips:
     - {fileID: 8300000, guid: b9e3f20b0c5adfe42817193629daa277, type: 3}
-    volume: 1
+    volume: 2
     start: 0
     maxLength: 1.1
     randomStart: 0
@@ -80,7 +96,7 @@ MonoBehaviour:
   bagHit:
     clips:
     - {fileID: 8300000, guid: 68530c2b85bcb2540973874e15bd1c97, type: 3}
-    volume: 0.9
+    volume: 1.8
     start: 2.15
     maxLength: 0.9
     randomStart: 0
