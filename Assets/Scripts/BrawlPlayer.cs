@@ -503,6 +503,7 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
         {
             SfxBank.Sound fist = damage >= 15f ? Sfx.B?.heavyHit : Sfx.B?.punchHit;
             Sfx.At(kick ? Sfx.Or(Sfx.B?.kickHit, fist) : fist, at0);
+            HitSparks.Spawn(at0, direction, kick || damage >= 15f);   // impact sparks (everyone sees them)
         }
         if (Alive.Value && Health.Value > 0f && Random.value < (snowball ? 0.35f : 0.6f)) Sfx.At(IsFemale ? Sfx.B?.femaleHurt : Sfx.B?.maleHurt, transform.position);
         if (damage > 0f)

@@ -229,6 +229,12 @@ public class WinCelebration : MonoBehaviour
         foreach (PlayerController lp in losers) loserGos.Add(lp.gameObject);
         winnerDisplayName = gs.GetSeatName(winnerSeat);
         localLost = gs.LocalSeat >= 0 && gs.LocalSeat != winnerSeat;
+        // board game: victory fanfare for the winner (and anyone watching), defeat sound for the others
+        if (BrawlMatchManager.Instance == null)   // the brawl plays its own
+        {
+            SfxBank.Sound end = localLost && Sfx.B != null && Sfx.B.defeat.clips.Length > 0 ? Sfx.B.defeat : Sfx.B?.victory;
+            Sfx.UiLater(end, 0.4f);
+        }
         localDisplayName = gs.LocalSeat >= 0 ? gs.GetSeatName(gs.LocalSeat) : "";
         yield return Stage(winner.gameObject, loserGos, winnerDisplayName, !localLost, centerPoint != null ? centerPoint.position : BoardCentre());
     }

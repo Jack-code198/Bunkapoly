@@ -131,6 +131,15 @@ public class TrainingGuide : MonoBehaviour
         if (skip || (Time.time - stepStart > 0.3f && steps[index].done())) { doneFlash = skip ? 0.05f : 1.0f; if (!skip) Sfx.Ui(Sfx.B?.stepDone); Show(); }
     }
 
+    private void ResetProgress()
+    {
+        walked = runTime = airTime = crouchTime = aimTime = lookTurned = rollTime = 0f;
+        madeSnowball = false;
+        hitsBy.Clear();
+        if (player != null) lastPos = player.transform.position;
+        if (Camera.main != null) lastCamYaw = Camera.main.transform.eulerAngles.y;
+    }
+
     private void Track()
     {
         float dt = Time.deltaTime;
@@ -139,7 +148,7 @@ public class TrainingGuide : MonoBehaviour
         float speed = dt > 0f ? d.magnitude / dt : 0f;
         if (d.magnitude < 2f) walked += d.magnitude;   // ignore teleports
         if (speed > player.walkSpeed * 1.25f && player.IsGrounded) runTime += dt;
-        if (!player.IsGrounded) airTime += dt; else if (airTime < 0.2f) airTime = 0f;
+        if (player.IsJumping && !player.IsGrounded) airTime += dt; else if (airTime < 0.2f) airTime = 0f;   // only a real jump counts
         if (player.IsCrouching) crouchTime += dt;
         if (player.IsRolling) rollTime += dt;
         if (player.IsAiming) aimTime += dt;
@@ -160,6 +169,7 @@ public class TrainingGuide : MonoBehaviour
     {
         index++;
         stepStart = Time.time;
+        ResetProgress();   // every step must be done during that step (not by something done earlier)
         if (index >= steps.Count) { Finish(); return; }
         Show();
     }

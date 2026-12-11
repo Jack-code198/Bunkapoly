@@ -640,6 +640,8 @@ public class PlayerControl : MonoBehaviour
     [System.NonSerialized] public BotInput bot;
     public bool IsBot => bot != null;
     public bool IsGrounded => cc != null && cc.isGrounded;
+    /// <summary>True from a real jump (SPACE) until landing - not when the capsule just loses the ground (crouching, slopes).</summary>
+    public bool IsJumping => jumping;
 
     /// <summary>Multiplayer bot: start running with AI input instead of the keyboard / mouse.</summary>
     public void BeginBotControl(BotInput input)
