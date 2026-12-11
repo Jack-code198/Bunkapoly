@@ -11,7 +11,7 @@ public class StatuePlacer : EditorWindow
 {
     // Corner order: north-east, south-east, south-west, north-west
     string[] statueNames = { "MisshakuKongo", "GobuJokyo", "Naraen", "Konpira" };
-    bool addCollider = true;
+    bool addCollider = false;   // the statue FBX now gets exact mesh colliders on import
     float gapFromBoard = 1.5f;      // distance from the outer edge of the tiles
     float heightRatio = 0.22f;      // statue height = board width x this
     float yawOffset = 0f;           // use 180 if they end up facing outward

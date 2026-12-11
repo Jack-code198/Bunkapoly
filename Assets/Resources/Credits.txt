@@ -1,0 +1,70 @@
+<size=170%><color=#FFD966><b>BUNKAPOLY</b></color></size>
+<size=90%><i>A cultural heritage board game</i></size>
+
+<size=85%>Travel across Japan and China, collect heritage sites, upgrade them and protect them from fires, earthquakes, tsunamis and typhoons. Trade with your rivals and be the last one standing. And when it gets heated, settle it in a snowball brawl.</size>
+
+
+<color=#FFD966><b>DEVELOPMENT TEAM</b></color>
+
+<b>Heng Jun Zhe</b>
+<size=80%>Core gameplay & turn loop · Online multiplayer · Camera system · Weather & particle effects · 3D brawl & training mode · Sound system</size>
+
+<b>Loi Huai Xuan</b>
+<size=80%>Card events · Tsunami, typhoon & fireworks · Win celebration · 3D character models & animation · China maps</size>
+
+<b>Wong Woon Wai</b>
+<size=80%>Dice · Turn timer · Menus, settings & pause menu · Music & sound effects · Lighting & environment · Kick controls</size>
+
+
+<color=#FFD966><b>COURSE</b></color>
+
+BMCS2254 3D Game Development
+Tunku Abdul Rahman University of Management and Technology
+Year 2 Semester 2 · Group 3
+Tutor: Mr Andrew Tan Khin Huat
+
+
+<color=#FFD966><b>3D MODELS & ENVIRONMENT</b></color>
+
+Sanjūsangen-dō Twenty-Eight Attendants statues
+<size=80%>Gwen Rein · sketchfab.com/apishkaede · CC BY-NC-ND 4.0</size>
+
+Pagoda Architecture · Shrine & Torii Gates · Stone Lanterns
+<size=80%>JTS</size>
+
+Japanese Garden package · Broccoli Tree Creator
+<size=80%>Waldemarst</size>
+
+MicroAVL lighting
+<size=80%>AkiDevCat</size>
+
+Stylized Rocks
+<size=80%>PolyOne</size>
+
+Dice models · Unity Standard Assets
+
+Character animations
+<size=80%>Mixamo (Adobe)</size>
+
+
+<color=#FFD966><b>MUSIC</b></color>
+
+Lively City
+Haunted Lullabies of Japan – Sakura
+Matsuri – Fujii Kaze
+Culture
+
+
+<color=#FFD966><b>SOUND EFFECTS</b></color>
+
+<size=85%>Royalty-free sound effects for punches, kicks, snowballs, dice, cards, weather, disasters, menus and victory.</size>
+
+
+<color=#FFD966><b>BUILT WITH</b></color>
+
+Unity 6 · Universal Render Pipeline · Cinemachine
+Netcode for GameObjects · Unity Relay & Lobby
+TextMesh Pro · Blender
+
+
+<size=130%><color=#FFD966><b>Thank you for playing!</b></color></size>

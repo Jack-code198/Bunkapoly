@@ -154,7 +154,10 @@ public static class Sfx
         start = Mathf.Clamp(start, 0f, Mathf.Max(0f, clip.length - 0.02f));
         src.time = start;
         src.Play();
-        if (s.maxLength > 0f) src.SetScheduledEndTime(AudioSettings.dspTime + s.maxLength / Mathf.Max(0.1f, src.pitch));
+        // ALWAYS set the end time: a pooled AudioSource keeps the scheduled end of the sound it played before, and a
+        // stale end time in the past stopped the next sound at once (countdown, bell, victory... randomly silent)
+        float playLen = Mathf.Max(0.02f, s.maxLength > 0f ? Mathf.Min(s.maxLength, clip.length - start) : clip.length - start);
+        src.SetScheduledEndTime(AudioSettings.dspTime + playLen / Mathf.Max(0.1f, src.pitch) + 0.05);
 
         // louder than 1: an AudioSource cannot go above 1, so a second identical copy plays on top
         if (want > 1.01f)
@@ -171,7 +174,7 @@ public static class Sfx
                 extra.maxDistance = src.maxDistance;
                 extra.time = start;
                 extra.Play();
-                if (s.maxLength > 0f) extra.SetScheduledEndTime(AudioSettings.dspTime + s.maxLength / Mathf.Max(0.1f, extra.pitch));
+                extra.SetScheduledEndTime(AudioSettings.dspTime + playLen / Mathf.Max(0.1f, extra.pitch) + 0.05);
             }
         }
         return src;

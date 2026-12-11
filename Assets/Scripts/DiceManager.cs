@@ -93,6 +93,10 @@ public class DiceManager : MonoBehaviour
                 if (diceRigidbodies[i] == null) continue;
                 diceRigidbodies[i].isKinematic = true;
                 diceRigidbodies[i].collisionDetectionMode = CollisionDetectionMode.Discrete;
+                // own physics layer: the dice only collide with the board, the walls and each other
+                int diceLayer = LayerMask.NameToLayer("Dice");
+                if (diceLayer >= 0)
+                    foreach (Transform t in diceRigidbodies[i].GetComponentsInChildren<Transform>(true)) t.gameObject.layer = diceLayer;
             }
         }
 
