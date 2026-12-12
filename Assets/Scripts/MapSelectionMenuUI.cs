@@ -405,11 +405,15 @@ public class MapSelectionMenuUI : MonoBehaviour
                 dd.captionText.enableAutoSizing = true;
                 dd.captionText.fontSizeMin = 16;
                 dd.captionText.fontSizeMax = 30;
+                dd.captionText.textWrappingMode = TextWrappingModes.NoWrap;
             }
             if (dd.itemText != null)
             {
-                dd.itemText.enableAutoSizing = false;
-                dd.itemText.fontSize = dropdownItemFontSize;
+                // one line per option: a long one ("2 Players + 3 Bots") gets a bit smaller instead of breaking in two
+                dd.itemText.textWrappingMode = TextWrappingModes.NoWrap;
+                dd.itemText.enableAutoSizing = true;
+                dd.itemText.fontSizeMin = 14;
+                dd.itemText.fontSizeMax = dropdownItemFontSize;
                 RectTransform item = dd.itemText.transform.parent as RectTransform;   // "Item"
                 if (item != null)
                 {
@@ -417,13 +421,29 @@ public class MapSelectionMenuUI : MonoBehaviour
                     if (item.parent is RectTransform content) content.sizeDelta = new Vector2(content.sizeDelta.x, dropdownItemHeight);
                 }
             }
-            if (dd.template != null)
+        }
+    }
+
+    /// <summary>Every option on screen at once: list exactly as tall as its rows, no scrollbar. Call after the options change.</summary>
+    private void FitDropdownLists()
+    {
+        foreach (TMP_Dropdown dd in new[] { modeDropdown, botCountDropdown, humanCountDropdown })
+        {
+            if (dd == null || dd.template == null) continue;
+            int n = Mathf.Max(1, dd.options.Count);
+            dd.template.sizeDelta = new Vector2(dd.template.sizeDelta.x, dropdownItemHeight * n + 12f);
+            ScrollRect sr = dd.template.GetComponent<ScrollRect>();
+            if (sr != null)
             {
-                int n = Mathf.Max(4, dd.options.Count);   // the list only shrinks to fit, so give it room for 4 rows
-                dd.template.sizeDelta = new Vector2(dd.template.sizeDelta.x, dropdownItemHeight * n + 12f);
+                if (sr.verticalScrollbar != null) { sr.verticalScrollbar.gameObject.SetActive(false); sr.verticalScrollbar = null; }
+                if (sr.viewport != null) sr.viewport.offsetMax = new Vector2(0f, sr.viewport.offsetMax.y);   // use the scrollbar's width for the text
             }
         }
     }
+
+    /// <summary>The Players + Bots choices of a mode. Training is played alone: just "None".</summary>
+    private static string[] CountLabelsFor(int mode) =>
+        mode == MatchSessionData.ModeTraining ? new[] { "None" } : CountLabels(MatchSessionData.MaxPlayersFor(mode));
 
     private void InitHostInputs()
     {
@@ -432,12 +452,12 @@ public class MapSelectionMenuUI : MonoBehaviour
         if (UseCombinedModeDropdown)
         {
             // ONE dropdown decides both numbers: "1 Player + 3 Bots" ... (4 in total for Board Game, 5 for Brawl)
-            EnsureOptions(botCountDropdown, CountLabels(MatchSessionData.MaxPlayers));
+            EnsureOptions(botCountDropdown, CountLabelsFor(MatchSessionData.GameMode));
         }
         else
         {
-            EnsureOptions(botCountDropdown, NumberLabels(0, MatchSessionData.MaxPlayers - 1, "Bot", "Bots"));
-            EnsureOptions(humanCountDropdown, NumberLabels(1, MatchSessionData.MaxPlayers, "Player", "Players"));
+            EnsureOptions(botCountDropdown, MatchSessionData.IsTraining ? new[] { "None" } : NumberLabels(0, MatchSessionData.MaxPlayers - 1, "Bot", "Bots"));
+            EnsureOptions(humanCountDropdown, MatchSessionData.IsTraining ? new[] { "None" } : NumberLabels(1, MatchSessionData.MaxPlayers, "Player", "Players"));
         }
 
         if (modeDropdown != null)
@@ -486,6 +506,7 @@ public class MapSelectionMenuUI : MonoBehaviour
         if (countsChangedAction == null) countsChangedAction = _ => ApplyCountsLive();
         if (botCountDropdown != null) { botCountDropdown.onValueChanged.RemoveListener(countsChangedAction); botCountDropdown.onValueChanged.AddListener(countsChangedAction); }
         if (humanCountDropdown != null && humanCountDropdown != botCountDropdown) { humanCountDropdown.onValueChanged.RemoveListener(countsChangedAction); humanCountDropdown.onValueChanged.AddListener(countsChangedAction); }
+        FitDropdownLists();
     }
 
     private UnityEngine.Events.UnityAction<int> countsChangedAction;
@@ -516,26 +537,27 @@ public class MapSelectionMenuUI : MonoBehaviour
 
         if (UseCombinedModeDropdown)
         {
-            EnsureOptions(botCountDropdown, CountLabels(newMax));
+            EnsureOptions(botCountDropdown, CountLabelsFor(v));
             botCountDropdown.SetValueWithoutNotify(humans - 1);
             botCountDropdown.RefreshShownValue();
         }
         else
         {
+            bool training = v == MatchSessionData.ModeTraining;
             if (botCountDropdown != null)
             {
-                EnsureOptions(botCountDropdown, NumberLabels(0, newMax - 1, "Bot", "Bots"));
+                EnsureOptions(botCountDropdown, training ? new[] { "None" } : NumberLabels(0, newMax - 1, "Bot", "Bots"));
                 botCountDropdown.SetValueWithoutNotify(MatchSessionData.BotCount);
                 botCountDropdown.RefreshShownValue();
             }
             if (humanCountDropdown != null)
             {
-                EnsureOptions(humanCountDropdown, NumberLabels(1, newMax, "Player", "Players"));
+                EnsureOptions(humanCountDropdown, training ? new[] { "None" } : NumberLabels(1, newMax, "Player", "Players"));
                 humanCountDropdown.SetValueWithoutNotify(humans - 1);
                 humanCountDropdown.RefreshShownValue();
             }
         }
-        hostPanelStyled = false; StyleHostPanel();   // the new option rows get the same look
+        FitDropdownLists();   // the list fits the new number of options
         if (HostSettingManager.Instance != null) HostSettingManager.Instance.OnPlayerCountChanged();
     }
 
@@ -723,7 +745,7 @@ public static class MatchSessionData
     /// <summary>Players in one match (humans + bots): Board Game 4, Brawl 5.</summary>
     public const int MaxBoardPlayers = 4;
     public const int MaxBrawlPlayers = 5;
-    public static int MaxPlayersFor(int mode) => mode == ModeThirdPerson ? MaxBrawlPlayers : MaxBoardPlayers;
+    public static int MaxPlayersFor(int mode) => mode == ModeThirdPerson ? MaxBrawlPlayers : mode == ModeTraining ? 1 : MaxBoardPlayers;   // training: just you
     /// <summary>Players that fit in the mode chosen right now.</summary>
     public static int MaxPlayers => MaxPlayersFor(GameMode);
 
