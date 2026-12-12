@@ -9239,7 +9239,7 @@ AudioSource:
   m_GameObject: {fileID: 91137152}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
+  OutputAudioMixerGroup: {fileID: 4553634339634941296, guid: 1af1f1b3ae176cd458291656cfbf19d8, type: 2}
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 0}
   m_PlayOnAwake: 1
@@ -20302,7 +20302,7 @@ AudioSource:
   m_GameObject: {fileID: 299646114}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
+  OutputAudioMixerGroup: {fileID: 4553634339634941296, guid: 1af1f1b3ae176cd458291656cfbf19d8, type: 2}
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 0}
   m_PlayOnAwake: 0
@@ -24382,6 +24382,9 @@ MonoBehaviour:
   directionalLight: {fileID: 410087040}
   maxIntensity: 2
   nightThreshold: 0.1
+  nightFadeBand: 0.12
+  shadowFadeBelow: 0.18
+  syncSmoothing: 2
 --- !u!114 &410087044
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -42872,6 +42875,10 @@ MonoBehaviour:
   mapMenuSceneName: MapSelection
   mapMenuButtonText: RETURN TO MAP MENU
   bgmSource: {fileID: 83816310}
+  mouseSensitivitySlider: {fileID: 0}
+  mouseSensitivityValueText: {fileID: 0}
+  minSensitivity: 0.2
+  maxSensitivity: 2
   hideWhilePaused:
   - {fileID: 1200544318}
   - {fileID: 741413063}
@@ -42893,8 +42900,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Setting
   sfxSlider: {fileID: 1123379028}
   bgmSlider: {fileID: 1123379026}
+  sensitivitySlider: {fileID: 0}
   sfxValueText: {fileID: 1123379027}
   bgmValueText: {fileID: 1123379025}
+  sensitivityValueText: {fileID: 0}
   bgmAudioSource: {fileID: 83816310}
   sfxAudioSources:
   - {fileID: 1545172912}
@@ -71371,8 +71380,8 @@ MonoBehaviour:
   - {fileID: 1518181851}
   - {fileID: 91137154}
   diceRollSound: {fileID: 8300000, guid: 09aa234628d9fd34697fe81d74c20a62, type: 3}
-  audioSource: {fileID: 0}
-  sfxMixerGroup: {fileID: 0}
+  audioSource: {fileID: 2138650833}
+  sfxMixerGroup: {fileID: 4553634339634941296, guid: 1af1f1b3ae176cd458291656cfbf19d8, type: 2}
   dropHeight: 21
   dropDownForce: 25
   rollTime: {fileID: 1747727760}
@@ -94027,7 +94036,7 @@ AudioSource:
   m_GameObject: {fileID: 1518181849}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
+  OutputAudioMixerGroup: {fileID: 4553634339634941296, guid: 1af1f1b3ae176cd458291656cfbf19d8, type: 2}
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 0}
   m_PlayOnAwake: 1
@@ -102647,7 +102656,7 @@ AudioSource:
   m_GameObject: {fileID: 1658562858}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
+  OutputAudioMixerGroup: {fileID: 4553634339634941296, guid: 1af1f1b3ae176cd458291656cfbf19d8, type: 2}
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 0}
   m_PlayOnAwake: 1
@@ -125590,7 +125599,7 @@ AudioSource:
   m_GameObject: {fileID: 1996469272}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
+  OutputAudioMixerGroup: {fileID: 4553634339634941296, guid: 1af1f1b3ae176cd458291656cfbf19d8, type: 2}
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 0}
   m_PlayOnAwake: 1
