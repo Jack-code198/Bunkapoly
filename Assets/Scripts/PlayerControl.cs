@@ -1905,11 +1905,27 @@ public class PlayerControl : MonoBehaviour
         return col.bounds.ClosestPoint(p);
     }
 
+    private static void SpawnHitBlood(Collider col, CombatHit hit)
+    {
+        if (hit.damage <= 0f || hit.attack == "Snowball") return;     // 雪球不流血
+        PlayerControl victim = col.GetComponentInParent<PlayerControl>();
+        if (victim == null) return;                                    // 只有玩家会流血,木桩和物体不会
+        if (victim.IsRolling) return;                                  // 翻滚闪避时不流血
+        if (MoneyFx.Instance == null) return;
+
+        Vector3 point = hit.point + Vector3.up * 0.1f;
+        MoneyFx.Instance.HitBlood(point, hit.direction);               // 自己这边马上看到
+
+        BrawlMatchManager bm = BrawlMatchManager.Instance;
+        if (bm != null && bm.IsSpawned) bm.BroadcastHitFx(point, hit.direction);   // 其他玩家也看到
+    }
+
     /// <summary>Shared by punches and snowballs: tells the target, pushes rigidbodies and other players.</summary>
     public static void ApplyHit(Collider col, CombatHit hit, bool log = true)
     {
         ICombatHittable h = col.GetComponentInParent<ICombatHittable>();
         if (h != null) h.OnCombatHit(hit);
+        SpawnHitBlood(col, hit);
 
         if (col.attachedRigidbody != null && !col.attachedRigidbody.isKinematic)
             col.attachedRigidbody.AddForceAtPosition((hit.direction + Vector3.up * 0.3f) * hit.force, hit.point, ForceMode.Impulse);

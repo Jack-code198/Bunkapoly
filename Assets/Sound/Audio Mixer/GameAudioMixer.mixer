@@ -59,9 +59,9 @@ AudioMixerController:
   m_UpdateMode: 0
   m_ExposedParameters:
   - guid: 48707dc4b37288948a2ad8548e3bebec
-    name: BgmVolumn
+    name: BgmVolume
   - guid: f6a2ca6d28463fd45bf5a3f661477cfe
-    name: SfxVolumn
+    name: SfxVolume
   - guid: 104fdff3c58cdbb41978b7a1f294c496
     name: UiVolumn
   m_AudioMixerGroupViews:
@@ -118,7 +118,8 @@ AudioMixerSnapshotController:
   m_Name: Snapshot
   m_AudioMixer: {fileID: 24100000}
   m_SnapshotID: 75d87330b084cc34ca97fab62b3882b7
-  m_FloatValues: {}
+  m_FloatValues:
+    48707dc4b37288948a2ad8548e3bebec: -0.0024417453
   m_TransitionOverrides: {}
 --- !u!243 &4553634339634941296
 AudioMixerGroupController:

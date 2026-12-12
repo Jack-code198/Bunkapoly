@@ -1148,10 +1148,21 @@ public class NetworkGameState : NetworkBehaviour
         seatDyn[seat] = mutate(seatDyn[seat]);
     }
 
-    public void ServerAddIP(int seat, int delta)
+    public void ServerAddIP(int seat, int delta, bool coinFx = true)
     {
         if (!IsServer) return;
         ServerSetDyn(seat, d => { d.ip += delta; return d; });
+        if (delta < 0 && coinFx && IsSpawned) CoinFxRpc(seat, -delta);   // show the coin burst for lost IP
+    }
+
+    [Rpc(SendTo.Everyone)]
+    private void CoinFxRpc(int seat, int amount)
+    {
+        if (MoneyFx.Instance == null) { Debug.LogWarning("[CoinFx] No MoneyFx in this scene."); return; }
+        PlayerController pc = GetPlayer(seat);
+        if (pc == null) return;
+        Debug.Log($"[CoinFx] seat {seat} lost {amount} IP");
+        MoneyFx.Instance.CoinBurst(pc.transform.position + Vector3.up * 1.5f, amount);
     }
 
     public void ServerSetIP(int seat, int value)
@@ -1917,7 +1928,7 @@ public class NetworkGameState : NetworkBehaviour
         int cost = tile.purchaseCost > 0 ? tile.purchaseCost : 200;
         if (GetIP(seat) < cost) return false;
 
-        ServerAddIP(seat, -cost);
+        ServerAddIP(seat, -cost,false);
         ServerSetTile(tile.boardIndex, seat, 0);
         FeedRpc(1, GetSeatName(seat), tile.tileName, "", cost, 0);
         ServerCheckStatus();
@@ -1934,7 +1945,7 @@ public class NetworkGameState : NetworkBehaviour
         if (cost <= 0) cost = 150;
         if (GetIP(seat) < cost) return false;
 
-        ServerAddIP(seat, -cost);
+        ServerAddIP(seat, -cost, false);
         ServerSetTile(tile.boardIndex, seat, level + 1);
         FeedRpc(2, GetSeatName(seat), tile.tileName, "", level + 1, cost);
         ServerCheckStatus();
@@ -2139,7 +2150,7 @@ public class NetworkGameState : NetworkBehaviour
                     for (int s = 0; s < seatDyn.Count; s++)
                     {
                         if (s == seat || seatDyn[s].bankrupt) continue;
-                        ServerSetDyn(s, d => { d.ip -= val; return d; });
+                        ServerAddIP(s, -val);
                         ServerAddIP(seat, val);
                         FeedRpc(3, GetSeatName(s), name, "Collected", val, 0);
                     }
@@ -2756,8 +2767,8 @@ public class NetworkGameState : NetworkBehaviour
     {
         if (!ValidateTrade(from, to, giveIP, askIP, giveMask, askMask, out msg)) return false;
 
-        if (giveIP > 0) { ServerAddIP(from, -giveIP); ServerAddIP(to, giveIP); }
-        if (askIP > 0) { ServerAddIP(to, -askIP); ServerAddIP(from, askIP); }
+        if (giveIP > 0) { ServerAddIP(from, -giveIP, false); ServerAddIP(to, giveIP); }
+        if (askIP > 0) { ServerAddIP(to, -askIP, false); ServerAddIP(from, askIP); }
 
         // NOTE: same rule as the original script: transferred tiles lose their building (level 0).
         for (int b = 0; b < 64; b++)
@@ -3553,11 +3564,13 @@ public class NetworkGameState : NetworkBehaviour
         {
             case 1: BottomRightEventLogUI.LogBuyProperty(a, b, n1); break;
             case 2: BottomRightEventLogUI.LogUpgradeProperty(a, b, n1, n2); break;
-            case 3: BottomRightEventLogUI.LogPayment(a, b, n1, c); break;
+            case 3: BottomRightEventLogUI.LogPayment(a, b, n1, c);  break;
             case 4: BottomRightEventLogUI.LogEvent(a, b); break;
             default: BottomRightEventLogUI.Log(a, EventFeedCategory.General); break;
         }
     }
+
+
 
     [Rpc(SendTo.Everyone)]
     private void NotifyAllRpc(string msg)

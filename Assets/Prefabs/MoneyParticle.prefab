@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &5609752170068328591
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8893901769746882729}
+  - component: {fileID: 2854865457086745413}
+  m_Layer: 0
+  m_Name: MoneyParticle
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8893901769746882729
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5609752170068328591}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -10.7803, y: 0, z: -5.12693}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2854865457086745413
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5609752170068328591}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8f99896d20737e44e8af2bcf2e31e1e1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MoneyFx
+  coinPrefab: {fileID: 3121533196947475795, guid: 598ae627d9d72de4297203498f14174f, type: 3}
+  bloodPrefab: {fileID: 1066407091388444531, guid: f5fce874238eb3d4e9f633dbabea45f7, type: 3}
+  sfxGroup: {fileID: 4553634339634941296, guid: 1af1f1b3ae176cd458291656cfbf19d8, type: 2}
+  coinClips:
+  - {fileID: 8300000, guid: a1e066b09f0295b4a9a56d14db1d8a4b, type: 3}
+  - {fileID: 8300000, guid: 1d95b862b544d2d4d9bc895001a3d5b6, type: 3}
+  - {fileID: 8300000, guid: eec6dab83133cda41bc4c9a9c59845df, type: 3}
+  - {fileID: 8300000, guid: bd51963ed9ec51341b17944b730e1dd2, type: 3}
+  - {fileID: 8300000, guid: a98e8580429fe034fb245d5523c9e0e4, type: 3}
+  bloodClips: []
+  coinVolume: 1
+  bloodVolume: 0.7
+  spatialBlend: 0.3
+  maxDistance: 200

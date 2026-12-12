@@ -1759,7 +1759,7 @@ AudioSource:
   serializedVersion: 4
   OutputAudioMixerGroup: {fileID: 7860524419082006879, guid: 1af1f1b3ae176cd458291656cfbf19d8, type: 2}
   m_audioClip: {fileID: 0}
-  m_Resource: {fileID: 8300000, guid: d17300268f5c5fe4dbb4639da60cc8ac, type: 3}
+  m_Resource: {fileID: 8300000, guid: 53285a0c89c683440958598c11e6becc, type: 3}
   m_PlayOnAwake: 1
   m_Volume: 0.262
   m_Pitch: 1
@@ -4982,6 +4982,8 @@ MonoBehaviour:
   playerActionsAndTabUI: {fileID: 0}
   allPlayers: []
   diceRollSound: {fileID: 8300000, guid: 09aa234628d9fd34697fe81d74c20a62, type: 3}
+  audioSource: {fileID: 0}
+  sfxMixerGroup: {fileID: 0}
   dropHeight: 21
   dropDownForce: 25
   rollTime: {fileID: 0}
@@ -21672,6 +21674,8 @@ MonoBehaviour:
   rainLoop: {fileID: 0}
   thunderstormLoop: {fileID: 0}
   snowLoop: {fileID: 0}
+  audioSource: {fileID: 0}
+  sfxMixerGroup: {fileID: 0}
   weatherVolume: 0.6
   entries:
   - key: fire
@@ -33452,6 +33456,8 @@ MonoBehaviour:
   - {fileID: 1518181851}
   - {fileID: 91137154}
   diceRollSound: {fileID: 8300000, guid: 09aa234628d9fd34697fe81d74c20a62, type: 3}
+  audioSource: {fileID: 0}
+  sfxMixerGroup: {fileID: 0}
   dropHeight: 21
   dropDownForce: 25
   rollTime: {fileID: 1747727760}
@@ -48001,6 +48007,63 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1862407534}
   m_Mesh: {fileID: 10207, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1001 &1872214612
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 5609752170068328591, guid: f5fe2f87106bfe5498605ef4e504bf53, type: 3}
+      propertyPath: m_Name
+      value: MoneyParticle
+      objectReference: {fileID: 0}
+    - target: {fileID: 8893901769746882729, guid: f5fe2f87106bfe5498605ef4e504bf53, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 54.84376
+      objectReference: {fileID: 0}
+    - target: {fileID: 8893901769746882729, guid: f5fe2f87106bfe5498605ef4e504bf53, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8893901769746882729, guid: f5fe2f87106bfe5498605ef4e504bf53, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 42.1811
+      objectReference: {fileID: 0}
+    - target: {fileID: 8893901769746882729, guid: f5fe2f87106bfe5498605ef4e504bf53, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8893901769746882729, guid: f5fe2f87106bfe5498605ef4e504bf53, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8893901769746882729, guid: f5fe2f87106bfe5498605ef4e504bf53, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8893901769746882729, guid: f5fe2f87106bfe5498605ef4e504bf53, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8893901769746882729, guid: f5fe2f87106bfe5498605ef4e504bf53, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8893901769746882729, guid: f5fe2f87106bfe5498605ef4e504bf53, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8893901769746882729, guid: f5fe2f87106bfe5498605ef4e504bf53, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: f5fe2f87106bfe5498605ef4e504bf53, type: 3}
 --- !u!1 &1877826102
 GameObject:
   m_ObjectHideFlags: 0
@@ -55048,4 +55111,5 @@ SceneRoots:
   - {fileID: 675220965}
   - {fileID: 159814981}
   - {fileID: 2121524100}
+  - {fileID: 1872214612}
   - {fileID: 969441737}

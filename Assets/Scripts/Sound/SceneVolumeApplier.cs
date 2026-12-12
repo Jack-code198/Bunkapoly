@@ -13,6 +13,8 @@ public class SceneVolumeApplier : MonoBehaviour
         ApplySavedVolumes();
     }
 
+    void OnEnable() { ApplySavedVolumes(); }
+
     public void ApplySavedVolumes()
     {
         float sfxVol = PlayerPrefs.GetFloat(SFX_PREF_KEY, 1f);

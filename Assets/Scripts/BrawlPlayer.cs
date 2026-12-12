@@ -4,7 +4,7 @@ using Unity.Netcode;
 using UnityEngine;
 
 /// <summary>
-/// One player in the multiplayer brawl (共斗模式). Lives on the BrawlPlayer prefab next to PlayerControl,
+/// One player in the multiplayer brawl. Lives on the BrawlPlayer prefab next to PlayerControl,
 /// a CharacterController, a NetworkObject and a NetworkTransform (Authority Mode = Owner).
 ///  - The owner moves and fights with PlayerControl; everybody else just sees the result.
 ///  - The character model is the one picked on the selection screen (CharacterLibrary), created at runtime.
@@ -550,6 +550,7 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
         if (Health.Value <= 0f)
         {
             Alive.Value = false;
+            if (Health.Value <= 0f && MoneyFx.Instance != null) MoneyFx.Instance.HitBlood(point, direction);
             if (BrawlMatchManager.Instance != null) BrawlMatchManager.Instance.ServerOnKnockedOut(this, atk);
         }
     }
@@ -568,6 +569,7 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
             SfxBank.Sound fist = damage >= 15f ? Sfx.B?.heavyHit : Sfx.B?.punchHit;
             Sfx.At(kick ? Sfx.Or(Sfx.B?.kickHit, fist) : fist, at0);
             HitSparks.Spawn(at0, direction, kick || damage >= 15f);   // impact sparks (everyone sees them)
+            if (MoneyFx.Instance != null) MoneyFx.Instance.HitBlood(at0, direction);
         }
         if (Alive.Value && Health.Value > 0f && Random.value < (snowball ? 0.35f : 0.6f)) Sfx.At(IsFemale ? Sfx.B?.femaleHurt : Sfx.B?.maleHurt, transform.position);
         if (damage > 0f)

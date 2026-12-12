@@ -27,7 +27,8 @@ public class DiceManager : MonoBehaviour
 
     [Header("Audio")]
     public AudioClip diceRollSound;
-    private AudioSource audioSource;
+    public AudioSource audioSource;
+    public UnityEngine.Audio.AudioMixerGroup sfxMixerGroup;
 
     [Header("Dice Drop Settings")]
     public float dropHeight = 15f;
@@ -85,7 +86,8 @@ public class DiceManager : MonoBehaviour
 
         audioSource = GetComponent<AudioSource>();
         if (audioSource == null) audioSource = gameObject.AddComponent<AudioSource>();
-
+        if (sfxMixerGroup != null) audioSource.outputAudioMixerGroup = sfxMixerGroup;
+        
         if (diceRigidbodies != null)
         {
             for (int i = 0; i < diceRigidbodies.Length; i++)

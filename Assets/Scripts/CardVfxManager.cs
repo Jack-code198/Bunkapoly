@@ -98,6 +98,8 @@ public class CardVfxManager : MonoBehaviour
     public AudioClip thunderstormLoop;
     [Tooltip("Looping wind for snow. Empty = silent snow.")]
     public AudioClip snowLoop;
+    public AudioSource audioSource;
+    public UnityEngine.Audio.AudioMixerGroup sfxMixerGroup;
     [Range(0f, 1f)] public float weatherVolume = 0.6f;
     public List<Entry> entries = new List<Entry>();
 
@@ -229,4 +231,4 @@ public class CardVfxManager : MonoBehaviour
         foreach (var t in tiles) sum += t.transform.position;
         return sum / tiles.Length;
     }
-}
+}

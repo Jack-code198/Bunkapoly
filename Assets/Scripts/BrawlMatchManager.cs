@@ -1099,6 +1099,18 @@ public class BrawlMatchManager : NetworkBehaviour
         if (feed.Count > 4) feed.RemoveAt(0);
     }
 
+    public void BroadcastHitFx(Vector3 point, Vector3 dir)
+    {
+        if (!IsSpawned) return;
+        HitFxRpc(point, dir);
+    }
+
+    [Rpc(SendTo.NotMe, InvokePermission = RpcInvokePermission.Everyone)]
+    private void HitFxRpc(Vector3 point, Vector3 dir)
+    {
+        if (MoneyFx.Instance != null) MoneyFx.Instance.HitBlood(point, dir);
+    }
+
     private static GUIStyle huge, mid, small;
     private void OnGUI()
     {

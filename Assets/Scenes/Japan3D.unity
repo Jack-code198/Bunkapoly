@@ -5687,7 +5687,7 @@ AudioSource:
   serializedVersion: 4
   OutputAudioMixerGroup: {fileID: 7860524419082006879, guid: 1af1f1b3ae176cd458291656cfbf19d8, type: 2}
   m_audioClip: {fileID: 0}
-  m_Resource: {fileID: 8300000, guid: 87335a7afa65b4043875b19a5686cb7b, type: 3}
+  m_Resource: {fileID: 8300000, guid: 67badc9ba70495a4c9ca8d5d061c8b96, type: 3}
   m_PlayOnAwake: 1
   m_Volume: 0.262
   m_Pitch: 1
@@ -12463,6 +12463,8 @@ MonoBehaviour:
   playerActionsAndTabUI: {fileID: 0}
   allPlayers: []
   diceRollSound: {fileID: 8300000, guid: 09aa234628d9fd34697fe81d74c20a62, type: 3}
+  audioSource: {fileID: 0}
+  sfxMixerGroup: {fileID: 0}
   dropHeight: 21
   dropDownForce: 25
   rollTime: {fileID: 0}
@@ -41329,6 +41331,8 @@ MonoBehaviour:
   rainLoop: {fileID: 0}
   thunderstormLoop: {fileID: 0}
   snowLoop: {fileID: 0}
+  audioSource: {fileID: 0}
+  sfxMixerGroup: {fileID: 0}
   weatherVolume: 0.6
   entries:
   - key: fire
@@ -69061,6 +69065,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 450560218}
     m_Modifications:
+    - target: {fileID: 144576361534467233, guid: 202ce7f8a65581944b6a8c3aa6d1d7da, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: 46.7
+      objectReference: {fileID: 0}
     - target: {fileID: 257063906553013874, guid: 202ce7f8a65581944b6a8c3aa6d1d7da, type: 3}
       propertyPath: m_fontSize
       value: 200
@@ -69068,6 +69076,14 @@ PrefabInstance:
     - target: {fileID: 257063906553013874, guid: 202ce7f8a65581944b6a8c3aa6d1d7da, type: 3}
       propertyPath: m_fontSizeBase
       value: 200
+      objectReference: {fileID: 0}
+    - target: {fileID: 2136359434981325393, guid: 202ce7f8a65581944b6a8c3aa6d1d7da, type: 3}
+      propertyPath: m_fontAsset
+      value: 
+      objectReference: {fileID: 11400000, guid: 66b956c3c2d989645b4672fcee4c4c66, type: 2}
+    - target: {fileID: 2136359434981325393, guid: 202ce7f8a65581944b6a8c3aa6d1d7da, type: 3}
+      propertyPath: m_hasFontAssetChanged
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 2278657561462594264, guid: 202ce7f8a65581944b6a8c3aa6d1d7da, type: 3}
       propertyPath: m_Pivot.x
@@ -69149,6 +69165,14 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 3727302551056332267, guid: 202ce7f8a65581944b6a8c3aa6d1d7da, type: 3}
+      propertyPath: m_fontAsset
+      value: 
+      objectReference: {fileID: 11400000, guid: 66b956c3c2d989645b4672fcee4c4c66, type: 2}
+    - target: {fileID: 3727302551056332267, guid: 202ce7f8a65581944b6a8c3aa6d1d7da, type: 3}
+      propertyPath: m_hasFontAssetChanged
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 3772453194652756691, guid: 202ce7f8a65581944b6a8c3aa6d1d7da, type: 3}
       propertyPath: m_AnchorMax.y
       value: 0
@@ -69179,7 +69203,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4718201943133077109, guid: 202ce7f8a65581944b6a8c3aa6d1d7da, type: 3}
       propertyPath: m_IsActive
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 5686866460937059219, guid: 202ce7f8a65581944b6a8c3aa6d1d7da, type: 3}
       propertyPath: m_Name
@@ -69189,6 +69213,14 @@ PrefabInstance:
       propertyPath: m_AnchorMax.y
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6281616242646629840, guid: 202ce7f8a65581944b6a8c3aa6d1d7da, type: 3}
+      propertyPath: m_fontAsset
+      value: 
+      objectReference: {fileID: 11400000, guid: 66b956c3c2d989645b4672fcee4c4c66, type: 2}
+    - target: {fileID: 6281616242646629840, guid: 202ce7f8a65581944b6a8c3aa6d1d7da, type: 3}
+      propertyPath: m_hasFontAssetChanged
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 6552521971244326016, guid: 202ce7f8a65581944b6a8c3aa6d1d7da, type: 3}
       propertyPath: m_AnchorMax.y
       value: 0
@@ -69196,6 +69228,22 @@ PrefabInstance:
     - target: {fileID: 7175409026614910953, guid: 202ce7f8a65581944b6a8c3aa6d1d7da, type: 3}
       propertyPath: m_AnchorMax.y
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7926285998749360798, guid: 202ce7f8a65581944b6a8c3aa6d1d7da, type: 3}
+      propertyPath: m_fontAsset
+      value: 
+      objectReference: {fileID: 11400000, guid: 66b956c3c2d989645b4672fcee4c4c66, type: 2}
+    - target: {fileID: 8009475326050157159, guid: 202ce7f8a65581944b6a8c3aa6d1d7da, type: 3}
+      propertyPath: m_fontAsset
+      value: 
+      objectReference: {fileID: 11400000, guid: 66b956c3c2d989645b4672fcee4c4c66, type: 2}
+    - target: {fileID: 8110893477618841646, guid: 202ce7f8a65581944b6a8c3aa6d1d7da, type: 3}
+      propertyPath: m_fontAsset
+      value: 
+      objectReference: {fileID: 11400000, guid: 66b956c3c2d989645b4672fcee4c4c66, type: 2}
+    - target: {fileID: 8110893477618841646, guid: 202ce7f8a65581944b6a8c3aa6d1d7da, type: 3}
+      propertyPath: m_hasFontAssetChanged
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 9028424748305573581, guid: 202ce7f8a65581944b6a8c3aa6d1d7da, type: 3}
       propertyPath: m_ItemText
@@ -71569,6 +71617,8 @@ MonoBehaviour:
   - {fileID: 1518181851}
   - {fileID: 91137154}
   diceRollSound: {fileID: 8300000, guid: 09aa234628d9fd34697fe81d74c20a62, type: 3}
+  audioSource: {fileID: 1545172912}
+  sfxMixerGroup: {fileID: 4553634339634941296, guid: 1af1f1b3ae176cd458291656cfbf19d8, type: 2}
   dropHeight: 21
   dropDownForce: 25
   rollTime: {fileID: 1747727760}
@@ -95278,7 +95328,7 @@ GameObject:
   - component: {fileID: 1545172913}
   - component: {fileID: 1545172912}
   m_Layer: 0
-  m_Name: UI Sound
+  m_Name: SFX Sound
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -127292,6 +127342,63 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2003339620}
   m_Mesh: {fileID: 10210, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1001 &2007400944
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 5609752170068328591, guid: f5fe2f87106bfe5498605ef4e504bf53, type: 3}
+      propertyPath: m_Name
+      value: MoneyParticle
+      objectReference: {fileID: 0}
+    - target: {fileID: 8893901769746882729, guid: f5fe2f87106bfe5498605ef4e504bf53, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -8.81122
+      objectReference: {fileID: 0}
+    - target: {fileID: 8893901769746882729, guid: f5fe2f87106bfe5498605ef4e504bf53, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.61606
+      objectReference: {fileID: 0}
+    - target: {fileID: 8893901769746882729, guid: f5fe2f87106bfe5498605ef4e504bf53, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -3.82609
+      objectReference: {fileID: 0}
+    - target: {fileID: 8893901769746882729, guid: f5fe2f87106bfe5498605ef4e504bf53, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8893901769746882729, guid: f5fe2f87106bfe5498605ef4e504bf53, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8893901769746882729, guid: f5fe2f87106bfe5498605ef4e504bf53, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8893901769746882729, guid: f5fe2f87106bfe5498605ef4e504bf53, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8893901769746882729, guid: f5fe2f87106bfe5498605ef4e504bf53, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8893901769746882729, guid: f5fe2f87106bfe5498605ef4e504bf53, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8893901769746882729, guid: f5fe2f87106bfe5498605ef4e504bf53, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: f5fe2f87106bfe5498605ef4e504bf53, type: 3}
 --- !u!1 &2007847189
 GameObject:
   m_ObjectHideFlags: 0
@@ -166466,4 +166573,5 @@ SceneRoots:
   - {fileID: 523687096}
   - {fileID: 529009128}
   - {fileID: 981051652}
+  - {fileID: 2007400944}
   - {fileID: 1424464530}
