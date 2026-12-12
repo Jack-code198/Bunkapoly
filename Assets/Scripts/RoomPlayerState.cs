@@ -354,7 +354,7 @@ public class RoomPlayerState : NetworkBehaviour
         bool taken = colorIndex < 0;
         if (!taken)
         {
-            foreach (RoomPlayerState other in FindObjectsByType<RoomPlayerState>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            foreach (RoomPlayerState other in FindObjectsByType<RoomPlayerState>(FindObjectsInactive.Include))
             {
                 if (other == null || !other.IsSpawned || other == this) continue;
                 if (other.NetworkIsReady.Value && other.NetworkColorIndex.Value == colorIndex) { taken = true; break; }
@@ -480,7 +480,7 @@ public class RoomPlayerState : NetworkBehaviour
 
     public static RoomPlayerState FindForClient(ulong clientId)
     {
-        RoomPlayerState[] all = FindObjectsByType<RoomPlayerState>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        RoomPlayerState[] all = FindObjectsByType<RoomPlayerState>(FindObjectsInactive.Include);
         foreach (var r in all)
             if (r != null && r.IsSpawned && r.OwnerClientId == clientId) return r;
         return null;

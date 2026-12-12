@@ -48,7 +48,7 @@ public class UiFontUnifier : MonoBehaviour
     {
         if (skipScene || font == null || Time.unscaledTime < nextScan) return;
         nextScan = Time.unscaledTime + RescanEvery;
-        foreach (TMP_Text t in FindObjectsByType<TMP_Text>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        foreach (TMP_Text t in FindObjectsByType<TMP_Text>(FindObjectsInactive.Include))
         {
             if (t == null || t.font == font) continue;
             if (!allTexts && !OnButton(t)) continue;

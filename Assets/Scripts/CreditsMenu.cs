@@ -34,14 +34,14 @@ public class CreditsMenu : MonoBehaviour
 
     private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
-        if (scene.name != MenuScene || FindFirstObjectByType<CreditsMenu>() != null) return;
+        if (scene.name != MenuScene || FindAnyObjectByType<CreditsMenu>() != null) return;
         new GameObject("CreditsMenu").AddComponent<CreditsMenu>();
     }
 
     private void Start()
     {
         // find the QUIT button of the main menu
-        foreach (TMP_Text t in FindObjectsByType<TMP_Text>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        foreach (TMP_Text t in FindObjectsByType<TMP_Text>(FindObjectsInactive.Include))
         {
             if (t.text.Trim().ToUpperInvariant() != "QUIT") continue;
             Button b = t.GetComponentInParent<Button>(true);

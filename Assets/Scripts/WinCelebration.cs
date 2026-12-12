@@ -283,7 +283,7 @@ public class WinCelebration : MonoBehaviour
     private IEnumerator Stage(GameObject winner, List<GameObject> losers, string winnerName, bool showWinnerText, Vector3 centre)
     {
         if (winner == null) yield break;
-        Camera mainCam = Camera.main != null ? Camera.main : FindFirstObjectByType<Camera>();
+        Camera mainCam = Camera.main != null ? Camera.main : FindAnyObjectByType<Camera>();
 
         // ---------- stage geometry ----------
         stageCenter = centre;
@@ -405,7 +405,7 @@ public class WinCelebration : MonoBehaviour
     {
         yield return new WaitForSecondsRealtime(Mathf.Max(0f, backButtonDelay));
 
-        if (FindFirstObjectByType<UnityEngine.EventSystems.EventSystem>() == null)
+        if (FindAnyObjectByType<UnityEngine.EventSystems.EventSystem>() == null)
         {
             var esGo = new GameObject("EventSystem");
             esGo.AddComponent<UnityEngine.EventSystems.EventSystem>();
@@ -546,7 +546,7 @@ public class WinCelebration : MonoBehaviour
             Off(pa.pendingTradesPanel);
         }
         HideEventLog();
-        if (surrender == null) surrender = FindFirstObjectByType<PlayerSurrenderController>(FindObjectsInactive.Include);
+        if (surrender == null) surrender = FindAnyObjectByType<PlayerSurrenderController>(FindObjectsInactive.Include);
         if (surrender != null && surrender.surrenderButton != null) Off(surrender.surrenderButton.gameObject);
     }
 
@@ -581,10 +581,10 @@ public class WinCelebration : MonoBehaviour
             nextLogSearch = Time.unscaledTime + 0.5f;
 
             // 1) find the visible log by its text lines (works whatever the object is called)
-            foreach (TMP_Text tx in FindObjectsByType<TMP_Text>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            foreach (TMP_Text tx in FindObjectsByType<TMP_Text>(FindObjectsInactive.Include))
                 if (LooksLikeLogLine(tx.text)) { eventLog = PanelOf(tx.transform); break; }
             if (eventLog == null)
-                foreach (Text tx in FindObjectsByType<Text>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                foreach (Text tx in FindObjectsByType<Text>(FindObjectsInactive.Include))
                     if (LooksLikeLogLine(tx.text)) { eventLog = PanelOf(tx.transform); break; }
 
             // 2) by the script / object name
@@ -592,10 +592,10 @@ public class WinCelebration : MonoBehaviour
             {
                 System.Type t = System.Type.GetType("BottomRightEventLogUI");
                 if (t != null && typeof(Component).IsAssignableFrom(t))
-                    eventLog = FindFirstObjectByType(t, FindObjectsInactive.Include) as Component;
+                    eventLog = FindAnyObjectByType(t, FindObjectsInactive.Include) as Component;
             }
             if (eventLog == null)
-                foreach (Transform tr in FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                foreach (Transform tr in FindObjectsByType<Transform>(FindObjectsInactive.Include))
                     if (tr.name.IndexOf("EventLog", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
                         tr.name.IndexOf("ActivityFeed", System.StringComparison.OrdinalIgnoreCase) >= 0)
                     { eventLog = tr; break; }
@@ -735,7 +735,7 @@ public class WinCelebration : MonoBehaviour
 
     private static Vector3 BoardCentre()
     {
-        TileData[] tiles = FindObjectsByType<TileData>(FindObjectsSortMode.None);
+        TileData[] tiles = FindObjectsByType<TileData>();
         if (tiles == null || tiles.Length == 0) return Vector3.zero;
         Vector3 sum = Vector3.zero;
         foreach (TileData t in tiles) sum += t.transform.position;

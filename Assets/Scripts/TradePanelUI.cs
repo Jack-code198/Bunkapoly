@@ -1327,7 +1327,7 @@ public class TradePanelUI : MonoBehaviour
 
         if (others.Count == 0)
         {
-            PlayerController[] fallbackAll = UnityEngine.Object.FindObjectsByType<PlayerController>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            PlayerController[] fallbackAll = UnityEngine.Object.FindObjectsByType<PlayerController>(FindObjectsInactive.Exclude);
             foreach (PlayerController p in fallbackAll)
             {
                 if (p != null && p != localPlayer && !p.isBankrupt)

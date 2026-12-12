@@ -197,7 +197,7 @@ public class PlayerController : MonoBehaviour
         toriiBounds = new System.Collections.Generic.List<Bounds>();
         toriiScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
         toriiScanned = true;
-        foreach (Transform t in Object.FindObjectsByType<Transform>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+        foreach (Transform t in Object.FindObjectsByType<Transform>(FindObjectsInactive.Exclude))
         {
             if (!t.name.ToLowerInvariant().StartsWith("torii")) continue;
             if (t.parent != null && t.parent.name.ToLowerInvariant().StartsWith("torii")) continue;   // only the top object of a gate

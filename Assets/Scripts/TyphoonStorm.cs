@@ -160,10 +160,10 @@ public class TyphoonStorm : MonoBehaviour
         // ---------------- dark sky + lightning ----------------
         sun = RenderSettings.sun;
         if (sun == null)
-            foreach (Light l in FindObjectsByType<Light>(FindObjectsSortMode.None))
+            foreach (Light l in FindObjectsByType<Light>())
                 if (l != null && l.type == LightType.Directional) { sun = l; break; }
         if (sun != null) { lightFound = true; baseIntensity = sun.intensity; baseColor = sun.color; }
-        dayNight = Object.FindFirstObjectByType<DayNightCycle>() != null;
+        dayNight = Object.FindAnyObjectByType<DayNightCycle>() != null;
         nextFlash = Random.Range(1.2f, 2.5f);
     }
 

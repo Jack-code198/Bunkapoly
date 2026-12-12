@@ -117,7 +117,7 @@ public class Setting : MonoBehaviour
         }
 
         // Brawl / Training (3D): you are always behind your own character, so the board-camera options mean nothing there
-        if (FindFirstObjectByType<BrawlMatchManager>(FindObjectsInactive.Include) != null)
+        if (FindAnyObjectByType<BrawlMatchManager>(FindObjectsInactive.Include) != null)
         {
             if (alwaysFollowMeToggle != null) alwaysFollowMeToggle.gameObject.SetActive(false);
             if (autoCameraToggle != null) autoCameraToggle.gameObject.SetActive(false);

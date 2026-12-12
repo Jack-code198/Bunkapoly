@@ -715,7 +715,7 @@ public class NetworkGameState : NetworkBehaviour
     private void CachePlayers()
     {
         Array.Clear(playersBySeat, 0, MaxSeats);
-        PlayerController[] all = FindObjectsByType<PlayerController>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        PlayerController[] all = FindObjectsByType<PlayerController>(FindObjectsInactive.Include);
         foreach (PlayerController p in all)
             if (p != null && p.playerID >= 0 && p.playerID < MaxSeats) playersBySeat[p.playerID] = p;
     }
@@ -975,7 +975,7 @@ public class NetworkGameState : NetworkBehaviour
             seatDyn.Add(snap.dyn[s]);
         }
 
-        NetworkPlayerState[] pstates = FindObjectsByType<NetworkPlayerState>(FindObjectsSortMode.None);
+        NetworkPlayerState[] pstates = FindObjectsByType<NetworkPlayerState>();
         foreach (NetworkPlayerState st in pstates)
         {
             if (st == null || !st.IsSpawned) continue;
@@ -1022,7 +1022,7 @@ public class NetworkGameState : NetworkBehaviour
         int total = Mathf.Clamp(Mathf.Max(humans.Count, targetHumans) + botCount, 1, MaxSeats);
         botCount = total - humans.Count;
 
-        RoomPlayerState[] rooms = FindObjectsByType<RoomPlayerState>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        RoomPlayerState[] rooms = FindObjectsByType<RoomPlayerState>(FindObjectsInactive.Include);
         HashSet<string> used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         seats.Clear();
@@ -1073,7 +1073,7 @@ public class NetworkGameState : NetworkBehaviour
 
         CharacterPicks.Server.Clear();   // used up (a later match without the selection screen must not reuse old answers)
 
-        NetworkPlayerState[] states = FindObjectsByType<NetworkPlayerState>(FindObjectsSortMode.None);
+        NetworkPlayerState[] states = FindObjectsByType<NetworkPlayerState>();
         foreach (NetworkPlayerState st in states)
         {
             if (st == null || !st.IsSpawned) continue;
@@ -1559,7 +1559,7 @@ public class NetworkGameState : NetworkBehaviour
     private IEnumerator MoveAndResolveRoutine(int seat, int steps, int token, bool wasDouble = false)
     {
         yield return new WaitForSeconds(1.6f); // dice result display time on every client
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEBUG
         if (devForceLandTile >= 0 && devForceLandSeat == seat && boardLength > 0)
         {
             // test only: walk exactly to the chosen corner instead of the rolled number
@@ -3200,7 +3200,7 @@ public class NetworkGameState : NetworkBehaviour
     [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
     public void DevCommandRpc(int mode, int zone, int amount, RpcParams rpcParams = default)
     {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEBUG
         int seat = SeatOfClient(rpcParams.Receive.SenderClientId);
         if (seat < 0 || gameEnded.Value || IsBankrupt(seat) || !EnsureTiles()) return;
 
@@ -3602,7 +3602,7 @@ public class NetworkGameState : NetworkBehaviour
     [Rpc(SendTo.Everyone)]
     private void WeatherRpc(int kind, float seconds, float intensity, float darkness)
     {
-        CardVfxManager cvm = FindFirstObjectByType<CardVfxManager>();
+        CardVfxManager cvm = FindAnyObjectByType<CardVfxManager>();
         WeatherFx.Play((WeatherKind)kind, seconds, intensity, darkness, true, cvm != null ? cvm.thunderClip : null);
     }
 
@@ -3616,7 +3616,7 @@ public class NetworkGameState : NetworkBehaviour
     [Rpc(SendTo.NotServer)]
     private void DaySyncRpc(Quaternion sunRotation)
     {
-        DayNightCycle dn = FindFirstObjectByType<DayNightCycle>();
+        DayNightCycle dn = FindAnyObjectByType<DayNightCycle>();
         if (dn != null) dn.transform.rotation = sunRotation;
     }
 

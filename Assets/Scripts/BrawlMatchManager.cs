@@ -206,9 +206,9 @@ public class BrawlMatchManager : NetworkBehaviour
     /// </summary>
     private static void EnsureAudioListener()
     {
-        foreach (AudioListener l in FindObjectsByType<AudioListener>(FindObjectsSortMode.None))
+        foreach (AudioListener l in FindObjectsByType<AudioListener>())
             if (l.isActiveAndEnabled) return;
-        Camera cam = Camera.main != null ? Camera.main : FindFirstObjectByType<Camera>();
+        Camera cam = Camera.main != null ? Camera.main : FindAnyObjectByType<Camera>();
         if (cam == null) return;
         AudioListener al = cam.GetComponent<AudioListener>();
         if (al == null) al = cam.gameObject.AddComponent<AudioListener>();
@@ -218,7 +218,7 @@ public class BrawlMatchManager : NetworkBehaviour
 
     private void StartWeatherNow()
     {
-        WeatherCycle wc = FindFirstObjectByType<WeatherCycle>();
+        WeatherCycle wc = FindAnyObjectByType<WeatherCycle>();
         if (wc != null && !WeatherFx.IsActive) wc.StartRandomWeather();
     }
 
@@ -228,7 +228,7 @@ public class BrawlMatchManager : NetworkBehaviour
     /// </summary>
     private static void ActivateScenePauseMenu()
     {
-        PauseMenuScript pm = FindFirstObjectByType<PauseMenuScript>(FindObjectsInactive.Include);
+        PauseMenuScript pm = FindAnyObjectByType<PauseMenuScript>(FindObjectsInactive.Include);
         if (pm == null || pm.gameObject.activeInHierarchy) return;
         Canvas src = pm.GetComponentInParent<Canvas>(true);
 
@@ -249,7 +249,7 @@ public class BrawlMatchManager : NetworkBehaviour
         pm.transform.SetParent(cgo.transform, false);
         pm.gameObject.SetActive(true);
 
-        if (FindFirstObjectByType<UnityEngine.EventSystems.EventSystem>() == null)
+        if (FindAnyObjectByType<UnityEngine.EventSystems.EventSystem>() == null)
         {
             GameObject es = new GameObject("EventSystem");
             es.AddComponent<UnityEngine.EventSystems.EventSystem>();
@@ -278,7 +278,7 @@ public class BrawlMatchManager : NetworkBehaviour
         Instance = this;
         if (offlinePlayer != null) offlinePlayer.SetActive(false);   // network match: the scene's test player is not used
         // sandbags / straw dummies are for Training mode only
-        foreach (TrainingDummy d in FindObjectsByType<TrainingDummy>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+        foreach (TrainingDummy d in FindObjectsByType<TrainingDummy>(FindObjectsInactive.Exclude))
             d.gameObject.SetActive(false);
         phase.OnValueChanged += OnPhaseChanged;
         CollectPiles();
@@ -454,11 +454,11 @@ public class BrawlMatchManager : NetworkBehaviour
         ids.Sort();
         if (ids.Remove(NetworkManager.ServerClientId)) ids.Insert(0, NetworkManager.ServerClientId);   // host first
 
-        int bots = Mathf.Clamp(MatchSessionData.BotCount, 0, Mathf.Max(0, 4 - ids.Count));
+        int bots = Mathf.Clamp(MatchSessionData.BotCount, 0, Mathf.Max(0, MatchSessionData.MaxBrawlPlayers - ids.Count));   // brawl: up to 5 fighters
         int total = ids.Count + bots;
         List<int> usedColors = new List<int>();
 
-        RoomPlayerState[] rooms = FindObjectsByType<RoomPlayerState>(FindObjectsSortMode.None);
+        RoomPlayerState[] rooms = FindObjectsByType<RoomPlayerState>();
         for (int i = 0; i < ids.Count; i++)
         {
             ulong cid = ids[i];
@@ -515,14 +515,24 @@ public class BrawlMatchManager : NetworkBehaviour
 
     private void SpawnPose(int i, int count, out Vector3 pos, out Quaternion rot)
     {
-        if (spawnPoints != null && i < spawnPoints.Length && spawnPoints[i] != null)
+        // the scene has 4 spawn points: with more fighters than points, everybody goes on an even circle instead
+        bool enoughPoints = spawnPoints != null && count <= spawnPoints.Length;
+        if (enoughPoints && i < spawnPoints.Length && spawnPoints[i] != null)
         {
             pos = spawnPoints[i].position; rot = spawnPoints[i].rotation;
             return;
         }
         float a = (count > 0 ? i / (float)count : 0f) * Mathf.PI * 2f;
         Vector3 c = transform.position;
-        pos = c + new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a)) * spawnRadius;
+        float radius = spawnRadius;
+        if (spawnPoints != null)
+        {
+            // same distance from the centre as the hand-placed points
+            float sum = 0f; int n = 0;
+            foreach (Transform sp in spawnPoints) if (sp != null) { Vector3 d = sp.position - c; d.y = 0f; sum += d.magnitude; n++; }
+            if (n > 0 && sum > 0.1f) radius = sum / n;
+        }
+        pos = c + new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a)) * radius;
         if (Physics.Raycast(pos + Vector3.up * 5f, Vector3.down, out RaycastHit hit, 30f, ~0, QueryTriggerInteraction.Ignore)) pos.y = hit.point.y;
         Vector3 toCentre = c - pos; toCentre.y = 0f;
         rot = toCentre.sqrMagnitude > 0.001f ? Quaternion.LookRotation(toCentre) : Quaternion.identity;
@@ -535,7 +545,7 @@ public class BrawlMatchManager : NetworkBehaviour
     private void CollectPiles()
     {
         piles.Clear();
-        piles.AddRange(FindObjectsByType<SnowPile>(FindObjectsInactive.Include, FindObjectsSortMode.None));
+        piles.AddRange(FindObjectsByType<SnowPile>(FindObjectsInactive.Include));
         piles.Sort((a, b) =>
         {
             Vector3 pa = a.transform.position, pb = b.transform.position;
@@ -562,6 +572,7 @@ public class BrawlMatchManager : NetworkBehaviour
         float area = pileAreaRadius > 0f ? pileAreaRadius : spawnRadius * 2.5f;
         List<Vector3> starts = new List<Vector3>();
         for (int i = 0; i < 4; i++) { SpawnPose(i, 4, out Vector3 p, out _); starts.Add(p); }
+        for (int i = 0; i < MatchSessionData.MaxBrawlPlayers; i++) { SpawnPose(i, MatchSessionData.MaxBrawlPlayers, out Vector3 p, out _); starts.Add(p); }   // 5-player starts too
 
         List<Vector3> chosen = new List<Vector3>();
         System.Random rng = new System.Random(System.Environment.TickCount);
@@ -603,7 +614,7 @@ public class BrawlMatchManager : NetworkBehaviour
     [Rpc(SendTo.Everyone)]
     private void WeatherRpc(int kind, float seconds, float intensity, float darkness)
     {
-        CardVfxManager cvm = FindFirstObjectByType<CardVfxManager>(FindObjectsInactive.Include);
+        CardVfxManager cvm = FindAnyObjectByType<CardVfxManager>(FindObjectsInactive.Include);
         WeatherFx.Play((WeatherKind)kind, seconds, intensity, darkness, true, cvm != null ? cvm.thunderClip : null);
     }
 
@@ -616,7 +627,7 @@ public class BrawlMatchManager : NetworkBehaviour
     [Rpc(SendTo.NotServer)]
     private void DaySyncRpc(Quaternion sunRotation)
     {
-        DayNightCycle dn = FindFirstObjectByType<DayNightCycle>();
+        DayNightCycle dn = FindAnyObjectByType<DayNightCycle>();
         if (dn != null) dn.transform.rotation = sunRotation;
     }
 
@@ -811,7 +822,7 @@ public class BrawlMatchManager : NetworkBehaviour
     private void LateUpdate()
     {
         if (!hardArenaLimit || !hasArena) return;
-        if (Time.time >= arenaRefresh) { arenaRefresh = Time.time + 1f; arenaPlayers = FindObjectsByType<PlayerControl>(FindObjectsSortMode.None); }
+        if (Time.time >= arenaRefresh) { arenaRefresh = Time.time + 1f; arenaPlayers = FindObjectsByType<PlayerControl>(); }
         foreach (PlayerControl p in arenaPlayers)
         {
             if (p == null || !p.isActiveAndEnabled) continue;   // other players' copies are moved by their owner

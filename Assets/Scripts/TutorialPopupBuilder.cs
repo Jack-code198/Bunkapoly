@@ -111,7 +111,7 @@ public class TutorialPopupBuilder : MonoBehaviour
         EnsureEventSystem();
 
         if (targetCanvas == null)
-            targetCanvas = GetComponentInParent<Canvas>() ?? FindFirstObjectByType<Canvas>();
+            targetCanvas = GetComponentInParent<Canvas>() ?? FindAnyObjectByType<Canvas>();
 
         if (targetCanvas == null)
         {
@@ -370,7 +370,7 @@ public class TutorialPopupBuilder : MonoBehaviour
 
     private static void EnsureEventSystem()
     {
-        if (FindFirstObjectByType<EventSystem>() == null)
+        if (FindAnyObjectByType<EventSystem>() == null)
         {
             new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
         }
