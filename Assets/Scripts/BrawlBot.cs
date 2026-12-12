@@ -96,7 +96,7 @@ public class BrawlBot : MonoBehaviour
             input.yaw = yawTo;
             input.hasAimPoint = true;
             Vector3 chest = target.transform.position + Vector3.up * (target.characterHeight * 0.6f);
-            Vector3 lead = (target.transform.position - lastTargetPos) / Mathf.Max(0.0001f, dt) * Mathf.Clamp(distT / Mathf.Max(1f, pc.snowballSpeed), 0f, 1f);
+            Vector3 lead = (target.transform.position - lastTargetPos) / Mathf.Max(0.0001f, dt) * Mathf.Clamp(distT / Mathf.Max(1f, Mathf.Max(pc.snowballSpeed, pc.snowballMinSpeed)), 0f, 1f);
             input.aimPoint = chest + Flat(lead) * 0.8f + Random.insideUnitSphere * aimError;
             aimTimer -= dt;
             if (aimTimer <= 0f && pc.Snowballs > 0) { input.attack = true; aimingThrow = false; attackCooldown = AttackDelay + Random.Range(0.3f, 0.9f); }

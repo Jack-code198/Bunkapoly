@@ -135,6 +135,7 @@ public class TrainingGuide : MonoBehaviour
     {
         walked = runTime = airTime = crouchTime = aimTime = lookTurned = rollTime = 0f;
         madeSnowball = false;
+        knockedOut = false;   // a knock-out before the "Knock it out" step must not pass it
         hitsBy.Clear();
         if (player != null) lastPos = player.transform.position;
         if (Camera.main != null) lastCamYaw = Camera.main.transform.eulerAngles.y;

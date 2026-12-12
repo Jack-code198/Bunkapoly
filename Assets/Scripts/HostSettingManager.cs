@@ -179,6 +179,7 @@ public class HostSettingManager : MonoBehaviour
         {
             startHostButton.onClick.RemoveAllListeners();
             startHostButton.onClick.AddListener(() => _ = StartHostAsync());
+            RefreshStartHostButton();
         }
 
         if (joinRoomButton != null)
@@ -973,6 +974,9 @@ public class HostSettingManager : MonoBehaviour
     /// <summary>The host changed Players + Bots in the settings panel: update the status line and the rules the guests see, without Save & Close.</summary>
     public void OnPlayerCountChanged()
     {
+        RefreshStartHostButton();   // solo settings: Start Host greyed out
+        var nmc = NetworkManager.Singleton;
+        if ((nmc == null || !nmc.IsListening) && !CanHostWithCurrentSettings && !MatchSessionData.IsTraining) SetStatus(NeedTwoPlayersMsg);
         var nm = NetworkManager.Singleton;
         if (nm == null || !nm.IsListening || !nm.IsServer) return;
 
@@ -1135,8 +1139,25 @@ public class HostSettingManager : MonoBehaviour
         }
     }
 
+    /// <summary>Hosting needs at least 2 human players (Board Game / Brawl). Solo with bots = press PLAY on a map; Training is always solo.</summary>
+    public static bool CanHostWithCurrentSettings => !MatchSessionData.IsTraining && MatchSessionData.TargetHumanCount >= 2;
+    private const string NeedTwoPlayersMsg = "Hosting needs at least 2 Players. Playing alone with bots? Press PLAY on a map instead.";
+
+    /// <summary>Greys out Start Host while the settings are solo (1 Player + bots, or Training).</summary>
+    public void RefreshStartHostButton()
+    {
+        if (startHostButton == null) return;
+        startHostButton.interactable = CanHostWithCurrentSettings;
+    }
+
     public async Task StartHostAsync()
     {
+        if (!CanHostWithCurrentSettings)
+        {
+            SetStatus(MatchSessionData.IsTraining ? "Training is single player - press PLAY on a map." : NeedTwoPlayersMsg);
+            RefreshStartHostButton();
+            return;
+        }
         if (isBusy && Time.unscaledTime - busySince < 40f) { SetStatus("Still working on the previous request..."); return; }
         isBusy = true;
         busySince = Time.unscaledTime;

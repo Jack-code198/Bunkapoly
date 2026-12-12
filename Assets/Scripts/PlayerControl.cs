@@ -464,6 +464,11 @@ public class PlayerControl : MonoBehaviour
     public float throwReleaseTime = 0.55f;
     [Range(0f, 1f)] public float throwReleaseFraction = 0.45f;
     public float snowballSpeed = 16f;
+    [Tooltip("Throw speed for close targets (used when Snowball Speed is lower).")]
+    public float snowballMinSpeed = 24f;
+    [Tooltip("Throw speed for far targets (at Snowball Far Distance and beyond). Speed grows with distance between the two.")]
+    public float snowballFarSpeed = 38f;
+    public float snowballFarDistance = 35f;
     [Tooltip("Extra upward speed for a nice arc.")]
     public float snowballUpward = 2.5f;
     public float snowballRadius = 0.12f;
@@ -503,7 +508,7 @@ public class PlayerControl : MonoBehaviour
     [Tooltip("Camera distance while aiming.")]
     public float aimDistance = 3.4f;
     [Tooltip("Field of view zoom while aiming: the view narrows by this many degrees (focus on the target).")]
-    public float aimFovZoom = 8f;
+    public float aimFovZoom = 4f;
     [Tooltip("ON: while aiming the camera stays far enough back to show the character from the waist up.")]
     public bool aimShowUpperBody = true;
     [Tooltip("Short FOV kick (degrees) when you get hit hard - a quick tension punch.")]
@@ -1017,10 +1022,11 @@ public class PlayerControl : MonoBehaviour
         if (menuOpen) { look = false; wheel = 0f; }
         if (look)
         {
-            yaw += delta.x * mouseSensitivity;
+            float sens = mouseSensitivity * SensitivityMultiplier;   // Settings > Mouse Sensitivity
+            yaw += delta.x * sens;
             float lo = aiming ? Mathf.Min(minPitch, aimMinPitch) : Mathf.Min(minPitch, pitch);   // aiming: look much further up / down
             float hi = aiming ? Mathf.Max(maxPitch, aimMaxPitch) : Mathf.Max(maxPitch, pitch);
-            pitch = Mathf.Clamp(pitch + (invertY ? delta.y : -delta.y) * mouseSensitivity, lo, hi);
+            pitch = Mathf.Clamp(pitch + (invertY ? delta.y : -delta.y) * sens, lo, hi);
         }
         if (!aiming && (pitch < minPitch || pitch > maxPitch))   // stopped aiming: glide back into the normal range
             pitch = Mathf.MoveTowards(pitch, Mathf.Clamp(pitch, minPitch, maxPitch), 150f * Time.deltaTime);
@@ -1280,7 +1286,19 @@ public class PlayerControl : MonoBehaviour
     private float baseFov = -1f, fovKick;
 
     /// <summary>A quick FOV punch, e.g. when this player takes a heavy hit (BrawlPlayer / TrainingDummy can call it).</summary>
-    public void KickFov(float strength = 1f) { fovKick = Mathf.Max(fovKick, hitFovKick * Mathf.Clamp01(strength)); }
+    public void KickFov(float strength = 1f) { fovKick = Mathf.Max(fovKick, hitFovKick * CameraMotion * Mathf.Clamp01(strength)); }
+
+    // ---------------- comfort: player settings ----------------
+    public const string SensitivityKey = "MouseSensitivity";
+    private static float sensMul = -1f;
+    /// <summary>Mouse sensitivity from the Settings menu (0.2 - 2, 1 = normal).</summary>
+    public static float SensitivityMultiplier
+    {
+        get { if (sensMul < 0f) sensMul = Mathf.Clamp(PlayerPrefs.GetFloat(SensitivityKey, 1f), 0.2f, 2f); return sensMul; }
+        set { sensMul = Mathf.Clamp(value, 0.2f, 2f); PlayerPrefs.SetFloat(SensitivityKey, sensMul); PlayerPrefs.Save(); }
+    }
+    /// <summary>How strong camera shakes / FOV kicks are (lower = less dizzy). 0.35 of the old strength.</summary>
+    public const float CameraMotion = 0.35f;
 
     private void ApplyFov()
     {
@@ -1990,7 +2008,7 @@ public class PlayerControl : MonoBehaviour
         }
         if (hitSomething)
         {
-            if (shakeOnHit && bot == null) ScreenShake.Play(0.35f, 0.15f);
+            if (shakeOnHit && bot == null) ScreenShake.Play(0.35f * CameraMotion, 0.12f);
             if (hitStop > 0f && animator != null) { animator.speed = 0f; hitStopTimer = hitStop; }
         }
     }
@@ -2014,7 +2032,7 @@ public class PlayerControl : MonoBehaviour
             ApplyHit(col, new CombatHit { attacker = gameObject, attack = a.trigger, point = SafeClosestPoint(col, center), direction = dir, force = a.force, damage = a.damage }, logHits);
             hitSomething = true;
         }
-        if (hitSomething && shakeOnHit) ScreenShake.Play(0.35f, 0.15f);
+        if (hitSomething && shakeOnHit) ScreenShake.Play(0.35f * CameraMotion, 0.12f);
     }
 
     /// <summary>Collider.ClosestPoint only works on Box / Sphere / Capsule / convex Mesh colliders (buildings, trees, the floor are not): use the bounds for the others.</summary>
@@ -2083,14 +2101,18 @@ public class PlayerControl : MonoBehaviour
                 if (!h.transform.IsChildOf(transform) && h.distance < best && h.distance > 1f && h.collider.GetComponentInParent<Snowball>() == null) { best = h.distance; target = h.point; }   // not a snowball in the air
         }
         Vector3 dir = (target - start).normalized;
+        // faster throws, and faster still the further you aim: a far throw no longer floats up in a slow, high arc
+        float dist = Vector3.Distance(start, target);
+        float near = Mathf.Max(snowballSpeed, snowballMinSpeed);
+        float speed = Mathf.Lerp(near, Mathf.Max(near, snowballFarSpeed), Mathf.Clamp01(dist / Mathf.Max(1f, snowballFarDistance)));
         float lift = snowballUpward;
         if (snowballHitsCrosshair)
         {
             // gravity pulls the ball down 0.5*g*t^2 on the way: add exactly that much upward speed so it arrives at the target, high or low
-            float flight = Vector3.Distance(start, target) / Mathf.Max(1f, snowballSpeed);
+            float flight = dist / Mathf.Max(1f, speed);
             lift = Mathf.Min(0.5f * Mathf.Abs(Physics.gravity.y) * flight, snowballMaxLift);
         }
-        velocity = dir * snowballSpeed + Vector3.up * lift;
+        velocity = dir * speed + Vector3.up * lift;
     }
 
     private void SpawnSnowball()
