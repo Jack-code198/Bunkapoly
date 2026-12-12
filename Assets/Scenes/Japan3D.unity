@@ -103771,6 +103771,7 @@ MonoBehaviour:
   crouchHeightFactor: 0.6
   cameraHeightFactor: 0.65
   checkHeadroom: 1
+  stuckCrawlSpeed: 0.45
   knockbackDrag: 14
   showDebugText: 0
   logBlockers: 1
