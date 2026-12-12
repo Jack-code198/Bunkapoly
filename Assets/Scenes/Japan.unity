@@ -8726,7 +8726,6 @@ GameObject:
   - component: {fileID: 87985602}
   - component: {fileID: 87985605}
   - component: {fileID: 87985604}
-  - component: {fileID: 87985606}
   - component: {fileID: 87985607}
   m_Layer: 0
   m_Name: Avatar_P3
@@ -8792,18 +8791,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 87985601}
   m_CullTransparentMesh: 1
---- !u!114 &87985606
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 87985601}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: dac1328e90ce2bf46bb15f7731687585, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PlayerAvatarHoverHighlight
 --- !u!114 &87985607
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -63072,7 +63059,6 @@ GameObject:
   - component: {fileID: 970492010}
   - component: {fileID: 970492013}
   - component: {fileID: 970492012}
-  - component: {fileID: 970492014}
   - component: {fileID: 970492015}
   m_Layer: 0
   m_Name: Avatar_P2
@@ -63138,18 +63124,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 970492009}
   m_CullTransparentMesh: 1
---- !u!114 &970492014
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 970492009}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: dac1328e90ce2bf46bb15f7731687585, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PlayerAvatarHoverHighlight
 --- !u!114 &970492015
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -68811,7 +68785,6 @@ GameObject:
   - component: {fileID: 1120333004}
   - component: {fileID: 1120333007}
   - component: {fileID: 1120333006}
-  - component: {fileID: 1120333008}
   - component: {fileID: 1120333009}
   m_Layer: 0
   m_Name: Avatar_P0
@@ -68877,18 +68850,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1120333003}
   m_CullTransparentMesh: 1
---- !u!114 &1120333008
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1120333003}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: dac1328e90ce2bf46bb15f7731687585, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PlayerAvatarHoverHighlight
 --- !u!114 &1120333009
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -84204,7 +84165,6 @@ GameObject:
   - component: {fileID: 1355966001}
   - component: {fileID: 1355966004}
   - component: {fileID: 1355966003}
-  - component: {fileID: 1355966005}
   - component: {fileID: 1355966006}
   m_Layer: 0
   m_Name: Avatar_P1
@@ -84270,18 +84230,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1355966000}
   m_CullTransparentMesh: 1
---- !u!114 &1355966005
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1355966000}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: dac1328e90ce2bf46bb15f7731687585, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PlayerAvatarHoverHighlight
 --- !u!114 &1355966006
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -9,10 +9,13 @@ public class Setting : MonoBehaviour
     [Header("Sliders (0 - 1)")]
     public Slider sfxSlider;
     public Slider bgmSlider;
+    [Tooltip("Optional: assign a scene slider for 3D camera mouse sensitivity.")]
+    public Slider sensitivitySlider;
 
     [Header("0-100 Display Texts (Optional)")]
     public TextMeshProUGUI sfxValueText;
     public TextMeshProUGUI bgmValueText;
+    public TextMeshProUGUI sensitivityValueText;
 
     [Header("Audio Sources")]
     public AudioSource bgmAudioSource;
@@ -52,6 +55,7 @@ public class Setting : MonoBehaviour
 
     void Start()
     {
+        SetupSensitivitySlider();
         InitDropdowns();
 
         float savedSfx = PlayerPrefs.GetFloat(SFX_KEY, 1f);
@@ -159,7 +163,7 @@ public class Setting : MonoBehaviour
 
         if (sfxValueText != null)
             sfxValueText.text = Mathf.RoundToInt(value * 100f).ToString();
-        
+
         ApplyMixerVolume(sfxParam, value);
         PlayerPrefs.SetFloat(SFX_KEY, value);
         PlayerPrefs.Save();
@@ -176,6 +180,58 @@ public class Setting : MonoBehaviour
         ApplyMixerVolume(bgmParam, value);
         PlayerPrefs.SetFloat(BGM_KEY, value);
         PlayerPrefs.Save();
+    }
+
+    private void SetupSensitivitySlider()
+    {
+        if (sensitivitySlider == null)
+        {
+            foreach (Slider s in GetComponentsInChildren<Slider>(true))
+            {
+                if (s == sfxSlider || s == bgmSlider) continue;
+                if (s.name.ToLower().Contains("sens"))
+                {
+                    sensitivitySlider = s;
+                    break;
+                }
+            }
+        }
+
+        if (sensitivitySlider == null) return;
+
+        if (sensitivityValueText == null)
+        {
+            foreach (TextMeshProUGUI t in sensitivitySlider.GetComponentsInChildren<TextMeshProUGUI>(true))
+            {
+                string lower = t.name.ToLower();
+                if (lower.Contains("value") || lower.Contains("total") || t.text.Contains("X") || t.text.Contains("x"))
+                {
+                    sensitivityValueText = t;
+                    break;
+                }
+            }
+        }
+
+        sensitivitySlider.minValue = 0.2f;
+        sensitivitySlider.maxValue = 2f;
+        sensitivitySlider.wholeNumbers = false;
+
+        float current = Mathf.Clamp(PlayerControl.SensitivityMultiplier, sensitivitySlider.minValue, sensitivitySlider.maxValue);
+        sensitivitySlider.SetValueWithoutNotify(current);
+        UpdateSensitivityText(current);
+
+        sensitivitySlider.onValueChanged.RemoveAllListeners();
+        sensitivitySlider.onValueChanged.AddListener(v =>
+        {
+            PlayerControl.SensitivityMultiplier = v;
+            UpdateSensitivityText(v);
+        });
+    }
+
+    private void UpdateSensitivityText(float value)
+    {
+        if (sensitivityValueText != null)
+            sensitivityValueText.text = value.ToString("0.0") + "x";
     }
 
     public void OnFpsChanged(int index)
@@ -210,6 +266,7 @@ public class Setting : MonoBehaviour
         PlayerPrefs.SetInt(FULLSCREEN_KEY, isFullscreen ? 1 : 0);
         PlayerPrefs.Save();
     }
+
     public void OnAutoCameraChanged(bool isOn)
     {
         PlayerPrefs.SetInt(AUTOCAM_KEY, isOn ? 1 : 0);

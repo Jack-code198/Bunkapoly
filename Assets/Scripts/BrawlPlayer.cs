@@ -442,7 +442,8 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
         if (anim == null || !Alive.Value) return;
         string tn = trigger.ToString();
         if (tn.Contains("Kick")) Sfx.At(Sfx.Or(Sfx.B?.kickWhoosh, Sfx.B?.punchWhoosh), transform.position);
-        else if (tn == "Punch" || tn == "KneePunch" || tn == "PunchCombo") Sfx.At(Sfx.B?.punchWhoosh, transform.position);
+        else if (tn == "KneePunch") Sfx.At(Sfx.Or(Sfx.B?.kneeWhoosh, Sfx.B?.punchWhoosh), transform.position);
+        else if (tn == "Punch" || tn == "PunchCombo") Sfx.At(Sfx.B?.punchWhoosh, transform.position);
         else if (tn == "Roll" || tn == "RunRoll") Sfx.At(Sfx.B?.jump, transform.position);
         int h = Animator.StringToHash(trigger.ToString());
         if (HasParam(h)) anim.SetTrigger(h);
@@ -545,7 +546,7 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
 
         float dmg = Mathf.Clamp(damage, 0f, 50f);
         Health.Value = Mathf.Max(0f, Health.Value - dmg);
-        HitFxRpc(direction, Mathf.Clamp(force, 0f, 20f), snowball, dmg, point, attack.ToString().Contains("Kick"));
+        HitFxRpc(direction, Mathf.Clamp(force, 0f, 20f), snowball, dmg, point, attack.ToString().Contains("Kick"), attack.ToString().Contains("Knee"));
 
         if (Health.Value <= 0f)
         {
@@ -556,7 +557,7 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
     }
 
     [Rpc(SendTo.Everyone)]
-    private void HitFxRpc(Vector3 direction, float force, bool snowball, float damage, Vector3 point, bool kick)
+    private void HitFxRpc(Vector3 direction, float force, bool snowball, float damage, Vector3 point, bool kick, bool knee)
     {
         flashT = flashTime;
         if (Alive.Value && Health.Value > 0f) StartCoroutine(ImpactFreeze(snowball ? impactFreeze * 0.5f : impactFreeze));
@@ -567,9 +568,8 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
         if (!snowball)
         {
             SfxBank.Sound fist = damage >= 15f ? Sfx.B?.heavyHit : Sfx.B?.punchHit;
-            Sfx.At(kick ? Sfx.Or(Sfx.B?.kickHit, fist) : fist, at0);
-            HitSparks.Spawn(at0, direction, kick || damage >= 15f);   // impact sparks (everyone sees them)
-            if (MoneyFx.Instance != null) MoneyFx.Instance.HitBlood(at0, direction);
+            Sfx.At(knee ? Sfx.Or(Sfx.B?.kneeHit, fist) : kick ? Sfx.Or(Sfx.B?.kickHit, fist) : fist, at0);
+            HitSparks.Spawn(at0, direction, kick || knee || damage >= 15f);   // impact sparks (everyone sees them)
         }
         if (Alive.Value && Health.Value > 0f && Random.value < (snowball ? 0.35f : 0.6f)) Sfx.At(IsFemale ? Sfx.B?.femaleHurt : Sfx.B?.maleHurt, transform.position);
         if (damage > 0f)
@@ -589,7 +589,7 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
             if (!snowball) pc.CancelAttack();   // a punch / knee interrupts what you were doing
             if (snowball) pc.Stagger(snowballStagger, snowballStaggerMove);
             else pc.Stagger(meleeStagger, meleeStaggerMove);
-            if (!IsBot) ScreenShake.Play(snowball ? 0.2f : 0.35f, 0.15f);
+            if (!IsBot) ScreenShake.Play((snowball ? 0.2f : 0.35f) * PlayerControl.CameraMotion * 1.4f, 0.12f);   // gentler: less dizzy
         }
     }
 
@@ -664,7 +664,7 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
             pc.inputLocked = true;
             pc.enabled = false;   // stop moving the camera: the spectator camera takes over
             spectateTimer = instant ? 0f : spectateDelay;
-            if (!instant && !IsBot) ScreenShake.Play(0.6f, 0.3f);
+            if (!instant && !IsBot) ScreenShake.Play(0.6f * 0.5f, 0.25f);
         }
     }
 

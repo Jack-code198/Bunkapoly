@@ -15,8 +15,8 @@ public class SfxBank : ScriptableObject
     public class Sound
     {
         public AudioClip[] clips = new AudioClip[0];
-        [Tooltip("Above 1 = louder than the file: a second copy is layered on top (max 2).")]
-        [Range(0f, 2f)] public float volume = 1f;
+        [Tooltip("Above 1 = louder than the file: extra copies are layered on top (2 = two copies, 3 = three).")]
+        [Range(0f, 3f)] public float volume = 1f;
         [Tooltip("Seconds into the file where the sound starts.")]
         public float start = 0f;
         [Tooltip("Stop after this many seconds (0 = play to the end).")]
@@ -36,6 +36,10 @@ public class SfxBank : ScriptableObject
     public Sound kickWhoosh = new Sound();
     [Tooltip("A kick landing. Empty = Punch Hit / Heavy Hit.")]
     public Sound kickHit = new Sound();
+    [Tooltip("The flying knee swinging. Empty = Punch Whoosh.")]
+    public Sound kneeWhoosh = new Sound();
+    [Tooltip("The flying knee landing (louder than a punch). Empty = Heavy Hit.")]
+    public Sound kneeHit = new Sound();
     public Sound bodyFall = new Sound();
     public Sound maleHurt = new Sound();
     public Sound femaleHurt = new Sound();
@@ -159,15 +163,15 @@ public static class Sfx
         float playLen = Mathf.Max(0.02f, s.maxLength > 0f ? Mathf.Min(s.maxLength, clip.length - start) : clip.length - start);
         src.SetScheduledEndTime(AudioSettings.dspTime + playLen / Mathf.Max(0.1f, src.pitch) + 0.05);
 
-        // louder than 1: an AudioSource cannot go above 1, so a second identical copy plays on top
-        if (want > 1.01f)
+        // louder than 1: an AudioSource cannot go above 1, so identical copies play on top (up to 2 extra)
+        for (int layer = 1; layer <= 2 && want > layer + 0.01f; layer++)
         {
             AudioSource extra = FreeSource();
             if (extra != src)
             {
                 extra.transform.position = pos;
                 extra.clip = clip;
-                extra.volume = Mathf.Clamp01(want - 1f);
+                extra.volume = Mathf.Clamp01(want - layer);
                 extra.pitch = src.pitch;
                 extra.spatialBlend = src.spatialBlend;
                 extra.minDistance = src.minDistance;

@@ -16,6 +16,13 @@
 <size=80%>Dice · Turn timer · Menus, settings & pause menu · Music & sound effects · Lighting & environment · Kick controls</size>
 
 
+<color=#FFD966><b>GAME TESTERS</b></color>
+
+<b>Tan Yuan Jun</b>
+<b>Yee Kian Yen</b>
+<b>Lee Jit Jiun</b>
+
+
 <color=#FFD966><b>COURSE</b></color>
 
 BMCS2254 3D Game Development

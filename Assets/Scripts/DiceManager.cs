@@ -349,7 +349,7 @@ public class DiceManager : MonoBehaviour
                 rb.linearDamping = 0.05f;
                 rb.angularDamping = 0.5f;
                 rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
-                rb.interpolation = RigidbodyInterpolation.None;
+                rb.interpolation = RigidbodyInterpolation.Interpolate;   // smooth tumbling between physics steps (looks only, same result)
                 // a toss: a bit of sideways speed towards the middle and a lot of tumbling
                 Vector3 toward = new Vector3(-sx, 0f, -sz).normalized;
                 rb.linearVelocity = toward * (1.5f + (float)rng.NextDouble() * 2.5f) * edge

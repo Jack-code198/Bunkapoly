@@ -22,7 +22,14 @@ public class OfflineMatchBootstrap : MonoBehaviour
         // it would block the real host / join and the "Restoring the match..." message would never go away.
         if (HostMigrationManager.Migrating || NetworkGameState.PendingRestore != null || HostMigrationManager.IsMigrationSession) return;
 
+        // Training is played offline (no host): BrawlMatchManager shows the training guide only when nothing is running
+        if (MatchSessionData.IsTraining && UnityEngine.SceneManagement.SceneManager.GetActiveScene().name.EndsWith("3D")) return;
+
         nm.NetworkConfig.ConnectionApproval = false;
+        // an online room earlier in this session leaves the transport on Relay (its allocation is gone by now):
+        // go back to a plain local host, or the host shuts down at once with "allocation ID not found"
+        var transport = nm.GetComponent<Unity.Netcode.Transports.UTP.UnityTransport>();
+        if (transport != null) transport.SetConnectionData("127.0.0.1", 7777);
         if (!nm.StartHost())
             Debug.LogError("[OfflineMatchBootstrap] StartHost failed.");
         else
