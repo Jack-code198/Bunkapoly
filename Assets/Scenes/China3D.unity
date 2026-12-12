@@ -1033,12 +1033,18 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
       insertIndex: -1
       addedObject: {fileID: 65419633}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 65419635}
     - targetCorrespondingSourceObject: {fileID: 8613696506961636815, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
       insertIndex: -1
       addedObject: {fileID: 65419632}
     - targetCorrespondingSourceObject: {fileID: 8613696506961636815, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
       insertIndex: -1
       addedObject: {fileID: 65419631}
+    - targetCorrespondingSourceObject: {fileID: 8613696506961636815, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 65419634}
   m_SourcePrefab: {fileID: 100100000, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
 --- !u!4 &65419628 stripped
 Transform:
@@ -3490,6 +3496,38 @@ CapsuleCollider:
   m_Height: 2.086938
   m_Direction: 1
   m_Center: {x: 0.07264784, y: 0.9249253, z: -0.26653874}
+--- !u!114 &65419634
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 65419630}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 00e5f0be4870abb438bb4911f2a4d955, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SimpleTreeSway
+  maxAngleX: 0.8
+  maxAngleZ: 0.8
+  swaySpeed: 1.2
+  phaseOffset: 0
+--- !u!114 &65419635
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 65419629}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 00e5f0be4870abb438bb4911f2a4d955, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SimpleTreeSway
+  maxAngleX: 0.8
+  maxAngleZ: 0.8
+  swaySpeed: 1.2
+  phaseOffset: 0
 --- !u!1 &78657049
 GameObject:
   m_ObjectHideFlags: 0
@@ -9737,6 +9775,12 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
       insertIndex: -1
       addedObject: {fileID: 322381701}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 322381703}
+    - targetCorrespondingSourceObject: {fileID: 8613696506961636815, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 322381698}
   m_SourcePrefab: {fileID: 100100000, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
 --- !u!4 &322381695 stripped
 Transform:
@@ -9748,6 +9792,27 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
   m_PrefabInstance: {fileID: 322381694}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &322381697 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 8613696506961636815, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
+  m_PrefabInstance: {fileID: 322381694}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &322381698
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 322381697}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 00e5f0be4870abb438bb4911f2a4d955, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SimpleTreeSway
+  maxAngleX: 0.8
+  maxAngleZ: 0.8
+  swaySpeed: 1.2
+  phaseOffset: 0
 --- !u!136 &322381700
 CapsuleCollider:
   m_ObjectHideFlags: 0
@@ -12183,6 +12248,22 @@ ParticleSystem:
         m_PostInfinity: 2
         m_RotationOrder: 4
     vectorLabel1_3: W
+--- !u!114 &322381703
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 322381696}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 00e5f0be4870abb438bb4911f2a4d955, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SimpleTreeSway
+  maxAngleX: 0.8
+  maxAngleZ: 0.8
+  swaySpeed: 1.2
+  phaseOffset: 0
 --- !u!1 &330585543
 GameObject:
   m_ObjectHideFlags: 0
@@ -15137,12 +15218,18 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
       insertIndex: -1
       addedObject: {fileID: 440261733}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 440261735}
     - targetCorrespondingSourceObject: {fileID: 8613696506961636815, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
       insertIndex: -1
       addedObject: {fileID: 440261732}
     - targetCorrespondingSourceObject: {fileID: 8613696506961636815, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
       insertIndex: -1
       addedObject: {fileID: 440261731}
+    - targetCorrespondingSourceObject: {fileID: 8613696506961636815, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 440261734}
   m_SourcePrefab: {fileID: 100100000, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
 --- !u!4 &440261728 stripped
 Transform:
@@ -17594,6 +17681,38 @@ CapsuleCollider:
   m_Height: 2.086938
   m_Direction: 1
   m_Center: {x: 0.07264756, y: 0.9249253, z: -0.26653895}
+--- !u!114 &440261734
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 440261730}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 00e5f0be4870abb438bb4911f2a4d955, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SimpleTreeSway
+  maxAngleX: 0.8
+  maxAngleZ: 0.8
+  swaySpeed: 1.2
+  phaseOffset: 0
+--- !u!114 &440261735
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 440261729}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 00e5f0be4870abb438bb4911f2a4d955, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SimpleTreeSway
+  maxAngleX: 0.8
+  maxAngleZ: 0.8
+  swaySpeed: 1.2
+  phaseOffset: 0
 --- !u!1001 &446243326
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -22385,12 +22504,18 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
       insertIndex: -1
       addedObject: {fileID: 511654549}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 511654551}
     - targetCorrespondingSourceObject: {fileID: 8613696506961636815, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
       insertIndex: -1
       addedObject: {fileID: 511654548}
     - targetCorrespondingSourceObject: {fileID: 8613696506961636815, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
       insertIndex: -1
       addedObject: {fileID: 511654547}
+    - targetCorrespondingSourceObject: {fileID: 8613696506961636815, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 511654550}
   m_SourcePrefab: {fileID: 100100000, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
 --- !u!4 &511654544 stripped
 Transform:
@@ -24842,6 +24967,38 @@ CapsuleCollider:
   m_Height: 2.086938
   m_Direction: 1
   m_Center: {x: 0.072647795, y: 0.9249253, z: -0.26653874}
+--- !u!114 &511654550
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 511654546}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 00e5f0be4870abb438bb4911f2a4d955, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SimpleTreeSway
+  maxAngleX: 0.8
+  maxAngleZ: 0.8
+  swaySpeed: 1.2
+  phaseOffset: 0
+--- !u!114 &511654551
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 511654545}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 00e5f0be4870abb438bb4911f2a4d955, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SimpleTreeSway
+  maxAngleX: 0.8
+  maxAngleZ: 0.8
+  swaySpeed: 1.2
+  phaseOffset: 0
 --- !u!1 &513590048
 GameObject:
   m_ObjectHideFlags: 0
@@ -25110,12 +25267,18 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
       insertIndex: -1
       addedObject: {fileID: 533993357}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 533993359}
     - targetCorrespondingSourceObject: {fileID: 8613696506961636815, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
       insertIndex: -1
       addedObject: {fileID: 533993356}
     - targetCorrespondingSourceObject: {fileID: 8613696506961636815, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
       insertIndex: -1
       addedObject: {fileID: 533993355}
+    - targetCorrespondingSourceObject: {fileID: 8613696506961636815, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 533993358}
   m_SourcePrefab: {fileID: 100100000, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
 --- !u!4 &533993352 stripped
 Transform:
@@ -27567,6 +27730,38 @@ CapsuleCollider:
   m_Height: 2.086938
   m_Direction: 1
   m_Center: {x: 0.07264751, y: 0.9249253, z: -0.26653895}
+--- !u!114 &533993358
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 533993354}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 00e5f0be4870abb438bb4911f2a4d955, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SimpleTreeSway
+  maxAngleX: 0.8
+  maxAngleZ: 0.8
+  swaySpeed: 1.2
+  phaseOffset: 0
+--- !u!114 &533993359
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 533993353}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 00e5f0be4870abb438bb4911f2a4d955, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SimpleTreeSway
+  maxAngleX: 0.8
+  maxAngleZ: 0.8
+  swaySpeed: 1.2
+  phaseOffset: 0
 --- !u!1 &535876437
 GameObject:
   m_ObjectHideFlags: 0
@@ -35980,12 +36175,18 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
       insertIndex: -1
       addedObject: {fileID: 752903504}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 752903506}
     - targetCorrespondingSourceObject: {fileID: 8613696506961636815, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
       insertIndex: -1
       addedObject: {fileID: 752903503}
     - targetCorrespondingSourceObject: {fileID: 8613696506961636815, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
       insertIndex: -1
       addedObject: {fileID: 752903502}
+    - targetCorrespondingSourceObject: {fileID: 8613696506961636815, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 752903505}
   m_SourcePrefab: {fileID: 100100000, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
 --- !u!4 &752903499 stripped
 Transform:
@@ -38437,6 +38638,38 @@ CapsuleCollider:
   m_Height: 2.086938
   m_Direction: 1
   m_Center: {x: 0.07264634, y: 0.9249253, z: -0.26653743}
+--- !u!114 &752903505
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 752903501}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 00e5f0be4870abb438bb4911f2a4d955, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SimpleTreeSway
+  maxAngleX: 0.8
+  maxAngleZ: 0.8
+  swaySpeed: 1.2
+  phaseOffset: 0
+--- !u!114 &752903506
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 752903500}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 00e5f0be4870abb438bb4911f2a4d955, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SimpleTreeSway
+  maxAngleX: 0.8
+  maxAngleZ: 0.8
+  swaySpeed: 1.2
+  phaseOffset: 0
 --- !u!1 &766781315
 GameObject:
   m_ObjectHideFlags: 0
@@ -55098,12 +55331,18 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1490781114}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1490781116}
     - targetCorrespondingSourceObject: {fileID: 8613696506961636815, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1490781113}
     - targetCorrespondingSourceObject: {fileID: 8613696506961636815, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1490781112}
+    - targetCorrespondingSourceObject: {fileID: 8613696506961636815, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1490781115}
   m_SourcePrefab: {fileID: 100100000, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
 --- !u!4 &1490781109 stripped
 Transform:
@@ -57555,6 +57794,38 @@ CapsuleCollider:
   m_Height: 2.086938
   m_Direction: 1
   m_Center: {x: 0.072647825, y: 0.9249253, z: -0.26653877}
+--- !u!114 &1490781115
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1490781111}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 00e5f0be4870abb438bb4911f2a4d955, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SimpleTreeSway
+  maxAngleX: 0.8
+  maxAngleZ: 0.8
+  swaySpeed: 1.2
+  phaseOffset: 0
+--- !u!114 &1490781116
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1490781110}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 00e5f0be4870abb438bb4911f2a4d955, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SimpleTreeSway
+  maxAngleX: 0.8
+  maxAngleZ: 0.8
+  swaySpeed: 1.2
+  phaseOffset: 0
 --- !u!1 &1491666341
 GameObject:
   m_ObjectHideFlags: 0
@@ -63173,12 +63444,18 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1699484684}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1699484686}
     - targetCorrespondingSourceObject: {fileID: 8613696506961636815, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1699484683}
     - targetCorrespondingSourceObject: {fileID: 8613696506961636815, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1699484682}
+    - targetCorrespondingSourceObject: {fileID: 8613696506961636815, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1699484685}
   m_SourcePrefab: {fileID: 100100000, guid: 612f0bc12773006488f13ff6f34df784, type: 3}
 --- !u!4 &1699484679 stripped
 Transform:
@@ -65630,6 +65907,38 @@ CapsuleCollider:
   m_Height: 2.086938
   m_Direction: 1
   m_Center: {x: 0.07264754, y: 0.9249253, z: -0.26653895}
+--- !u!114 &1699484685
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1699484681}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 00e5f0be4870abb438bb4911f2a4d955, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SimpleTreeSway
+  maxAngleX: 0.8
+  maxAngleZ: 0.8
+  swaySpeed: 1.2
+  phaseOffset: 0
+--- !u!114 &1699484686
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1699484680}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 00e5f0be4870abb438bb4911f2a4d955, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SimpleTreeSway
+  maxAngleX: 0.8
+  maxAngleZ: 0.8
+  swaySpeed: 1.2
+  phaseOffset: 0
 --- !u!1 &1700306094
 GameObject:
   m_ObjectHideFlags: 0
