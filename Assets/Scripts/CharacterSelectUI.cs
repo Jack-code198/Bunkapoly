@@ -124,7 +124,7 @@ public class CharacterSelectUI : MonoBehaviour
 
     private static void EnsureEventSystem()
     {
-        if (FindFirstObjectByType<EventSystem>() != null) return;
+        if (FindAnyObjectByType<EventSystem>() != null) return;
         var go = new GameObject("EventSystem");
         go.AddComponent<EventSystem>();
 #if ENABLE_INPUT_SYSTEM
@@ -450,7 +450,7 @@ public class CharacterSelectUI : MonoBehaviour
             if (p.ready && p.color >= 0) { row.chip.color = CharacterLibrary.ColorAt(p.color); row.status.text = "LOCKED IN"; row.status.color = new Color(0.5f, 1f, 0.55f); }
             else { row.chip.color = new Color(1f, 1f, 1f, 0.12f); row.status.text = "choosing..."; row.status.color = new Color(1f, 1f, 1f, 0.6f); }
         }
-        int bots = MatchSessionData.IsTraining ? 0 : Mathf.Clamp(MatchSessionData.BotCount, 0, 3);
+        int bots = MatchSessionData.IsTraining ? 0 : Mathf.Max(0, MatchSessionData.BotCount);   // already capped by the mode (4 or 5 players)
         botsText.text = bots > 0 ? bots + " bot(s) join with a free colour and a random character" : "";
 
         // countdown
@@ -854,11 +854,11 @@ public class CharacterSelectUI : MonoBehaviour
         Place(pp.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(50, -10), new Vector2(520, 640));
         playersTitle = MakeText(pp.transform, "Title", "PLAYERS", 38, accentColor, TextAnchor.MiddleCenter);
         Place(playersTitle.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -20), new Vector2(400, 60));
-        for (int r = 0; r < 4; r++)
+        for (int r = 0; r < MatchSessionData.MaxBrawlPlayers; r++)   // 5 rows: Brawl fits 5 players
         {
             var rowGo = new GameObject("Row" + r, typeof(RectTransform));
             rowGo.transform.SetParent(pp.transform, false);
-            Place((RectTransform)rowGo.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -105 - r * 115), new Vector2(470, 100));
+            Place((RectTransform)rowGo.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -100 - r * 100), new Vector2(470, 92));   // 5 rows fit above the bot note
             var chip = MakeImage(rowGo.transform, "Chip", new Color(1, 1, 1, 0.12f));
             Place(chip.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(10, 0), new Vector2(70, 70));
             var nm = MakeText(rowGo.transform, "Name", "", 26, Color.white, TextAnchor.MiddleLeft);

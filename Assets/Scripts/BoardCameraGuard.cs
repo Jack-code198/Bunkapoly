@@ -109,7 +109,7 @@ public class BoardCameraGuard : CinemachineExtension
         nextRefresh = Time.unscaledTime + 2f;
         solids.Clear(); rooms.Clear();
 
-        foreach (Renderer r in Object.FindObjectsByType<Renderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+        foreach (Renderer r in Object.FindObjectsByType<Renderer>(FindObjectsInactive.Exclude))
         {
             if (r == null || !r.enabled || r is ParticleSystemRenderer || r is LineRenderer || r is TrailRenderer) continue;
             if (r.gameObject.name == "SnowOverlay") continue;

@@ -544,6 +544,9 @@ public class PlayerControl : MonoBehaviour
     [Range(0.3f, 1f)] public float cameraHeightFactor = 0.65f;
     [Tooltip("Don't stand up if something is right above the head.")]
     public bool checkHeadroom = true;
+    [Tooltip("Speed (part of walking speed) when you let go of Ctrl but can't stand up because something is above your head - so you can crawl out instead of being stuck.")]
+    [Range(0.1f, 1f)] public float stuckCrawlSpeed = 0.45f;
+    private bool stuckUnderCeiling;
 
     private Vector3 knockback;
     [Tooltip("How fast a knockback (from a punch / snowball) slows down, metres per second per second.")]
@@ -673,7 +676,7 @@ public class PlayerControl : MonoBehaviour
     /// <summary>After a menu closes: lock the mouse again for the player this computer controls (if any).</summary>
     public static void RelockLocalCursor()
     {
-        foreach (PlayerControl p in FindObjectsByType<PlayerControl>(FindObjectsSortMode.None))
+        foreach (PlayerControl p in FindObjectsByType<PlayerControl>())
             if (p != null && p.isActiveAndEnabled && p.bot == null) p.LockCursorAgain();
     }
 
@@ -2063,7 +2066,9 @@ public class PlayerControl : MonoBehaviour
 
         if (inCrouchState)
         {
-            bool goDown = wantCrouch || (checkHeadroom && !HasHeadroom());
+            bool blocked = checkHeadroom && !HasHeadroom();
+            stuckUnderCeiling = !wantCrouch && blocked;          // wants to stand, but something is above the head
+            bool goDown = wantCrouch || blocked;
             crouchT = goDown ? Mathf.MoveTowards(crouchT, 0f, Time.deltaTime / Mathf.Max(0.01f, crouchDownTime))
                              : Mathf.MoveTowards(crouchT, 1f, Time.deltaTime / Mathf.Max(0.01f, standUpTime));
             if (!goDown && crouchT >= 1f) inCrouchState = false;   // fully up -> back to normal
@@ -2073,6 +2078,9 @@ public class PlayerControl : MonoBehaviour
         ApplyCrouchBody(down);
 
         crouchSpeedMultiplier = inCrouchState ? Mathf.Lerp(1f, crouchMoveMultiplier, Mathf.Clamp01(down * 3f)) : 1f;
+        // stuck under something low (a statue's legs...): always allow crawling out, even if crouch-walking is off
+        if (inCrouchState && stuckUnderCeiling) crouchSpeedMultiplier = Mathf.Max(crouchSpeedMultiplier, stuckCrawlSpeed);
+        if (!inCrouchState) stuckUnderCeiling = false;
         blockJump = inCrouchState;
 
         if (crouchParams)

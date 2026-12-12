@@ -38,7 +38,7 @@ public class WeatherCycle : MonoBehaviour
 
     private void Start()
     {
-        if (dayNight == null) dayNight = FindFirstObjectByType<DayNightCycle>();
+        if (dayNight == null) dayNight = FindAnyObjectByType<DayNightCycle>();
         startedAt = Time.time;
         nextSlotAt = SlotLength();
     }
@@ -90,7 +90,7 @@ public class WeatherCycle : MonoBehaviour
         float realSlot = SlotLength() / Speed();
         float seconds = Mathf.Max(minWeatherSeconds, realSlot * weatherLengthOfSlot);
 
-        CardVfxManager cvm = FindFirstObjectByType<CardVfxManager>();
+        CardVfxManager cvm = FindAnyObjectByType<CardVfxManager>();
         NetworkGameState gs = NetworkGameState.Instance;
         BrawlMatchManager bm = BrawlMatchManager.Instance;
         if (gs != null && gs.IsSpawned && gs.IsServer) gs.ServerBroadcastWeather((int)kind, seconds, weatherIntensity, dark);   // everybody gets it

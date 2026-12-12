@@ -74,7 +74,7 @@ public class RoundedUIStyler : MonoBehaviour
     public void ScanAll()
     {
         Sprite rounded = GetRoundedSprite(cornerRadius);
-        Image[] images = FindObjectsByType<Image>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        Image[] images = FindObjectsByType<Image>(FindObjectsInactive.Include);
         foreach (Image img in images)
         {
             if (!ShouldRound(img, rounded)) continue;

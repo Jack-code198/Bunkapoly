@@ -52,7 +52,7 @@ public class DevTestController : MonoBehaviour
 
     private void Update()
     {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEBUG
         NetworkGameState gs = NetworkGameState.Instance;
         if (gs == null) return;
 

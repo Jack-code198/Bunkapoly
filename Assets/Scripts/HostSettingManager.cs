@@ -80,7 +80,8 @@ public class HostSettingManager : MonoBehaviour
 
     public int StartingIP { get; private set; }
     public int RollTimeSeconds { get; private set; }
-    public int MaxHumanPlayers => Mathf.Clamp(MatchSessionData.TargetHumanCount, 1, Mathf.Max(1, maxPlayers));
+    // Board Game 4 players, Brawl 5 (MatchSessionData.MaxPlayers). The old Max Players field is no longer the limit.
+    public int MaxHumanPlayers => Mathf.Clamp(MatchSessionData.TargetHumanCount, 1, MatchSessionData.MaxPlayers);
     public int BotCount => MatchSessionData.BotCount;
     public string CustomRoomCode { get; private set; } = "";
     public string RelayJoinCode { get; private set; } = "";
@@ -158,7 +159,7 @@ public class HostSettingManager : MonoBehaviour
 
         if (approvalPanel == null)
         {
-            foreach (Transform t in FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            foreach (Transform t in FindObjectsByType<Transform>(FindObjectsInactive.Include))
             {
                 if (t.name == "Approval_Popup" || t.name == "Approval_Panel" || t.name == "ApprovalPanel")
                 {
@@ -470,7 +471,7 @@ public class HostSettingManager : MonoBehaviour
         // Works even when my player object is missing: the lobby message channel carries the ready flag.
         LobbyProfileSync.SetLocalReady(!LobbyProfileSync.LocalReady);
 
-        RoomPlayerState[] states = FindObjectsByType<RoomPlayerState>(FindObjectsSortMode.None);
+        RoomPlayerState[] states = FindObjectsByType<RoomPlayerState>();
         if (states == null) return;
         foreach (var st in states)
         {
@@ -499,7 +500,7 @@ public class HostSettingManager : MonoBehaviour
             {
                 if (cid == nm.LocalClientId) continue;
                 bool ready = LobbyProfileSync.IsReady(cid);
-                foreach (RoomPlayerState st in FindObjectsByType<RoomPlayerState>(FindObjectsSortMode.None))
+                foreach (RoomPlayerState st in FindObjectsByType<RoomPlayerState>())
                     if (st != null && st.IsSpawned && st.OwnerClientId == cid && st.NetworkIsReady.Value) ready = true;
                 if (!ready)
                 {
@@ -668,7 +669,7 @@ public class HostSettingManager : MonoBehaviour
                 : $"Room Lobby [{code}]";
         }
 
-        RoomPlayerState[] states = FindObjectsByType<RoomPlayerState>(FindObjectsSortMode.None);
+        RoomPlayerState[] states = FindObjectsByType<RoomPlayerState>();
         List<RoomPlayerState> activeStates = new List<RoomPlayerState>();
         if (states != null)
         {
@@ -705,8 +706,12 @@ public class HostSettingManager : MonoBehaviour
         foreach (var s in activeStates) if (s.OwnerClientId == NetworkManager.ServerClientId) { hostState = s; break; }
         int humanTarget = hostState != null ? hostState.NetworkRoomHumans.Value : MaxHumanPlayers;
         int botTotal = hostState != null ? hostState.NetworkRoomBots.Value : BotCount;
-        humanTarget = Mathf.Clamp(humanTarget, 1, 4);
-        botTotal = Mathf.Clamp(botTotal, 0, 4 - humanTarget);
+        humanTarget = Mathf.Clamp(humanTarget, 1, MatchSessionData.MaxBrawlPlayers);
+        botTotal = Mathf.Clamp(botTotal, 0, MatchSessionData.MaxBrawlPlayers - humanTarget);
+        // the host's mode decides the seats: 4 cards for Board Game, 5 for Brawl (guests follow the host's numbers)
+        int seats = Mathf.Clamp(humanTarget + botTotal, 1, MatchSessionData.MaxBrawlPlayers);
+        EnsureLobbySlots(seats);
+        slotCount = Mathf.Max(slotCount, lobbySlotRoots != null ? lobbySlotRoots.Length : 0);   // go over every card: the ones past the seats are hidden
 
         // Human roster: every id we know about (lobby messages, player objects, connected list), host first.
         List<ulong> rosterIds = new List<ulong>(LobbyProfileSync.Ids());
@@ -736,7 +741,8 @@ public class HostSettingManager : MonoBehaviour
             bool isBotSlot = botIdx >= 0 && botIdx < botTotal;
 
             if (lobbySlotRoots != null && i < lobbySlotRoots.Length && lobbySlotRoots[i] != null)
-                lobbySlotRoots[i].SetActive(true);
+                lobbySlotRoots[i].SetActive(i < seats);
+            if (i >= seats) continue;
 
             if (lobbySlotNameTexts != null && i < lobbySlotNameTexts.Length && lobbySlotNameTexts[i] != null)
             {
@@ -784,12 +790,83 @@ public class HostSettingManager : MonoBehaviour
             toggleReadyButton.gameObject.SetActive(isListening && !isHost);
     }
 
+    private float lobbySlotBaseWidth = -1f, lobbySlotStep = -1f, lobbySlotCenterX, lobbySlotY;
+    private int lobbySlotsLaidOut = -1;
+
+    /// <summary>
+    /// Makes sure there are enough lobby slot cards (the scene has 4; Brawl needs 5: the last card is copied) and
+    /// centres the visible ones in a row, shrinking them a little when 5 must fit.
+    /// </summary>
+    private void EnsureLobbySlots(int seats)
+    {
+        if (lobbySlotRoots == null || lobbySlotRoots.Length == 0) return;
+        GameObject last = lobbySlotRoots[lobbySlotRoots.Length - 1];
+        if (last == null) return;
+
+        // remember the hand-made layout once (cards are side by side in the scene)
+        if (lobbySlotBaseWidth < 0f)
+        {
+            RectTransform first = lobbySlotRoots[0] != null ? lobbySlotRoots[0].transform as RectTransform : null;
+            RectTransform lr = last.transform as RectTransform;
+            if (first == null || lr == null) return;
+            lobbySlotBaseWidth = lr.sizeDelta.x;
+            int n = lobbySlotRoots.Length;
+            lobbySlotStep = n > 1 ? (lr.anchoredPosition.x - first.anchoredPosition.x) / (n - 1) : lobbySlotBaseWidth + 30f;
+            lobbySlotCenterX = (first.anchoredPosition.x + lr.anchoredPosition.x) * 0.5f;
+            lobbySlotY = lr.anchoredPosition.y;
+        }
+
+        while (lobbySlotRoots.Length < seats)
+        {
+            int i = lobbySlotRoots.Length;
+            GameObject copy = Instantiate(last, last.transform.parent);
+            copy.name = "Slot_" + i;
+            lobbySlotRoots = Append(lobbySlotRoots, copy);
+            lobbySlotNameTexts = Append(lobbySlotNameTexts, Twin(lobbySlotNameTexts, last, copy));
+            lobbySlotAvatarImages = Append(lobbySlotAvatarImages, Twin(lobbySlotAvatarImages, last, copy));
+            lobbySlotStatusTexts = Append(lobbySlotStatusTexts, Twin(lobbySlotStatusTexts, last, copy));
+            lobbySlotsLaidOut = -1;
+        }
+
+        if (lobbySlotsLaidOut == seats) return;
+        lobbySlotsLaidOut = seats;
+        int shown = Mathf.Min(seats, lobbySlotRoots.Length);
+        RectTransform parent = last.transform.parent as RectTransform;
+        float room = parent != null && parent.rect.width > 10f ? parent.rect.width - 40f : float.MaxValue;
+        float step = Mathf.Min(lobbySlotStep, room / Mathf.Max(1, shown));
+        float scale = Mathf.Clamp01(step / Mathf.Max(1f, lobbySlotStep));
+        for (int i = 0; i < lobbySlotRoots.Length; i++)
+        {
+            if (lobbySlotRoots[i] == null || !(lobbySlotRoots[i].transform is RectTransform rt)) continue;
+            rt.anchoredPosition = new Vector2(lobbySlotCenterX + (i - (shown - 1) * 0.5f) * step, lobbySlotY);
+            rt.localScale = new Vector3(scale, scale, 1f);
+        }
+    }
+
+    private static T[] Append<T>(T[] arr, T item)
+    {
+        var l = new List<T>(arr ?? new T[0]); l.Add(item); return l.ToArray();
+    }
+
+    /// <summary>The copy of the last card's name / avatar / status object inside the new card (same path).</summary>
+    private static T Twin<T>(T[] arr, GameObject fromCard, GameObject toCard) where T : Component
+    {
+        if (arr == null || arr.Length == 0 || arr[arr.Length - 1] == null) return null;
+        Transform src = arr[arr.Length - 1].transform;
+        if (!src.IsChildOf(fromCard.transform)) return null;
+        var path = new List<int>();
+        for (Transform t = src; t != fromCard.transform; t = t.parent) path.Insert(0, t.GetSiblingIndex());
+        Transform dst = toCard.transform;
+        foreach (int idx in path) { if (idx >= dst.childCount) return null; dst = dst.GetChild(idx); }
+        return dst.GetComponent<T>();
+    }
+
     private void RefreshLobby3DModels()
     {
         if (lobbyModelSlots == null || lobbyModelSlots.Length == 0) return;
         if (lobbyCharacterPrefabs == null || lobbyCharacterPrefabs.Length == 0) return;
 
-        RoomPlayerState[] states = FindObjectsByType<RoomPlayerState>(FindObjectsSortMode.None);
+        RoomPlayerState[] states = FindObjectsByType<RoomPlayerState>();
         List<RoomPlayerState> activeStates = new List<RoomPlayerState>();
         if (states != null)
         {
@@ -1086,7 +1163,9 @@ public class HostSettingManager : MonoBehaviour
             await WithTimeout(EnsureUnityServicesSignedInAsync(), 20000, "Signing in to Unity services");
 
             int allowedHumans = MaxHumanPlayers;
-            int maxConnections = Mathf.Max(0, allowedHumans - 1);
+            // room big enough for the biggest mode (Brawl 5), so the host can still change mode / player count after hosting;
+            // the connection check (MaxHumanPlayers) keeps the real limit
+            int maxConnections = Mathf.Max(0, MatchSessionData.MaxBrawlPlayers - 1);
             SetStatus("Creating relay allocation...");
             Allocation allocation = await WithTimeout(RelayService.Instance.CreateAllocationAsync(Mathf.Max(1, maxConnections)), 20000, "Creating the relay");
             string relayJoinCode = await WithTimeout(RelayService.Instance.GetJoinCodeAsync(allocation.AllocationId), 20000, "Getting the join code");
@@ -1130,7 +1209,7 @@ public class HostSettingManager : MonoBehaviour
                             { "relayJoinCode", new DataObject(DataObject.VisibilityOptions.Public, relayJoinCode, DataObject.IndexOptions.S2) }
                         }
                     };
-                    Lobby l = await WithTimeout(LobbyService.Instance.CreateLobbyAsync($"Room_{relayJoinCode}", Mathf.Max(1, allowedHumans), plain), 15000, "Creating the room");
+                    Lobby l = await WithTimeout(LobbyService.Instance.CreateLobbyAsync($"Room_{relayJoinCode}", MatchSessionData.MaxBrawlPlayers, plain), 15000, "Creating the room");
                     hostedLobbyId = l.Id;
                     _ = LobbyHeartbeatLoopAsync(hostedLobbyId);
                 }
@@ -1569,7 +1648,7 @@ public class HostSettingManager : MonoBehaviour
             return name;
         }
 
-        RoomPlayerState[] states = FindObjectsByType<RoomPlayerState>(FindObjectsSortMode.None);
+        RoomPlayerState[] states = FindObjectsByType<RoomPlayerState>();
         if (states != null)
         {
             foreach (var st in states)
@@ -1651,7 +1730,7 @@ public class HostSettingManager : MonoBehaviour
             SetStatus("Ready. Click Host to get a room code, or click Join Room.");
     }
 
-    private void SetStatus(string msg)
+    public void SetStatus(string msg)
     {
         if (statusText != null)
         {

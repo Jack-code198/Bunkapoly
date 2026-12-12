@@ -137,10 +137,10 @@ public class WeatherFx : MonoBehaviour
 
         sun = RenderSettings.sun;
         if (sun == null)
-            foreach (Light l in FindObjectsByType<Light>(FindObjectsSortMode.None))
+            foreach (Light l in FindObjectsByType<Light>())
                 if (l != null && l.type == LightType.Directional) { sun = l; break; }
         if (sun != null) { lightFound = true; baseIntensity = sun.intensity; baseColor = sun.color; }
-        dayNight = Object.FindFirstObjectByType<DayNightCycle>() != null;
+        dayNight = Object.FindAnyObjectByType<DayNightCycle>() != null;
         nextBolt = Random.Range(1.0f, 2.2f);
 
         if (thunder)
@@ -158,7 +158,7 @@ public class WeatherFx : MonoBehaviour
         }
 
         // rain / storm / snow ambience (the 3D scene keeps a switched-off CardVfxManager just for its settings: look there too)
-        CardVfxManager cv = Object.FindFirstObjectByType<CardVfxManager>(FindObjectsInactive.Include);
+        CardVfxManager cv = Object.FindAnyObjectByType<CardVfxManager>(FindObjectsInactive.Include);
         if (cv != null)
         {
             AudioClip loop = k == WeatherKind.Snow ? cv.snowLoop
@@ -357,7 +357,7 @@ public class WeatherFx : MonoBehaviour
         {
             // the look is set on a material (Mat_Snow, shader Bunkapoly/SnowOverlay) assigned to CardVfxManager > Snow Material
             // the 3D scene keeps a switched-off CardVfxManager just for its settings: look there too
-            CardVfxManager cvm = Object.FindFirstObjectByType<CardVfxManager>(FindObjectsInactive.Include);
+            CardVfxManager cvm = Object.FindAnyObjectByType<CardVfxManager>(FindObjectsInactive.Include);
             Material given = cvm != null ? cvm.snowMaterial : null;
             if (given != null) capMat = new Material(given);       // a copy, so the asset itself is never changed
             else
@@ -418,10 +418,10 @@ public class WeatherFx : MonoBehaviour
     private void AddCharacterEffects(Material particleMat, float k)
     {
         var roots = new HashSet<GameObject>();
-        foreach (var c in Object.FindObjectsByType<PlayerController>(FindObjectsSortMode.None)) if (c != null) roots.Add(c.gameObject);
-        foreach (var c in Object.FindObjectsByType<PlayerControl>(FindObjectsSortMode.None)) if (c != null) roots.Add(c.gameObject);
-        foreach (var c in Object.FindObjectsByType<BrawlPlayer>(FindObjectsSortMode.None)) if (c != null) roots.Add(c.gameObject);
-        foreach (var c in Object.FindObjectsByType<TrainingDummy>(FindObjectsSortMode.None)) if (c != null) roots.Add(c.gameObject);
+        foreach (var c in Object.FindObjectsByType<PlayerController>()) if (c != null) roots.Add(c.gameObject);
+        foreach (var c in Object.FindObjectsByType<PlayerControl>()) if (c != null) roots.Add(c.gameObject);
+        foreach (var c in Object.FindObjectsByType<BrawlPlayer>()) if (c != null) roots.Add(c.gameObject);
+        foreach (var c in Object.FindObjectsByType<TrainingDummy>()) if (c != null) roots.Add(c.gameObject);
 
         int n = 0;
         foreach (GameObject p in roots)

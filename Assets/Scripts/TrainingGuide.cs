@@ -94,7 +94,7 @@ public class TrainingGuide : MonoBehaviour
 
     private PlayerControl FindPlayer()
     {
-        foreach (PlayerControl p in FindObjectsByType<PlayerControl>(FindObjectsSortMode.None))
+        foreach (PlayerControl p in FindObjectsByType<PlayerControl>())
             if (p != null && p.isActiveAndEnabled && !p.IsBot && !p.IsNetworkInstance) return p;
         return null;
     }
@@ -198,7 +198,7 @@ public class TrainingGuide : MonoBehaviour
         listText.text = list;
 
         string cur = steps[index].title;
-        bool noSandbag = FindFirstObjectByType<TrainingDummy>() == null && index >= 5 && cur != "Make snowballs" && cur != "Aim" && cur != "Roll";
+        bool noSandbag = FindAnyObjectByType<TrainingDummy>() == null && index >= 5 && cur != "Make snowballs" && cur != "Aim" && cur != "Roll";
         hintText.text = noSandbag ? "No sandbag in this scene: add one with Bunkapoly > Create Sandbag Character (or press TAB to skip)." : "TAB = skip this step     ESC = pause";
     }
 
@@ -220,7 +220,7 @@ public class TrainingGuide : MonoBehaviour
         if (partnerSpawned) return;
         partnerSpawned = true;
         PlayerControl player = null;
-        foreach (PlayerControl p in FindObjectsByType<PlayerControl>(FindObjectsSortMode.None))
+        foreach (PlayerControl p in FindObjectsByType<PlayerControl>())
             if (p.isActiveAndEnabled && p.GetComponent<BrawlPlayer>() == null) { player = p; break; }
         if (player == null) return;
 
@@ -232,7 +232,7 @@ public class TrainingGuide : MonoBehaviour
 
         // next to the sandbag the player knows, on its RIGHT (as the player looks at it), with a gap so they don't overlap
         TrainingDummy bag = null; float bagDist = float.MaxValue;
-        foreach (TrainingDummy d in FindObjectsByType<TrainingDummy>(FindObjectsSortMode.None))
+        foreach (TrainingDummy d in FindObjectsByType<TrainingDummy>())
         {
             float dd = (d.transform.position - player.transform.position).sqrMagnitude;
             if (dd < bagDist) { bagDist = dd; bag = d; }
@@ -284,7 +284,7 @@ public class TrainingGuide : MonoBehaviour
     private void BuildUI()
     {
         if (font == null) font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        if (FindFirstObjectByType<UnityEngine.EventSystems.EventSystem>() == null)
+        if (FindAnyObjectByType<UnityEngine.EventSystems.EventSystem>() == null)
         {
             GameObject es = new GameObject("EventSystem");
             es.AddComponent<UnityEngine.EventSystems.EventSystem>();

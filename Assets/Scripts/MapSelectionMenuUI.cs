@@ -142,7 +142,7 @@ public class MapSelectionMenuUI : MonoBehaviour
     {
         if (playerListText == null) return;
 
-        RoomPlayerState[] states = FindObjectsByType<RoomPlayerState>(FindObjectsSortMode.None);
+        RoomPlayerState[] states = FindObjectsByType<RoomPlayerState>();
         System.Array.Sort(states, (a, b) => a.OwnerClientId.CompareTo(b.OwnerClientId));
 
         StringBuilder sb = new StringBuilder();
@@ -295,13 +295,24 @@ public class MapSelectionMenuUI : MonoBehaviour
 
     // Dropdowns saved in the scene sometimes come back with Unity's default "Option A/B/C".
     // Rebuild them in code so the choices are always correct.
-    private static readonly string[] ModeLabels =
+    /// <summary>"1 Player + 3 Bots" ... "4 Players + 0 Bots" (Board Game) or up to "5 Players + 0 Bots" (Brawl).</summary>
+    private static string[] CountLabels(int total)
     {
-        "1 Player + 3 Bots",
-        "2 Players + 2 Bots",
-        "3 Players + 1 Bot",
-        "4 Players + 0 Bots"
-    };
+        var l = new string[total];
+        for (int i = 0; i < total; i++)
+        {
+            int humans = i + 1, bots = total - humans;
+            l[i] = humans + (humans == 1 ? " Player + " : " Players + ") + bots + (bots == 1 ? " Bot" : " Bots");
+        }
+        return l;
+    }
+
+    private static string[] NumberLabels(int from, int to, string one, string many)
+    {
+        var l = new string[to - from + 1];
+        for (int i = from; i <= to; i++) l[i - from] = i + " " + (i == 1 ? one : many);
+        return l;
+    }
 
     /// <summary>True when only one dropdown is assigned: it then controls humans AND bots together.</summary>
     private bool UseCombinedModeDropdown =>
@@ -420,13 +431,13 @@ public class MapSelectionMenuUI : MonoBehaviour
         StyleHostPanel();
         if (UseCombinedModeDropdown)
         {
-            // ONE dropdown decides both numbers: "1 Player + 3 Bots" ... "4 Players + 0 Bots".
-            EnsureOptions(botCountDropdown, ModeLabels);
+            // ONE dropdown decides both numbers: "1 Player + 3 Bots" ... (4 in total for Board Game, 5 for Brawl)
+            EnsureOptions(botCountDropdown, CountLabels(MatchSessionData.MaxPlayers));
         }
         else
         {
-            EnsureOptions(botCountDropdown, new[] { "0 Bots", "1 Bot", "2 Bots", "3 Bots" });
-            EnsureOptions(humanCountDropdown, new[] { "1 Player", "2 Players", "3 Players", "4 Players" });
+            EnsureOptions(botCountDropdown, NumberLabels(0, MatchSessionData.MaxPlayers - 1, "Bot", "Bots"));
+            EnsureOptions(humanCountDropdown, NumberLabels(1, MatchSessionData.MaxPlayers, "Player", "Players"));
         }
 
         if (modeDropdown != null)
@@ -435,7 +446,7 @@ public class MapSelectionMenuUI : MonoBehaviour
             modeDropdown.SetValueWithoutNotify(Mathf.Clamp(MatchSessionData.GameMode, 0, 2));
             modeDropdown.RefreshShownValue();
             modeDropdown.onValueChanged.RemoveAllListeners();
-            modeDropdown.onValueChanged.AddListener(v => MatchSessionData.GameMode = v);   // applies at once
+            modeDropdown.onValueChanged.AddListener(OnModeChanged);   // applies at once (and changes how many players fit)
         }
 
         if (startingIPInput != null)
@@ -456,18 +467,18 @@ public class MapSelectionMenuUI : MonoBehaviour
 
         if (UseCombinedModeDropdown)
         {
-            botCountDropdown.SetValueWithoutNotify(Mathf.Clamp(MatchSessionData.TargetHumanCount - 1, 0, 3));
+            botCountDropdown.SetValueWithoutNotify(Mathf.Clamp(MatchSessionData.TargetHumanCount - 1, 0, MatchSessionData.MaxPlayers - 1));
             botCountDropdown.RefreshShownValue();
         }
         else if (botCountDropdown != null)
         {
-            botCountDropdown.SetValueWithoutNotify(Mathf.Clamp(MatchSessionData.BotCount, 0, 3));
+            botCountDropdown.SetValueWithoutNotify(Mathf.Clamp(MatchSessionData.BotCount, 0, MatchSessionData.MaxPlayers - 1));
             botCountDropdown.RefreshShownValue();
         }
 
         if (humanCountDropdown != null && !UseCombinedModeDropdown)
         {
-            humanCountDropdown.SetValueWithoutNotify(Mathf.Clamp(MatchSessionData.TargetHumanCount - 1, 0, 3));
+            humanCountDropdown.SetValueWithoutNotify(Mathf.Clamp(MatchSessionData.TargetHumanCount - 1, 0, MatchSessionData.MaxPlayers - 1));
             humanCountDropdown.RefreshShownValue();
         }
 
@@ -479,14 +490,64 @@ public class MapSelectionMenuUI : MonoBehaviour
 
     private UnityEngine.Events.UnityAction<int> countsChangedAction;
 
+    /// <summary>
+    /// Game mode changed: Board Game fits 4 players, Brawl fits 5. Rebuild the Players + Bots list for the new mode,
+    /// keep the number of humans (if it still fits) and fill the rest with bots. The lobby follows straight away.
+    /// </summary>
+    private void OnModeChanged(int v)
+    {
+        int newMax = MatchSessionData.MaxPlayersFor(v);
+        var nm = NetworkManager.Singleton;
+        int inRoom = nm != null && nm.IsListening && nm.IsServer ? nm.ConnectedClientsIds.Count : 1;
+        if (inRoom > newMax)
+        {
+            // more people in the room than the new mode allows: stay in the old mode
+            if (modeDropdown != null) { modeDropdown.SetValueWithoutNotify(MatchSessionData.GameMode); modeDropdown.RefreshShownValue(); }
+            if (HostSettingManager.Instance != null)
+                HostSettingManager.Instance.SetStatus(inRoom + " players are in the room - " + (v == MatchSessionData.ModeBoardGame ? "Board Game" : "this mode") + " allows " + newMax + ".");
+            return;
+        }
+
+        int humans = MatchSessionData.TargetHumanCount;   // read before the mode changes the limit
+        MatchSessionData.GameMode = v;
+        humans = Mathf.Clamp(humans, 1, newMax);
+        MatchSessionData.TargetHumanCount = humans;
+        MatchSessionData.BotCount = newMax - humans;
+
+        if (UseCombinedModeDropdown)
+        {
+            EnsureOptions(botCountDropdown, CountLabels(newMax));
+            botCountDropdown.SetValueWithoutNotify(humans - 1);
+            botCountDropdown.RefreshShownValue();
+        }
+        else
+        {
+            if (botCountDropdown != null)
+            {
+                EnsureOptions(botCountDropdown, NumberLabels(0, newMax - 1, "Bot", "Bots"));
+                botCountDropdown.SetValueWithoutNotify(MatchSessionData.BotCount);
+                botCountDropdown.RefreshShownValue();
+            }
+            if (humanCountDropdown != null)
+            {
+                EnsureOptions(humanCountDropdown, NumberLabels(1, newMax, "Player", "Players"));
+                humanCountDropdown.SetValueWithoutNotify(humans - 1);
+                humanCountDropdown.RefreshShownValue();
+            }
+        }
+        hostPanelStyled = false; StyleHostPanel();   // the new option rows get the same look
+        if (HostSettingManager.Instance != null) HostSettingManager.Instance.OnPlayerCountChanged();
+    }
+
     /// <summary>Player / bot count changed in the host panel: store it now and refresh the room status, so "Host Active (xP + yB)" is always right.</summary>
     private void ApplyCountsLive()
     {
         if (UseCombinedModeDropdown)
         {
-            int humans = Mathf.Clamp(botCountDropdown.value + 1, 1, 4);
+            int max = MatchSessionData.MaxPlayers;
+            int humans = Mathf.Clamp(botCountDropdown.value + 1, 1, max);
             MatchSessionData.TargetHumanCount = humans;
-            MatchSessionData.BotCount = 4 - humans;
+            MatchSessionData.BotCount = max - humans;
         }
         else
         {
@@ -532,9 +593,10 @@ public class MapSelectionMenuUI : MonoBehaviour
 
         if (UseCombinedModeDropdown)
         {
-            int humans = Mathf.Clamp(botCountDropdown.value + 1, 1, 4);
+            int max = MatchSessionData.MaxPlayers;
+            int humans = Mathf.Clamp(botCountDropdown.value + 1, 1, max);
             MatchSessionData.TargetHumanCount = humans;
-            MatchSessionData.BotCount = 4 - humans;
+            MatchSessionData.BotCount = max - humans;
         }
         else
         {
@@ -658,23 +720,31 @@ public static class MatchSessionData
         }
     }
 
+    /// <summary>Players in one match (humans + bots): Board Game 4, Brawl 5.</summary>
+    public const int MaxBoardPlayers = 4;
+    public const int MaxBrawlPlayers = 5;
+    public static int MaxPlayersFor(int mode) => mode == ModeThirdPerson ? MaxBrawlPlayers : MaxBoardPlayers;
+    /// <summary>Players that fit in the mode chosen right now.</summary>
+    public static int MaxPlayers => MaxPlayersFor(GameMode);
+
+    /// <summary>Bots in the match. Never more than the free seats of the current mode.</summary>
     public static int BotCount
     {
-        get => PlayerPrefs.GetInt(KeyBotCount, 3);
+        get => Mathf.Clamp(PlayerPrefs.GetInt(KeyBotCount, 3), 0, Mathf.Max(0, MaxPlayers - TargetHumanCount));
         set
         {
-            PlayerPrefs.SetInt(KeyBotCount, Mathf.Clamp(value, 0, 3));
+            PlayerPrefs.SetInt(KeyBotCount, Mathf.Clamp(value, 0, MaxBrawlPlayers - 1));
             PlayerPrefs.Save();
         }
     }
 
-    /// <summary>How many human players the room accepts (1..4).</summary>
+    /// <summary>How many human players the room accepts (1..4 Board Game, 1..5 Brawl).</summary>
     public static int TargetHumanCount
     {
-        get => PlayerPrefs.GetInt(KeyHumanCount, 4);
+        get => Mathf.Clamp(PlayerPrefs.GetInt(KeyHumanCount, 4), 1, MaxPlayers);
         set
         {
-            PlayerPrefs.SetInt(KeyHumanCount, Mathf.Clamp(value, 1, 4));
+            PlayerPrefs.SetInt(KeyHumanCount, Mathf.Clamp(value, 1, MaxBrawlPlayers));
             PlayerPrefs.Save();
         }
     }

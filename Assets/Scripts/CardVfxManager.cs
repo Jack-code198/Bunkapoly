@@ -223,7 +223,7 @@ public class CardVfxManager : MonoBehaviour
     private Vector3 BoardCentre()
     {
         if (boardCenter != null) return boardCenter.position;
-        TileData[] tiles = FindObjectsByType<TileData>(FindObjectsSortMode.None);
+        TileData[] tiles = FindObjectsByType<TileData>();
         if (tiles == null || tiles.Length == 0) return Vector3.zero;
         Vector3 sum = Vector3.zero;
         foreach (var t in tiles) sum += t.transform.position;
