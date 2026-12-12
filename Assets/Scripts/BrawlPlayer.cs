@@ -122,6 +122,7 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
         if (!All.Contains(this)) All.Add(this);
 
         FitColliderToBody();
+        CacheStandCollider();
         ApplyModel(ModelIndex.Value);
         ModelIndex.OnValueChanged += OnModelChanged;
         Alive.OnValueChanged += OnAliveChanged;
@@ -265,6 +266,30 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
         if (!Alive.Value) EnterKnockedOut(true);
     }
 
+    // ---- crouch collider for the copies of OTHER players (their PlayerControl is switched off here) ----
+    private float standCcHeight = -1f, standCcCenterY;
+    private void CacheStandCollider()
+    {
+        CharacterController c = GetComponent<CharacterController>();
+        if (c == null) return;
+        standCcHeight = c.height;
+        standCcCenterY = c.center.y;
+    }
+
+    private void ApplyRemoteCrouchCollider()
+    {
+        if (standCcHeight <= 0f) return;
+        CharacterController c = GetComponent<CharacterController>();
+        if (c == null) return;
+        float factor = pc != null ? pc.crouchHeightFactor : 0.6f;
+        float down = netCrouching.Value ? Mathf.Clamp01(1f - netCrouchTime.Value) : 0f;   // 0 standing .. 1 crouched
+        float h = Mathf.Max(Mathf.Lerp(standCcHeight, standCcHeight * factor, down), c.radius * 2f + 0.05f);
+        if (Mathf.Abs(c.height - h) < 0.001f) return;
+        float bottom = standCcCenterY - standCcHeight * 0.5f;   // feet stay where they are
+        c.height = h;
+        c.center = new Vector3(c.center.x, bottom + h * 0.5f, c.center.z);
+    }
+
     /// <summary>Scales the model to Character Height and stands its feet on the bottom of the CharacterController.</summary>
     private void FitColliderToBody()
     {
@@ -324,6 +349,8 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
     {
         if (!IsSpawned) return;
 
+        if (IsOwner && !IsBot) DevCheats();
+
         if (IsOwner)
         {
             if (Alive.Value && pc != null && pc.IsGrounded) steps.Tick(transform, true, characterHeight * 0.55f, 0.45f, anim);
@@ -346,6 +373,7 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
             if (HasParam(CrouchingH)) anim.SetBool(CrouchingH, netCrouching.Value);
             if (HasParam(CrouchTimeH)) anim.SetFloat(CrouchTimeH, netCrouchTime.Value);
         }
+        if (!IsOwner) ApplyRemoteCrouchCollider();   // others' copies: shrink the capsule too, so nobody stands on an invisible head
 
         // knocked out: stay in the dying / lying pose (a late Hit or other trigger must not stand it back up)
         if (!Alive.Value && anim != null && !HideHud)
@@ -466,6 +494,40 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
         BrawlPlayer attacker = hit.attacker.GetComponent<BrawlPlayer>();
         if (attacker == null || !attacker.IsOwner) return;   // only the attacker's own machine reports a hit
         DamageRpc(hit.damage, hit.direction, hit.force, new FixedString32Bytes(hit.attack ?? ""), attacker.NetworkObjectId, hit.point);
+    }
+
+    // ================================================================
+    //  Dev cheats (Editor / Development Build only):  F1 = full snowballs   F2 = full health
+    // ================================================================
+    public static bool DevCheatsAllowed => Application.isEditor || Debug.isDebugBuild;
+    private string devMsg; private float devMsgUntil;
+
+    private void DevCheats()
+    {
+        if (!DevCheatsAllowed || pc == null) return;
+#if ENABLE_INPUT_SYSTEM
+        var k = UnityEngine.InputSystem.Keyboard.current;
+        if (k == null) return;
+        if (k.f1Key.wasPressedThisFrame)
+        {
+            pc.DevFillSnowballs();
+            DevMessage("CHEAT: snowballs full (" + pc.Snowballs + ")");
+        }
+        if (k.f2Key.wasPressedThisFrame)
+        {
+            if (!Alive.Value) DevMessage("CHEAT: can't heal - knocked out");
+            else { DevHealRpc(); DevMessage("CHEAT: health full (" + Mathf.CeilToInt(maxHealth) + ")"); }
+        }
+#endif
+    }
+
+    private void DevMessage(string m) { devMsg = m; devMsgUntil = Time.unscaledTime + 2f; Debug.Log("[BrawlPlayer] " + m); }
+
+    [Rpc(SendTo.Server)]
+    private void DevHealRpc()
+    {
+        if (!DevCheatsAllowed || !Alive.Value) return;
+        Health.Value = maxHealth;
     }
 
     [Rpc(SendTo.Server)]
@@ -658,6 +720,12 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
         {
             hpStyle = new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold };
             bigStyle = new GUIStyle(GUI.skin.label) { fontSize = 26, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+        }
+        if (!string.IsNullOrEmpty(devMsg) && Time.unscaledTime < devMsgUntil)
+        {
+            GUI.color = new Color(1f, 0.85f, 0.3f);
+            GUI.Label(new Rect(30, Screen.height - 130, 600, 30), devMsg, hpStyle);
+            GUI.color = Color.white;
         }
         float hpFrac = Mathf.Clamp01(Health.Value / Mathf.Max(1f, maxHealth));
         Rect bar = new Rect(30, Screen.height - 60, 300, 22);

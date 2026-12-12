@@ -35,12 +35,21 @@ public class BgmDucker : MonoBehaviour
     public static void Duck()   { if (Instance != null) Instance.duckCount++; }
     public static void Unduck() { if (Instance != null) Instance.duckCount = Mathf.Max(0, Instance.duckCount - 1); }
 
+    //reset the ducking state, useful when changing scenes or resetting settings
+    public static void ResetDuck()
+    {
+        if (Instance == null) return;
+        Instance.duckCount = 0;
+        Instance.mult = 1f;
+        if (Instance.bgm != null) Instance.bgm.volume = 1f;
+    }
+
     private void LateUpdate()
     {
         if (bgm == null) return;
         float target = duckCount > 0 ? duckedMultiplier : 1f;
         mult = Mathf.MoveTowards(mult, target, fadeSpeed * Time.unscaledDeltaTime);
         // Set the volume based on the current multiplier and the saved BGM volume preference
-        bgm.volume = PlayerPrefs.GetFloat("BGMVolume", 1f) * mult;
+        bgm.volume =  mult;
     }
 }

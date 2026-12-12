@@ -790,6 +790,13 @@ public class PlayerControl : MonoBehaviour
         if (!Application.isPlaying || bot != null || PauseMenuScript.Paused) return;   // paused: no crosshair / snowball count
         DrawCrosshair();
         DrawAmmoHud();
+        if (!string.IsNullOrEmpty(offlineDevMsg) && Time.unscaledTime < offlineDevMsgUntil)
+        {
+            GUIStyle st = new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold };
+            GUI.color = new Color(1f, 0.85f, 0.3f);
+            GUI.Label(new Rect(30, Screen.height - 130, 700, 30), offlineDevMsg, st);
+            GUI.color = Color.white;
+        }
         if (!showDebugText) return;
         GUI.Label(new Rect(10, 10, 1100, 170),
             "pos " + transform.position.ToString("F2") + "   input " + dbgMove + "   run " + dbgRun + "   speed " + dbgSpeed.ToString("F1")
@@ -958,6 +965,7 @@ public class PlayerControl : MonoBehaviour
 
     private void Update()
     {
+        OfflineDevCheats();
         UpdateCrouch();
         UpdateCombat();
 
@@ -1085,7 +1093,7 @@ public class PlayerControl : MonoBehaviour
                     vWanted = vFocus + vToCam.normalized * Mathf.Max(0.6f, vHit.distance - 0.1f);
                 Transform vt = playerVcam.transform;
                 vWanted = KeepCameraAboveFloor(vWanted, out bool vLifted);
-                vt.position = rigidCamera ? vWanted : Vector3.Lerp(vt.position, vWanted, 1f - Mathf.Exp(-cameraSmooth * Time.deltaTime));
+                vt.position = rigidCamera ? vWanted : FollowPos(vt.position, vWanted);
                 vt.position = KeepCameraAboveFloor(vt.position, out _);
                 Quaternion vLook = Quaternion.LookRotation((vFocus + vRot * Vector3.right * camShoulder * 0.5f) - vt.position);
                 // aiming: look straight along the aim (over the shoulder) so the character stays to the side and the
@@ -1106,9 +1114,8 @@ public class PlayerControl : MonoBehaviour
             && !hit.transform.IsChildOf(transform))
             wanted = focus + toCam.normalized * Mathf.Max(0.5f, hit.distance);
 
-        float t = rigidCamera ? 1f : 1f - Mathf.Exp(-cameraSmooth * Time.deltaTime);
         wanted = KeepCameraAboveFloor(wanted, out bool lifted);
-        cam.transform.position = KeepCameraAboveFloor(Vector3.Lerp(cam.transform.position, wanted, t), out _);
+        cam.transform.position = KeepCameraAboveFloor(rigidCamera ? wanted : FollowPos(cam.transform.position, wanted), out _);
         Quaternion look = Quaternion.LookRotation(focus - cam.transform.position);
         if (lifted) look = Quaternion.Slerp(look, rot, aimBlend);
         cam.transform.rotation = look;
@@ -1169,13 +1176,29 @@ public class PlayerControl : MonoBehaviour
 
     private float cameraFloorY = float.NaN;
 
+    [Tooltip("While falling, the camera follows up / down this many times faster than normal, so a drop from a statue or building stays in view.")]
+    public float fallFollowBoost = 3f;
+
+    /// <summary>Smooth camera follow; the height catches up faster while the player is falling.</summary>
+    private Vector3 FollowPos(Vector3 from, Vector3 to)
+    {
+        Vector3 p = Vector3.Lerp(from, to, 1f - Mathf.Exp(-cameraSmooth * Time.deltaTime));
+        bool falling = cc != null && !cc.isGrounded && vy < -1f;
+        if (falling) p.y = Mathf.Lerp(from.y, to.y, 1f - Mathf.Exp(-cameraSmooth * Mathf.Max(1f, fallFollowBoost) * Time.deltaTime));
+        return p;
+    }
+
     /// <summary>Camera never below the floor the player stands on (+ Min Camera Above Floor).</summary>
     private Vector3 KeepCameraAboveFloor(Vector3 p, out bool lifted)
     {
         lifted = false;
         if (cc != null && cc.isGrounded)
             cameraFloorY = transform.position.y + (cc.center.y - cc.height * 0.5f) * transform.lossyScale.y;
-        float f = float.IsNaN(cameraFloorY) ? transform.position.y + (cc != null ? (cc.center.y - cc.height * 0.5f) * transform.lossyScale.y : 0f) : cameraFloorY;
+        float feetNow = transform.position.y + (cc != null ? (cc.center.y - cc.height * 0.5f) * transform.lossyScale.y : 0f);
+        // in the air below the last floor (jumped / fell off a statue, a building...): the floor follows the feet down,
+        // otherwise the camera would stay up at the statue's height and lose the player
+        if (!float.IsNaN(cameraFloorY) && feetNow < cameraFloorY) cameraFloorY = feetNow;
+        float f = float.IsNaN(cameraFloorY) ? feetNow : cameraFloorY;
         float minY = f + Mathf.Max(0f, minCameraAboveFloor);
         if (p.y < minY) { p.y = minY; lifted = true; }
         return p;
@@ -1510,6 +1533,22 @@ public class PlayerControl : MonoBehaviour
 
     /// <summary>Give snowballs (e.g. a pickup). Clamped to Max Snowballs.</summary>
     public void AddSnowballs(int n) { Snowballs = Mathf.Clamp(Snowballs + n, 0, Mathf.Max(0, maxSnowballs)); }
+
+    /// <summary>Dev cheat: snowballs to the maximum.</summary>
+    public void DevFillSnowballs() { Snowballs = Mathf.Max(0, maxSnowballs); }
+
+    // Training mode (no BrawlPlayer, not networked): F1 = full snowballs. In the brawl BrawlPlayer handles F1 / F2.
+    private string offlineDevMsg; private float offlineDevMsgUntil;
+    private void OfflineDevCheats()
+    {
+        if (bot != null || !(Application.isEditor || Debug.isDebugBuild) || GetComponent<BrawlPlayer>() != null) return;
+#if ENABLE_INPUT_SYSTEM
+        Keyboard k = Keyboard.current;
+        if (k == null) return;
+        if (k.f1Key.wasPressedThisFrame) { DevFillSnowballs(); offlineDevMsg = "CHEAT: snowballs full (" + Snowballs + ")"; offlineDevMsgUntil = Time.unscaledTime + 2f; }
+        if (k.f2Key.wasPressedThisFrame) { offlineDevMsg = "Training: you have no HP here (the dummies refill by themselves)"; offlineDevMsgUntil = Time.unscaledTime + 2.5f; }
+#endif
+    }
 
     private void UpdateGather(bool allowed)
     {

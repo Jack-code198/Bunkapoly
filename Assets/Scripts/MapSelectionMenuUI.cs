@@ -54,6 +54,18 @@ public class MapSelectionMenuUI : MonoBehaviour
     public TMP_Dropdown modeDropdown;
     public Button closeHostButton;
 
+    [Header("Host Setting look (same font as the main menu)")]
+    [Tooltip("Font for the Host Setting labels and dropdowns. Empty = Anton SDF (the main menu button font).")]
+    public TMP_FontAsset hostPanelFont;
+    [Tooltip("Text colour on the white boxes (dropdowns, input fields).")]
+    public Color hostBoxTextColor = new Color(0.10f, 0.31f, 0.66f, 1f);
+    [Tooltip("Text colour of the labels on the dark panel (Game Mode, Players + Bots, Roll Time...).")]
+    public Color hostLabelColor = new Color(0.49f, 0.77f, 1f, 1f);
+    [Tooltip("Font size of the rows in an opened dropdown list.")]
+    public float dropdownItemFontSize = 24f;
+    [Tooltip("Height of one row in an opened dropdown list.")]
+    public float dropdownItemHeight = 40f;
+
     [Header("Optional: Player list text in menu")]
     public TextMeshProUGUI playerListText;
 
@@ -353,9 +365,59 @@ public class MapSelectionMenuUI : MonoBehaviour
             if (dd.captionText != null) { dd.captionText.enableAutoSizing = true; dd.captionText.fontSizeMin = 12; dd.captionText.fontSizeMax = Mathf.Max(18, dd.captionText.fontSize); }
     }
 
+    private bool hostPanelStyled;
+    /// <summary>Host Setting panel: main menu font, blue text, bigger dropdown captions and lists. Buttons keep their own look.</summary>
+    private void StyleHostPanel()
+    {
+        if (hostPanelStyled || botCountDropdown == null) return;
+        hostPanelStyled = true;
+        TMP_FontAsset font = hostPanelFont != null ? hostPanelFont : Resources.Load<TMP_FontAsset>("Fonts & Materials/Anton SDF");
+        Transform panel = botCountDropdown.transform.parent;
+        if (panel == null) return;
+
+        foreach (TMP_Text t in panel.GetComponentsInChildren<TMP_Text>(true))
+        {
+            if (t.GetComponentInParent<Button>(true) != null) continue;   // buttons keep their style
+            bool onBox = t.GetComponentInParent<TMP_Dropdown>(true) != null || t.GetComponentInParent<TMP_InputField>(true) != null;
+            if (font != null) t.font = font;
+            Color c = onBox ? hostBoxTextColor : hostLabelColor;
+            if (t.name == "Placeholder") c.a = 0.5f;
+            t.color = c;
+            t.enableVertexGradient = false;
+        }
+
+        foreach (TMP_Dropdown dd in new[] { modeDropdown, botCountDropdown, humanCountDropdown })
+        {
+            if (dd == null) continue;
+            if (dd.captionText != null)
+            {
+                dd.captionText.enableAutoSizing = true;
+                dd.captionText.fontSizeMin = 16;
+                dd.captionText.fontSizeMax = 30;
+            }
+            if (dd.itemText != null)
+            {
+                dd.itemText.enableAutoSizing = false;
+                dd.itemText.fontSize = dropdownItemFontSize;
+                RectTransform item = dd.itemText.transform.parent as RectTransform;   // "Item"
+                if (item != null)
+                {
+                    item.sizeDelta = new Vector2(item.sizeDelta.x, dropdownItemHeight);
+                    if (item.parent is RectTransform content) content.sizeDelta = new Vector2(content.sizeDelta.x, dropdownItemHeight);
+                }
+            }
+            if (dd.template != null)
+            {
+                int n = Mathf.Max(4, dd.options.Count);   // the list only shrinks to fit, so give it room for 4 rows
+                dd.template.sizeDelta = new Vector2(dd.template.sizeDelta.x, dropdownItemHeight * n + 12f);
+            }
+        }
+    }
+
     private void InitHostInputs()
     {
         ArrangeModeAndCountRow();
+        StyleHostPanel();
         if (UseCombinedModeDropdown)
         {
             // ONE dropdown decides both numbers: "1 Player + 3 Bots" ... "4 Players + 0 Bots".

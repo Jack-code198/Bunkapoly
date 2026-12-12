@@ -43,6 +43,9 @@ Stylized Rocks
 
 Dice models · Unity Standard Assets
 
+Table, platform & floor textures (Bricks096, Marble012, PavingStones131)
+<size=80%>ambientCG.com · CC0</size>
+
 Character animations
 <size=80%>Mixamo (Adobe)</size>
 

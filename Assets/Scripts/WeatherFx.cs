@@ -598,7 +598,8 @@ public class WeatherFx : MonoBehaviour
 
     /// <summary>Scenery buildings (the pagodas, temples...) are found by a word in their name. Add your own words here.</summary>
     public static string[] DecorNames = { "pagoda", "torii", "lantern", "platform", "house", "shrine", "temple", "tower", "castle", "palace",
-                                          "statue", "gobujokyo", "konpira", "misshakukongo", "naraen" };   // the guardian statues get snow / drips too
+                                          "statue", "gobujokyo", "konpira", "misshakukongo", "naraen",
+                                          "kneelsoldier", "hz026", "hz046", "kf006", "guardianlion" };   // China: kneeling soldiers, storehouses, towers
 
     private void CollectDecor(Transform t, int depth, List<GameObject> outList)
     {
