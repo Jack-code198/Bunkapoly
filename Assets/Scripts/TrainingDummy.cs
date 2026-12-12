@@ -119,7 +119,8 @@ public class TrainingDummy : MonoBehaviour, ICombatHittable
             bool kick = (hit.attack ?? "").Contains("Kick");
             SfxBank.Sound normal = animator == null ? Sfx.B?.bagHit                             // straw sandbag: bag thud
                                                     : (dmg >= 15f ? Sfx.B?.heavyHit : Sfx.B?.punchHit);
-            Sfx.At(kick ? Sfx.Or(Sfx.B?.kickHit, normal) : normal, at0);
+            bool knee = (hit.attack ?? "").Contains("Knee");
+            Sfx.At(knee ? Sfx.Or(Sfx.B?.kneeHit, normal) : kick ? Sfx.Or(Sfx.B?.kickHit, normal) : normal, at0);
             HitSparks.Spawn(at0, hit.direction, kick || dmg >= 15f);
         }
         if (animator != null && voice >= 0 && HP > 0f && Random.value < 0.5f) Sfx.At(voice == 1 ? Sfx.B?.femaleHurt : Sfx.B?.maleHurt, transform.position);

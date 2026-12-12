@@ -15,7 +15,7 @@ public class UiFontUnifier : MonoBehaviour
     const string FontPath = "Fonts & Materials/Anton SDF";   // TextMesh Pro/Examples & Extras/Resources/...
     const string MapSelectionScene = "MapSelection";
     const string MainMenuScene = "Menu";
-    const float RescanEvery = 0.5f;                          // new popups / buttons get the font within half a second
+    const float RescanEvery = 1f;                            // new popups / buttons get the font within a second (cheap: no hitch)
 
     static TMP_FontAsset font;
     float nextScan;

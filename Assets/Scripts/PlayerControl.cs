@@ -1074,6 +1074,7 @@ public class PlayerControl : MonoBehaviour
         if (cc != null && cc.enabled && enabled && GetComponent<BrawlPlayer>() == null)   // brawl fighters: BrawlPlayer does the steps for every copy
             steps.Tick(transform, cc.isGrounded && !jumping, cc.height * transform.lossyScale.y * 0.55f, 0.45f, animator);
         if (bot != null) return;
+        UpdateTrajectory();
         ApplyFov();
         if (useCinemachine)
         {
@@ -1122,6 +1123,124 @@ public class PlayerControl : MonoBehaviour
         Quaternion look = Quaternion.LookRotation(focus - cam.transform.position);
         if (lifted) look = Quaternion.Slerp(look, rot, aimBlend);
         cam.transform.rotation = look;
+    }
+
+    // ---------------- aim arc: where the snowball will fly ----------------
+    [Header("Aim trajectory")]
+    [Tooltip("While aiming, draw the snowball's flight path as an arc (with a ring where it lands).")]
+    public bool showTrajectory = true;
+    public Color trajectoryColor = new Color(1f, 1f, 1f, 0.85f);
+    [Tooltip("Longest flight shown (seconds).")]
+    public float trajectoryMaxTime = 2.5f;
+    private LineRenderer trajLine, trajRing;
+    private static Material trajMat;
+    private readonly List<Vector3> trajPts = new List<Vector3>(96);
+
+    private void UpdateTrajectory()
+    {
+        bool show = showTrajectory && enableCombat && aiming && aimBlend > 0.35f && !IsCrouching && !inputLocked
+                    && !(limitSnowballs && Snowballs <= 0) && !PauseMenuScript.Paused;
+        if (!show)
+        {
+            if (trajLine != null && trajLine.enabled) { trajLine.enabled = false; trajRing.enabled = false; }
+            return;
+        }
+        EnsureTrajectoryRenderers();
+
+        ComputeThrow(out Vector3 p, out Vector3 v);
+        trajPts.Clear();
+        trajPts.Add(p);
+        Vector3 g = Physics.gravity;
+        const float dt = 0.03f;
+        bool hit = false; RaycastHit hitInfo = default;
+        Vector3 origin = p;
+        for (float t = 0f; t < trajectoryMaxTime && trajPts.Count < 95; t += dt)
+        {
+            Vector3 next = p + v * dt + 0.5f * g * dt * dt;
+            v += g * dt;
+            // the first few cm at the hand don't count (the hand can be inside a wall / the shoulder)
+            if ((next - origin).sqrMagnitude > 0.09f && SegmentHit(p, next, out hitInfo)) { trajPts.Add(hitInfo.point); hit = true; break; }
+            trajPts.Add(next);
+            p = next;
+        }
+        trajLine.positionCount = trajPts.Count;
+        for (int i = 0; i < trajPts.Count; i++) trajLine.SetPosition(i, trajPts[i]);
+        trajLine.enabled = true;
+
+        trajRing.enabled = hit;
+        if (hit)
+        {
+            Vector3 n = hitInfo.normal.sqrMagnitude > 0.01f ? hitInfo.normal : Vector3.up;
+            Vector3 a = Vector3.Cross(n, Mathf.Abs(n.y) < 0.9f ? Vector3.up : Vector3.forward).normalized, b = Vector3.Cross(n, a);
+            float r = Mathf.Max(0.18f, snowballRadius * 2.5f);
+            for (int i = 0; i < trajRing.positionCount; i++)
+            {
+                float ang = i / (float)trajRing.positionCount * Mathf.PI * 2f;
+                trajRing.SetPosition(i, hitInfo.point + n * 0.03f + (a * Mathf.Cos(ang) + b * Mathf.Sin(ang)) * r);
+            }
+        }
+    }
+
+    /// <summary>First thing the ball would touch between a and b (not me, not triggers).</summary>
+    private bool SegmentHit(Vector3 a, Vector3 b, out RaycastHit best)
+    {
+        best = default;
+        Vector3 d = b - a; float len = d.magnitude;
+        if (len < 0.0001f) return false;
+        float bestDist = float.MaxValue; bool any = false;
+        foreach (RaycastHit h in Physics.RaycastAll(a, d / len, len, TrajectoryMask(), QueryTriggerInteraction.Ignore))
+        {
+            if (h.transform.IsChildOf(transform) || h.distance >= bestDist) continue;
+            if (h.collider.GetComponentInParent<Snowball>() != null) continue;   // snowballs in the air (my last throw flies right along this arc)
+            bestDist = h.distance; best = h; any = true;
+        }
+        return any;
+    }
+
+    private int trajMask = 0;
+    /// <summary>What the arc can land on: the hit mask without snowballs, effects and Ignore Raycast.</summary>
+    private int TrajectoryMask()
+    {
+        if (trajMask != 0) return trajMask;
+        int m = hitMask.value & ~(1 << 2);
+        int sb = LayerMask.NameToLayer("Snowball"); if (sb >= 0) m &= ~(1 << sb);
+        int fx = LayerMask.NameToLayer("Effects"); if (fx >= 0) m &= ~(1 << fx);
+        trajMask = m == 0 ? ~0 : m;
+        return trajMask;
+    }
+
+    private void EnsureTrajectoryRenderers()
+    {
+        if (trajLine != null) return;
+        if (trajMat == null) trajMat = new Material(Shader.Find("Sprites/Default")) { name = "Aim Trajectory (auto)" };
+        trajLine = NewTrajLine("AimTrajectory");
+        trajLine.widthCurve = new AnimationCurve(new Keyframe(0f, 0.07f), new Keyframe(1f, 0.035f));
+        var grad = new Gradient();
+        grad.SetKeys(new[] { new GradientColorKey(trajectoryColor, 0f), new GradientColorKey(trajectoryColor, 1f) },
+                     new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(trajectoryColor.a, 0.12f), new GradientAlphaKey(trajectoryColor.a * 0.6f, 1f) });
+        trajLine.colorGradient = grad;
+        trajRing = NewTrajLine("AimLandingRing");
+        trajRing.loop = true;
+        trajRing.positionCount = 24;
+        trajRing.widthMultiplier = 0.04f;
+        trajRing.startColor = trajRing.endColor = trajectoryColor;
+    }
+
+    private LineRenderer NewTrajLine(string n)
+    {
+        var go = new GameObject(n);
+        go.layer = 2;   // Ignore Raycast: never blocks aiming or snowballs
+        go.transform.SetParent(transform, false);
+        var lr = go.AddComponent<LineRenderer>();
+        lr.useWorldSpace = true;
+        lr.sharedMaterial = trajMat;
+        lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        lr.receiveShadows = false;
+        lr.numCapVertices = 4;
+        lr.numCornerVertices = 2;
+        lr.textureMode = LineTextureMode.Stretch;
+        lr.enabled = false;
+        return lr;
     }
 
     // size of the VISIBLE model (not the capsule), measured once per model
@@ -1627,7 +1746,8 @@ public class PlayerControl : MonoBehaviour
         SetAttackSpeed(a.animSpeed);
         FireTrigger(a.trigger);
         bool kick = (a.trigger ?? "").Contains("Kick");
-        Sfx.At(kick ? Sfx.Or(Sfx.B?.kickWhoosh, Sfx.B?.punchWhoosh) : Sfx.B?.punchWhoosh, transform.position);   // the others hear it through BrawlPlayer
+        bool knee = (a.trigger ?? "").Contains("Knee");
+        Sfx.At(knee ? Sfx.Or(Sfx.B?.kneeWhoosh, Sfx.B?.punchWhoosh) : kick ? Sfx.Or(Sfx.B?.kickWhoosh, Sfx.B?.punchWhoosh) : Sfx.B?.punchWhoosh, transform.position);   // the others hear it through BrawlPlayer
     }
 
     private void StartThrow()
@@ -1942,9 +2062,10 @@ public class PlayerControl : MonoBehaviour
         return transform.position + Vector3.up * 1.5f + transform.forward * 0.5f + transform.right * 0.25f;
     }
 
-    private void SpawnSnowball()
+    /// <summary>Where a snowball thrown right now starts and how fast it flies (used by the throw AND the aim arc, so they match).</summary>
+    private void ComputeThrow(out Vector3 start, out Vector3 velocity)
     {
-        Vector3 start = HandPosition();
+        start = HandPosition();
 
         // aim at what the centre of the screen looks at
         Vector3 target = start + transform.forward * 30f;
@@ -1959,9 +2080,22 @@ public class PlayerControl : MonoBehaviour
             target = ray.GetPoint(40f);
             float best = float.MaxValue;
             foreach (RaycastHit h in Physics.RaycastAll(ray, 60f, hitMask, QueryTriggerInteraction.Ignore))
-                if (!h.transform.IsChildOf(transform) && h.distance < best && h.distance > 1f) { best = h.distance; target = h.point; }
+                if (!h.transform.IsChildOf(transform) && h.distance < best && h.distance > 1f && h.collider.GetComponentInParent<Snowball>() == null) { best = h.distance; target = h.point; }   // not a snowball in the air
         }
         Vector3 dir = (target - start).normalized;
+        float lift = snowballUpward;
+        if (snowballHitsCrosshair)
+        {
+            // gravity pulls the ball down 0.5*g*t^2 on the way: add exactly that much upward speed so it arrives at the target, high or low
+            float flight = Vector3.Distance(start, target) / Mathf.Max(1f, snowballSpeed);
+            lift = Mathf.Min(0.5f * Mathf.Abs(Physics.gravity.y) * flight, snowballMaxLift);
+        }
+        velocity = dir * snowballSpeed + Vector3.up * lift;
+    }
+
+    private void SpawnSnowball()
+    {
+        ComputeThrow(out Vector3 start, out Vector3 velocity);
 
         GameObject ball;
         if (snowballPrefab != null) ball = Instantiate(snowballPrefab, start, Quaternion.identity);
@@ -1979,15 +2113,8 @@ public class PlayerControl : MonoBehaviour
         rb.mass = 0.2f;
         rb.interpolation = RigidbodyInterpolation.Interpolate;
         rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
-        float lift = snowballUpward;
-        if (snowballHitsCrosshair)
-        {
-            // gravity pulls the ball down 0.5*g*t^2 on the way: add exactly that much upward speed so it arrives at the target, high or low
-            float flight = Vector3.Distance(start, target) / Mathf.Max(1f, snowballSpeed);
-            lift = Mathf.Min(0.5f * Mathf.Abs(Physics.gravity.y) * flight, snowballMaxLift);
-        }
         rb.useGravity = true;
-        rb.linearVelocity = dir * snowballSpeed + Vector3.up * lift;
+        rb.linearVelocity = velocity;
         SnowballThrown?.Invoke(start, rb.linearVelocity);
         Sfx.At(Sfx.B?.throwWhoosh, start);
 

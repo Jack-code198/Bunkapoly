@@ -7098,7 +7098,6 @@ GameObject:
   - component: {fileID: 87985602}
   - component: {fileID: 87985605}
   - component: {fileID: 87985604}
-  - component: {fileID: 87985606}
   - component: {fileID: 87985607}
   m_Layer: 0
   m_Name: Avatar_P3
@@ -7164,18 +7163,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 87985601}
   m_CullTransparentMesh: 1
---- !u!114 &87985606
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 87985601}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: dac1328e90ce2bf46bb15f7731687585, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PlayerAvatarHoverHighlight
 --- !u!114 &87985607
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -10633,7 +10620,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 9
   boardIndex: -1
-  tileName: District 9
+  tileName: Hanshan Temple
   tileType: 1
   cornerType: 0
   zoneID: 1
@@ -11145,7 +11132,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 28
   boardIndex: -1
-  tileName: District 28
+  tileName: Temple of Confucius
   tileType: 1
   cornerType: 0
   zoneID: 1
@@ -13801,7 +13788,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 6
   boardIndex: -1
-  tileName: District 6
+  tileName: White Horse Temple
   tileType: 1
   cornerType: 0
   zoneID: 1
@@ -15204,7 +15191,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 23
   boardIndex: -1
-  tileName: District 23
+  tileName: Great Wall at Badaling
   tileType: 1
   cornerType: 0
   zoneID: 1
@@ -15399,7 +15386,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 3
   boardIndex: -1
-  tileName: District 3
+  tileName: Hall of Preserving Harmony
   tileType: 1
   cornerType: 0
   zoneID: 1
@@ -19137,7 +19124,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 27
   boardIndex: -1
-  tileName: District 27
+  tileName: Temple of Heaven
   tileType: 1
   cornerType: 0
   zoneID: 1
@@ -24611,7 +24598,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 18
   boardIndex: -1
-  tileName: District 18
+  tileName: Pingyao Ancient City
   tileType: 1
   cornerType: 0
   zoneID: 1
@@ -31924,7 +31911,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 24
   boardIndex: -1
-  tileName: District 24
+  tileName: Great Wall at Mutianyu
   tileType: 1
   cornerType: 0
   zoneID: 1
@@ -34524,7 +34511,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 1
   boardIndex: -1
-  tileName: District 1
+  tileName: Meridian Gate
   tileType: 1
   cornerType: 0
   zoneID: 1
@@ -34688,7 +34675,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 4
   boardIndex: -1
-  tileName: District 4
+  tileName: Palace of Heavenly Purity
   tileType: 1
   cornerType: 0
   zoneID: 1
@@ -35407,7 +35394,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 14
   boardIndex: -1
-  tileName: District 14
+  tileName: Wuzhen Water Town
   tileType: 1
   cornerType: 0
   zoneID: 1
@@ -42439,7 +42426,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 16
   boardIndex: -1
-  tileName: District 16
+  tileName: Xi'an City Wall
   tileType: 1
   cornerType: 0
   zoneID: 1
@@ -42780,7 +42767,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 36
   boardIndex: -1
-  tileName: District 36
+  tileName: Qianmen Street
   tileType: 1
   cornerType: 0
   zoneID: 1
@@ -53410,7 +53397,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 38
   boardIndex: -1
-  tileName: District 38
+  tileName: Pingjiang Road
   tileType: 1
   cornerType: 0
   zoneID: 1
@@ -54638,7 +54625,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 13
   boardIndex: -1
-  tileName: District 13
+  tileName: Zhouzhuang Water Town
   tileType: 1
   cornerType: 0
   zoneID: 1
@@ -56597,7 +56584,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 7
   boardIndex: -1
-  tileName: District 7
+  tileName: Shaolin Temple
   tileType: 1
   cornerType: 0
   zoneID: 1
@@ -56817,7 +56804,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 19
   boardIndex: -1
-  tileName: District 19
+  tileName: Zhonghua Gate
   tileType: 1
   cornerType: 0
   zoneID: 1
@@ -58134,7 +58121,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 31
   boardIndex: -1
-  tileName: District 31
+  tileName: Broken Bridge
   tileType: 1
   cornerType: 0
   zoneID: 1
@@ -59068,7 +59055,6 @@ GameObject:
   - component: {fileID: 970492010}
   - component: {fileID: 970492013}
   - component: {fileID: 970492012}
-  - component: {fileID: 970492014}
   - component: {fileID: 970492015}
   m_Layer: 0
   m_Name: Avatar_P2
@@ -59134,18 +59120,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 970492009}
   m_CullTransparentMesh: 1
---- !u!114 &970492014
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 970492009}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: dac1328e90ce2bf46bb15f7731687585, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PlayerAvatarHoverHighlight
 --- !u!114 &970492015
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -59631,7 +59605,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 2
   boardIndex: -1
-  tileName: District 2
+  tileName: Hall of Supreme Harmony
   tileType: 1
   cornerType: 0
   zoneID: 1
@@ -61385,7 +61359,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 37
   boardIndex: -1
-  tileName: District 37
+  tileName: Nanluoguxiang
   tileType: 1
   cornerType: 0
   zoneID: 1
@@ -67511,7 +67485,6 @@ GameObject:
   - component: {fileID: 1120333004}
   - component: {fileID: 1120333007}
   - component: {fileID: 1120333006}
-  - component: {fileID: 1120333008}
   - component: {fileID: 1120333009}
   m_Layer: 0
   m_Name: Avatar_P0
@@ -67577,18 +67550,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1120333003}
   m_CullTransparentMesh: 1
---- !u!114 &1120333008
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1120333003}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: dac1328e90ce2bf46bb15f7731687585, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PlayerAvatarHoverHighlight
 --- !u!114 &1120333009
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -69840,7 +69801,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 32
   boardIndex: -1
-  tileName: District 32
+  tileName: Su Causeway
   tileType: 1
   cornerType: 0
   zoneID: 1
@@ -78023,7 +77984,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 29
   boardIndex: -1
-  tileName: District 29
+  tileName: Prince Gong's Mansion
   tileType: 1
   cornerType: 0
   zoneID: 1
@@ -82254,7 +82215,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 11
   boardIndex: -1
-  tileName: District 11
+  tileName: Giant Wild Goose Pagoda
   tileType: 1
   cornerType: 0
   zoneID: 1
@@ -82894,7 +82855,6 @@ GameObject:
   - component: {fileID: 1355966001}
   - component: {fileID: 1355966004}
   - component: {fileID: 1355966003}
-  - component: {fileID: 1355966005}
   - component: {fileID: 1355966006}
   m_Layer: 0
   m_Name: Avatar_P1
@@ -82960,18 +82920,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1355966000}
   m_CullTransparentMesh: 1
---- !u!114 &1355966005
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1355966000}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: dac1328e90ce2bf46bb15f7731687585, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PlayerAvatarHoverHighlight
 --- !u!114 &1355966006
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -83339,7 +83287,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 21
   boardIndex: -1
-  tileName: District 21
+  tileName: Humble Administrator's Garden
   tileType: 1
   cornerType: 0
   zoneID: 1
@@ -83508,7 +83456,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 8
   boardIndex: -1
-  tileName: District 8
+  tileName: Lingyin Temple
   tileType: 1
   cornerType: 0
   zoneID: 1
@@ -91565,7 +91513,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 26
   boardIndex: -1
-  tileName: District 26
+  tileName: Ming Tombs
   tileType: 1
   cornerType: 0
   zoneID: 1
@@ -97198,7 +97146,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 39
   boardIndex: -1
-  tileName: District 39
+  tileName: Kuanzhai Alley
   tileType: 1
   cornerType: 0
   zoneID: 1
@@ -103351,7 +103299,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 34
   boardIndex: -1
-  tileName: District 34
+  tileName: Three Pools Mirroring the Moon
   tileType: 1
   cornerType: 0
   zoneID: 1
@@ -104921,7 +104869,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 17
   boardIndex: -1
-  tileName: District 17
+  tileName: Bell Tower of Xi'an
   tileType: 1
   cornerType: 0
   zoneID: 1
@@ -112918,7 +112866,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 22
   boardIndex: -1
-  tileName: District 22
+  tileName: Lingering Garden
   tileType: 1
   cornerType: 0
   zoneID: 1
@@ -113727,7 +113675,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 33
   boardIndex: -1
-  tileName: District 33
+  tileName: Leifeng Pagoda
   tileType: 1
   cornerType: 0
   zoneID: 1
@@ -121118,7 +121066,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TileData
   tileIndex: 12
   boardIndex: -1
-  tileName: District 12
+  tileName: Liuhe Pagoda
   tileType: 1
   cornerType: 0
   zoneID: 1

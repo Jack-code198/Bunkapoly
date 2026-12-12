@@ -843,7 +843,7 @@ public class NetworkGameState : NetworkBehaviour
             t.zoneID = z;
             t.colorGroup = "Zone_" + z;
         }
-        Debug.LogWarning("[NetworkGameState] Tile zone IDs were not set in the scene; applied the default 11-district layout.");
+        Debug.Log("[NetworkGameState] Tile zone IDs not set in the scene - using the default 11-district layout (normal, nothing to fix).");
     }
 
     private void RebuildTileIndexMap()
@@ -3617,7 +3617,7 @@ public class NetworkGameState : NetworkBehaviour
     private void DaySyncRpc(Quaternion sunRotation)
     {
         DayNightCycle dn = FindAnyObjectByType<DayNightCycle>();
-        if (dn != null) dn.transform.rotation = sunRotation;
+        if (dn != null) dn.SyncTo(sunRotation);   // glide to the host's time (a jump made the light flash)
     }
 
     /// <summary>Smog: every player except the one who drew the card loses sight of the board for a few turns.</summary>
