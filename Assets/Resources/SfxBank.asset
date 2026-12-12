@@ -45,6 +45,22 @@ MonoBehaviour:
     maxLength: 0.8
     randomStart: 0
     pitchJitter: 0.06
+  kneeWhoosh:
+    clips:
+    - {fileID: 8300000, guid: 846c025c229cca84eb973bc58d0cc506, type: 3}
+    volume: 1.6
+    start: 0
+    maxLength: 0.6
+    randomStart: 0
+    pitchJitter: 0.05
+  kneeHit:
+    clips:
+    - {fileID: 8300000, guid: b9e3f20b0c5adfe42817193629daa277, type: 3}
+    volume: 3
+    start: 0
+    maxLength: 1.1
+    randomStart: 0
+    pitchJitter: 0.05
   heavyHit:
     clips:
     - {fileID: 8300000, guid: b9e3f20b0c5adfe42817193629daa277, type: 3}

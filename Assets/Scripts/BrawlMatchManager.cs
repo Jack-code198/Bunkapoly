@@ -628,7 +628,7 @@ public class BrawlMatchManager : NetworkBehaviour
     private void DaySyncRpc(Quaternion sunRotation)
     {
         DayNightCycle dn = FindAnyObjectByType<DayNightCycle>();
-        if (dn != null) dn.transform.rotation = sunRotation;
+        if (dn != null) dn.SyncTo(sunRotation);   // glide to the host's time (a jump made the light flash)
     }
 
     private static float Flat(Vector3 a, Vector3 b) { a.y = 0f; b.y = 0f; return Vector3.Distance(a, b); }

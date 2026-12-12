@@ -1273,6 +1273,9 @@ MonoBehaviour:
   fullscreenToggle: {fileID: 5225744826552784655}
   autoCameraToggle: {fileID: 0}
   alwaysFollowMeToggle: {fileID: 0}
+  audioMixer: {fileID: 0}
+  bgmParam: BgmVolume
+  sfxParam: SfxVolume
 --- !u!1 &1560353235
 GameObject:
   m_ObjectHideFlags: 0

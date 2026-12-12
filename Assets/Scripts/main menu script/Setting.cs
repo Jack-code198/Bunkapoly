@@ -43,6 +43,35 @@ public class Setting : MonoBehaviour
     public static bool AutoCamera => PlayerPrefs.GetInt(AUTOCAM_KEY, 1) == 1;
     public static bool AlwaysFollowMe => PlayerPrefs.GetInt(ALWAYSFOLLOW_KEY, 0) == 1;
     private int[] fpsValues = { 30, 60, 120 };
+    private static readonly int[] FpsChoices = { 30, 60, 120 };
+
+    /// <summary>
+    /// Smooth frames: when the chosen FPS reaches the screen's refresh rate, VSync is used (every frame is shown
+    /// exactly once - no tearing, no uneven steps). A lower choice (e.g. 30) is a plain cap.
+    /// </summary>
+    public static void ApplyFrameRate(int fps)
+    {
+        double hz = Screen.currentResolution.refreshRateRatio.value;
+        if (hz < 1) hz = 60;
+        if (fps >= hz - 1)
+        {
+            QualitySettings.vSyncCount = 1;
+            Application.targetFrameRate = -1;
+        }
+        else
+        {
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = fps;
+        }
+    }
+
+    // the saved FPS choice applies from the very first scene, not only where the Settings panel exists
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    private static void ApplySavedFrameRate()
+    {
+        int i = Mathf.Clamp(PlayerPrefs.GetInt(FPS_KEY, 1), 0, FpsChoices.Length - 1);
+        ApplyFrameRate(FpsChoices[i]);
+    }
     private Vector2Int[] resolutions =
     {
         new Vector2Int(1920, 1080),
@@ -180,9 +209,8 @@ public class Setting : MonoBehaviour
 
     public void OnFpsChanged(int index)
     {
-        QualitySettings.vSyncCount = 0;
         int safeIndex = Mathf.Clamp(index, 0, fpsValues.Length - 1);
-        Application.targetFrameRate = fpsValues[safeIndex];
+        ApplyFrameRate(fpsValues[safeIndex]);
 
         PlayerPrefs.SetInt(FPS_KEY, safeIndex);
         PlayerPrefs.Save();
