@@ -588,7 +588,7 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
             if (!snowball) pc.CancelAttack();   // a punch / knee interrupts what you were doing
             if (snowball) pc.Stagger(snowballStagger, snowballStaggerMove);
             else pc.Stagger(meleeStagger, meleeStaggerMove);
-            if (!IsBot) ScreenShake.Play(snowball ? 0.2f : 0.35f, 0.15f);
+            if (!IsBot) ScreenShake.Play((snowball ? 0.2f : 0.35f) * PlayerControl.CameraMotion * 1.4f, 0.12f);   // gentler: less dizzy
         }
     }
 
@@ -663,7 +663,7 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
             pc.inputLocked = true;
             pc.enabled = false;   // stop moving the camera: the spectator camera takes over
             spectateTimer = instant ? 0f : spectateDelay;
-            if (!instant && !IsBot) ScreenShake.Play(0.6f, 0.3f);
+            if (!instant && !IsBot) ScreenShake.Play(0.6f * 0.5f, 0.25f);
         }
     }
 

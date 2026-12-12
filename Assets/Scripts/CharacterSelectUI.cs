@@ -142,7 +142,15 @@ public class CharacterSelectUI : MonoBehaviour
         if (!nm.IsListening && startLocalHostIfNone)
         {
             nm.NetworkConfig.ConnectionApproval = false;
-            nm.StartHost();
+            // an online room earlier in this session leaves the transport set to Relay: go back to a plain local host
+            var transport = nm.GetComponent<Unity.Netcode.Transports.UTP.UnityTransport>();
+            if (transport != null) transport.SetConnectionData("127.0.0.1", 7777);
+            if (!nm.StartHost())
+            {
+                Flash("Could not start the local game. Go BACK and try again.");
+                Debug.LogError("[CharacterSelect] StartHost failed. " + Diagnose());
+                yield break;
+            }
         }
 
         CharacterPicks.Begin(MatchSessionData.PlayerName);
@@ -319,7 +327,16 @@ public class CharacterSelectUI : MonoBehaviour
 
     private void OnMainButton()
     {
-        if (!HaveMe) return;
+        if (!HaveMe)
+        {
+            // not in the list yet: say so (instead of a button that does nothing) and ask again
+            NetworkManager nm = NetworkManager.Singleton;
+            if (nm == null || !nm.IsListening) { Flash("Not connected - go BACK and start again."); return; }
+            Flash("Connecting... press READY again in a moment.");
+            if (nm.IsServer && CharacterPicks.Entries.Count == 0) CharacterPicks.Begin(MatchSessionData.PlayerName);
+            CharacterPicks.Submit(MatchSessionData.PlayerName, -1, CurrentChar(), false);
+            return;
+        }
         if (!MeLocked)
         {
             if (selColor < 0) { Flash("No free colour left."); return; }

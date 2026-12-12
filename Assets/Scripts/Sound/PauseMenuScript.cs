@@ -26,6 +26,12 @@ public class PauseMenuScript : MonoBehaviour
     [Header("Audio")]
     public AudioSource bgmSource;
 
+    [Header("Mouse Sensitivity (Optional)")]
+    public Slider mouseSensitivitySlider;
+    public TextMeshProUGUI mouseSensitivityValueText;
+    public float minSensitivity = 0.2f;
+    public float maxSensitivity = 2f;
+
     [Header("Hide While Paused")]
     public GameObject[] hideWhilePaused;
 
@@ -43,6 +49,7 @@ public class PauseMenuScript : MonoBehaviour
         Show(settingPanel, false);
         Show(pauseBackground, false);
         Time.timeScale = 1f;
+        SetupMouseSensitivitySlider();
         if (addMapMenuButton) MakeMapMenuButton();
     }
 
@@ -95,10 +102,12 @@ public class PauseMenuScript : MonoBehaviour
     // Update is called once per frame
     void Update()
     {
-        //new input system
+        // new input system
         if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
         {
-            if (pauseMenuContainer != null && pauseMenuContainer.activeSelf)
+            if (settingPanel != null && settingPanel.activeSelf)
+                CloseSettings();
+            else if (pauseMenuContainer != null && pauseMenuContainer.activeSelf)
                 ResumeGame();
             else
                 OpenPause();
@@ -174,6 +183,8 @@ public class PauseMenuScript : MonoBehaviour
     {
         Show(pauseMainButton, false);
         Show(settingPanel, true);
+        SetupMouseSensitivitySlider();
+        SyncMouseSensitivitySlider();
     }
 
     public void CloseSettings()
@@ -181,6 +192,75 @@ public class PauseMenuScript : MonoBehaviour
         Show(settingPanel, false);
         Show(pauseMainButton, true);
         PlayerPrefs.Save();
+    }
+
+    private void SetupMouseSensitivitySlider()
+    {
+        if (mouseSensitivitySlider == null)
+        {
+            Transform root = settingPanel != null ? settingPanel.transform : transform;
+            foreach (Slider s in root.GetComponentsInChildren<Slider>(true))
+            {
+                if (s.name.ToLower().Contains("sens"))
+                {
+                    mouseSensitivitySlider = s;
+                    break;
+                }
+            }
+        }
+
+        if (mouseSensitivitySlider == null) return;
+
+        // Let Setting handle the slider directly if a Setting component owns it.
+        if (mouseSensitivitySlider.GetComponentInParent<Setting>(true) != null)
+        {
+            ResolveSensitivityValueText();
+            SyncMouseSensitivitySlider();
+            return;
+        }
+
+        ResolveSensitivityValueText();
+        mouseSensitivitySlider.minValue = minSensitivity;
+        mouseSensitivitySlider.maxValue = maxSensitivity;
+        mouseSensitivitySlider.wholeNumbers = false;
+        mouseSensitivitySlider.onValueChanged.RemoveAllListeners();
+        mouseSensitivitySlider.onValueChanged.AddListener(OnMouseSensitivityChanged);
+        SyncMouseSensitivitySlider();
+    }
+
+    private void ResolveSensitivityValueText()
+    {
+        if (mouseSensitivityValueText != null || mouseSensitivitySlider == null) return;
+        foreach (TextMeshProUGUI t in mouseSensitivitySlider.GetComponentsInChildren<TextMeshProUGUI>(true))
+        {
+            string lower = t.name.ToLower();
+            if (lower.Contains("value") || lower.Contains("total") || t.text.Contains("X") || t.text.Contains("x"))
+            {
+                mouseSensitivityValueText = t;
+                return;
+            }
+        }
+    }
+
+    private void SyncMouseSensitivitySlider()
+    {
+        if (mouseSensitivitySlider == null) return;
+        float clamped = Mathf.Clamp(PlayerControl.SensitivityMultiplier, minSensitivity, maxSensitivity);
+        mouseSensitivitySlider.SetValueWithoutNotify(clamped);
+        UpdateSensitivityText(clamped);
+    }
+
+    public void OnMouseSensitivityChanged(float value)
+    {
+        float clamped = Mathf.Clamp(value, minSensitivity, maxSensitivity);
+        PlayerControl.SensitivityMultiplier = clamped;
+        UpdateSensitivityText(clamped);
+    }
+
+    private void UpdateSensitivityText(float value)
+    {
+        if (mouseSensitivityValueText != null)
+            mouseSensitivityValueText.text = value.ToString("0.0") + "x";
     }
 
     public void ReturnToMainMenu()

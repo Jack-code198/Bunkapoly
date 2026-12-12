@@ -9,10 +9,13 @@ public class Setting : MonoBehaviour
     [Header("Sliders (0 - 1)")]
     public Slider sfxSlider;
     public Slider bgmSlider;
+    [Tooltip("Optional: assign a scene slider for 3D camera mouse sensitivity.")]
+    public Slider sensitivitySlider;
 
     [Header("0-100 Display Texts (Optional)")]
     public TextMeshProUGUI sfxValueText;
     public TextMeshProUGUI bgmValueText;
+    public TextMeshProUGUI sensitivityValueText;
 
     [Header("Audio Sources")]
     public AudioSource bgmAudioSource;
@@ -43,35 +46,6 @@ public class Setting : MonoBehaviour
     public static bool AutoCamera => PlayerPrefs.GetInt(AUTOCAM_KEY, 1) == 1;
     public static bool AlwaysFollowMe => PlayerPrefs.GetInt(ALWAYSFOLLOW_KEY, 0) == 1;
     private int[] fpsValues = { 30, 60, 120 };
-    private static readonly int[] FpsChoices = { 30, 60, 120 };
-
-    /// <summary>
-    /// Smooth frames: when the chosen FPS reaches the screen's refresh rate, VSync is used (every frame is shown
-    /// exactly once - no tearing, no uneven steps). A lower choice (e.g. 30) is a plain cap.
-    /// </summary>
-    public static void ApplyFrameRate(int fps)
-    {
-        double hz = Screen.currentResolution.refreshRateRatio.value;
-        if (hz < 1) hz = 60;
-        if (fps >= hz - 1)
-        {
-            QualitySettings.vSyncCount = 1;
-            Application.targetFrameRate = -1;
-        }
-        else
-        {
-            QualitySettings.vSyncCount = 0;
-            Application.targetFrameRate = fps;
-        }
-    }
-
-    // the saved FPS choice applies from the very first scene, not only where the Settings panel exists
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-    private static void ApplySavedFrameRate()
-    {
-        int i = Mathf.Clamp(PlayerPrefs.GetInt(FPS_KEY, 1), 0, FpsChoices.Length - 1);
-        ApplyFrameRate(FpsChoices[i]);
-    }
     private Vector2Int[] resolutions =
     {
         new Vector2Int(1920, 1080),
@@ -81,6 +55,7 @@ public class Setting : MonoBehaviour
 
     void Start()
     {
+        SetupSensitivitySlider();
         InitDropdowns();
 
         float savedSfx = PlayerPrefs.GetFloat(SFX_KEY, 1f);
@@ -188,7 +163,7 @@ public class Setting : MonoBehaviour
 
         if (sfxValueText != null)
             sfxValueText.text = Mathf.RoundToInt(value * 100f).ToString();
-        
+
         ApplyMixerVolume(sfxParam, value);
         PlayerPrefs.SetFloat(SFX_KEY, value);
         PlayerPrefs.Save();
@@ -207,10 +182,63 @@ public class Setting : MonoBehaviour
         PlayerPrefs.Save();
     }
 
+    private void SetupSensitivitySlider()
+    {
+        if (sensitivitySlider == null)
+        {
+            foreach (Slider s in GetComponentsInChildren<Slider>(true))
+            {
+                if (s == sfxSlider || s == bgmSlider) continue;
+                if (s.name.ToLower().Contains("sens"))
+                {
+                    sensitivitySlider = s;
+                    break;
+                }
+            }
+        }
+
+        if (sensitivitySlider == null) return;
+
+        if (sensitivityValueText == null)
+        {
+            foreach (TextMeshProUGUI t in sensitivitySlider.GetComponentsInChildren<TextMeshProUGUI>(true))
+            {
+                string lower = t.name.ToLower();
+                if (lower.Contains("value") || lower.Contains("total") || t.text.Contains("X") || t.text.Contains("x"))
+                {
+                    sensitivityValueText = t;
+                    break;
+                }
+            }
+        }
+
+        sensitivitySlider.minValue = 0.2f;
+        sensitivitySlider.maxValue = 2f;
+        sensitivitySlider.wholeNumbers = false;
+
+        float current = Mathf.Clamp(PlayerControl.SensitivityMultiplier, sensitivitySlider.minValue, sensitivitySlider.maxValue);
+        sensitivitySlider.SetValueWithoutNotify(current);
+        UpdateSensitivityText(current);
+
+        sensitivitySlider.onValueChanged.RemoveAllListeners();
+        sensitivitySlider.onValueChanged.AddListener(v =>
+        {
+            PlayerControl.SensitivityMultiplier = v;
+            UpdateSensitivityText(v);
+        });
+    }
+
+    private void UpdateSensitivityText(float value)
+    {
+        if (sensitivityValueText != null)
+            sensitivityValueText.text = value.ToString("0.0") + "x";
+    }
+
     public void OnFpsChanged(int index)
     {
+        QualitySettings.vSyncCount = 0;
         int safeIndex = Mathf.Clamp(index, 0, fpsValues.Length - 1);
-        ApplyFrameRate(fpsValues[safeIndex]);
+        Application.targetFrameRate = fpsValues[safeIndex];
 
         PlayerPrefs.SetInt(FPS_KEY, safeIndex);
         PlayerPrefs.Save();
@@ -238,6 +266,7 @@ public class Setting : MonoBehaviour
         PlayerPrefs.SetInt(FULLSCREEN_KEY, isFullscreen ? 1 : 0);
         PlayerPrefs.Save();
     }
+
     public void OnAutoCameraChanged(bool isOn)
     {
         PlayerPrefs.SetInt(AUTOCAM_KEY, isOn ? 1 : 0);
