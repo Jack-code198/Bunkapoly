@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using UnityEngine.Audio;
 
 public class Setting : MonoBehaviour
 {
@@ -25,6 +26,11 @@ public class Setting : MonoBehaviour
     [Header("Camera (Optional)")]
     public Toggle autoCameraToggle;
     public Toggle alwaysFollowMeToggle;
+
+    [Header("Audio Mixer (Cross-Scene)")]
+    public AudioMixer audioMixer;
+    public string bgmParam = "BgmVolume";
+    public string sfxParam = "SfxVolume";
 
     private const string SFX_KEY = "SFXVolume";
     private const string BGM_KEY = "BGMVolume";
@@ -153,7 +159,8 @@ public class Setting : MonoBehaviour
 
         if (sfxValueText != null)
             sfxValueText.text = Mathf.RoundToInt(value * 100f).ToString();
-
+        
+        ApplyMixerVolume(sfxParam, value);
         PlayerPrefs.SetFloat(SFX_KEY, value);
         PlayerPrefs.Save();
     }
@@ -166,6 +173,7 @@ public class Setting : MonoBehaviour
         if (bgmValueText != null)
             bgmValueText.text = Mathf.RoundToInt(value * 100f).ToString();
 
+        ApplyMixerVolume(bgmParam, value);
         PlayerPrefs.SetFloat(BGM_KEY, value);
         PlayerPrefs.Save();
     }
@@ -223,5 +231,13 @@ public class Setting : MonoBehaviour
             if (autoCameraToggle != null && autoCameraToggle.isOn) autoCameraToggle.SetIsOnWithoutNotify(false);
         }
         PlayerPrefs.Save();
+    }
+
+    private void ApplyMixerVolume(string param, float linear01)
+    {
+        if (audioMixer == null || string.IsNullOrEmpty(param)) return;
+        float clamped = Mathf.Clamp(linear01, 0.0001f, 1f);
+        float dB = Mathf.Log10(clamped) * 20f; // 1 -> 0dB, 0.5 -> ~-6dB, 0.0001 -> -80dB
+        audioMixer.SetFloat(param, dB);
     }
 }
