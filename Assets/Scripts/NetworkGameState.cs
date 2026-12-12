@@ -392,7 +392,7 @@ public class NetworkGameState : NetworkBehaviour
     {
         if (NetworkManager == null) return;
         if (clientId != NetworkManager.LocalClientId && clientId != NetworkManager.ServerClientId) return;
-        if (Time.realtimeSinceStartup - lastLeaveTime < 1f) return; // I left on purpose
+        if (LeavingNow) return; // I left on purpose
         if (HostMigrationManager.Migrating) return;
 
         // Somebody else takes over as host and the match continues from the last replicated state.
@@ -637,7 +637,12 @@ public class NetworkGameState : NetworkBehaviour
     public void RequestCancelOffer(int offerId) => CancelTradeRpc(offerId);
 
     private static float lastLeaveTime = -10f;
-    public static bool LeavingNow => Time.realtimeSinceStartup - lastLeaveTime < 1f;
+    /// <summary>True for 1 s after leaving on purpose. (A time from an earlier Play session - the clock restarted - never counts.)</summary>
+    public static bool LeavingNow { get { float d = Time.realtimeSinceStartup - lastLeaveTime; return d >= 0f && d < 1f; } }
+
+    // Enter Play Mode without domain reload keeps statics between Play sessions: start clean every time
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetLeaveTimer() { lastLeaveTime = -10f; }
 
     /// <summary>Menu exit that ignores the "already leaving" guard (used when a migration failed).</summary>
     public static void ForceLeaveToMenu(string menuSceneName)
@@ -648,7 +653,7 @@ public class NetworkGameState : NetworkBehaviour
 
     public static void LeaveMatchToMenu(string menuSceneName)
     {
-        if (Time.realtimeSinceStartup - lastLeaveTime < 1f) return; // already leaving
+        if (LeavingNow) return; // already leaving
         lastLeaveTime = Time.realtimeSinceStartup;
         HostMigrationManager.NotifyLeavingMatch();   // lobby: leave (host with others still playing: they will elect a new host)
         LastSnapshot = null;
