@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: 3389e698484144bba1ccbef6095afb3f
+guid: a544b3a6eaf0a1b40b87601ce5e99348
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: -1422280624129278213
-    second: IDK_1920x1080_0
+      213: -4435646543923640498
+    second: IDK_STUDIO_Transparent_1920x1080_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -46,7 +46,7 @@ TextureImporter:
   nPOTScale: 0
   lightmap: 0
   compressionQuality: 50
-  spriteMode: 1
+  spriteMode: 2
   spriteExtrude: 1
   spriteMeshType: 1
   alignment: 0
@@ -102,7 +102,7 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: IDK_1920x1080_0
+      name: IDK_STUDIO_Transparent_1920x1080_0
       rect:
         serializedVersion: 2
         x: 0
@@ -117,8 +117,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: bfe7ad3de4b034ce0800000000000000
-      internalID: -1422280624129278213
+      spriteID: e470e3828fa6172c0800000000000000
+      internalID: -4435646543923640498
       vertices: []
       indices: 
       edges: []
@@ -127,7 +127,7 @@ TextureImporter:
     customData: 
     physicsShape: []
     bones: []
-    spriteID: 5e97eb03825dee720800000000000000
+    spriteID: 
     internalID: 0
     vertices: []
     indices: 
@@ -137,7 +137,7 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      IDK_1920x1080_0: -1422280624129278213
+      IDK_STUDIO_Transparent_1920x1080_0: -4435646543923640498
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 
