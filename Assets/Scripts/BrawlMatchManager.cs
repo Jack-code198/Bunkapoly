@@ -1,11 +1,12 @@
 using System.Collections.Generic;
 using Unity.Collections;
+using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Runs one multiplayer brawl round (共斗模式) in the 3D scene: last player standing wins.
+/// Runs one multiplayer brawl round in the 3D scene: last player standing wins.
 /// Host: when everybody has loaded the scene, spawns one BrawlPlayer per connected player (with the character they picked),
 /// counts down 3-2-1, lets them fight, and declares the winner when only one is left.
 /// Everyone: shows the countdown, players left, the winner and a "Back to Map Menu" button.
@@ -112,6 +113,9 @@ public class BrawlMatchManager : NetworkBehaviour
     [Range(0f, 1f)] public float weatherOnStartChance = 0.75f;
     [Tooltip("Width of the area where it rains / snows (metres). 0 = from the snow pile area.")]
     public float weatherAreaSize = 0f;
+
+    [Tooltip("Seconds to wait after the players are spawned (and the frame rate is smooth) before the 3-2-1 starts, so loading hitches do not eat the countdown and its sound.")]
+    public float countdownSettleSeconds = 1.5f;
 
     /// <summary>Not connected (Training mode, or Play pressed in this scene): show the training guide.</summary>
     private void Start()
@@ -321,6 +325,9 @@ public class BrawlMatchManager : NetworkBehaviour
 
     private void OnPhaseChanged(int a, int b)
     {
+        Debug.Log($"[Brawl] phase {(Phase)a} -> {(Phase)b} | server={IsServer} countdownSeconds={countdownSeconds} paused={PauseMenuScript.Paused} hideHud={BrawlPlayer.HideHud}");
+        if (b == (int)Phase.Countdown)
+            Debug.Log("[Brawl] countdown clip: bank=" + (Sfx.B != null) + " hasClip=" + (Sfx.B != null && Sfx.B.countdown.clips.Length > 0));
         if (b == (int)Phase.Countdown) StartCoroutine(CountdownSound());
         if (b == (int)Phase.Fighting) Sfx.UiLater(Sfx.B?.fightBell, 0.05f);
         if (b == (int)Phase.Fighting) fightStartedAt = Now;
@@ -345,6 +352,7 @@ public class BrawlMatchManager : NetworkBehaviour
     {
         yield return null;   // phaseEndTime arrives with the phase
         double left = phaseEndTime.Value - Now;
+        Debug.Log($"[Brawl] CountdownSound left={left:F2} delay={(left - 3.0):F2}");
         float delay = (float)(left - 3.0);
         if (delay < -0.5f) yield break;   // joined late
         Sfx.UiLater(Sfx.B?.countdown, Mathf.Max(0f, delay));
@@ -443,6 +451,7 @@ public class BrawlMatchManager : NetworkBehaviour
 
     private void ServerSpawnPlayers()
     {
+        Debug.Log("[Brawl] ServerSpawnPlayers START");
         if (spawnedPlayers) return;
         spawnedPlayers = true;
         if (brawlPlayerPrefab == null) { Debug.LogError("[Brawl] No BrawlPlayer prefab set on " + name + ". Run Bunkapoly > Setup Brawl Mode In This Scene."); return; }
@@ -505,12 +514,26 @@ public class BrawlMatchManager : NetworkBehaviour
             if (bp != null) bp.ServerInit(botName, botModel, color, true);
             go.GetComponent<NetworkObject>().Spawn(true);
         }
-
+        Debug.Log("[Brawl] ServerSpawnPlayers DONE");
         rematchRoster = null;   // used up
         startedWith.Value = total;
+        StartCoroutine(ServerStartCountdownWhenSettled());
+        Debug.Log("[Brawl] Spawned " + ids.Count + " players + " + bots + " bots, countdown started.");
+    }
+
+    private System.Collections.IEnumerator ServerStartCountdownWhenSettled()
+    {
+        float start = Time.unscaledTime;
+        int smooth = 0;
+        while (true)
+        {
+            yield return null;
+            smooth = Time.unscaledDeltaTime < 0.06f ? smooth + 1 : 0; 
+            float el = Time.unscaledTime - start;  
+            if ((el >= countdownSettleSeconds && smooth >= 8) || el > 6f) break;   
+        }
         phaseEndTime.Value = Now + countdownSeconds + 0.5f;
         phase.Value = (int)Phase.Countdown;
-        Debug.Log("[Brawl] Spawned " + ids.Count + " players + " + bots + " bots, countdown started.");
     }
 
     private void SpawnPose(int i, int count, out Vector3 pos, out Quaternion rot)
@@ -1134,7 +1157,7 @@ public class BrawlMatchManager : NetworkBehaviour
                 Shadow(new Rect(0, h * 0.15f, w, 50), "Waiting for players...", mid, Color.white);
                 break;
             case Phase.Countdown:
-                int n = Mathf.Max(1, Mathf.CeilToInt((float)(phaseEndTime.Value - Now)));
+                int n = Mathf.Clamp(Mathf.CeilToInt((float)(phaseEndTime.Value - Now)), 1, Mathf.CeilToInt(countdownSeconds));
                 Shadow(new Rect(0, h * 0.3f, w, 140), n.ToString(), huge, new Color(1f, 0.9f, 0.4f));
                 Shadow(new Rect(0, h * 0.3f + 130, w, 50), "Last one standing wins!", mid, Color.white);
                 break;

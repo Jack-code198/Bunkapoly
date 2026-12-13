@@ -43031,7 +43031,7 @@ MonoBehaviour:
   fullscreenToggle: {fileID: 1123379022}
   autoCameraToggle: {fileID: 305705038}
   alwaysFollowMeToggle: {fileID: 0}
-  audioMixer: {fileID: 0}
+  audioMixer: {fileID: 24100000, guid: 1af1f1b3ae176cd458291656cfbf19d8, type: 2}
   bgmParam: BgmVolume
   sfxParam: SfxVolume
 --- !u!1 &709939824
@@ -69334,6 +69334,14 @@ PrefabInstance:
       propertyPath: m_fontSizeBase
       value: 200
       objectReference: {fileID: 0}
+    - target: {fileID: 537955201569476521, guid: 202ce7f8a65581944b6a8c3aa6d1d7da, type: 3}
+      propertyPath: OutputAudioMixerGroup
+      value: 
+      objectReference: {fileID: 4553634339634941296, guid: 1af1f1b3ae176cd458291656cfbf19d8, type: 2}
+    - target: {fileID: 821570167892575373, guid: 202ce7f8a65581944b6a8c3aa6d1d7da, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: -450
+      objectReference: {fileID: 0}
     - target: {fileID: 2136359434981325393, guid: 202ce7f8a65581944b6a8c3aa6d1d7da, type: 3}
       propertyPath: m_fontAsset
       value: 
@@ -69341,9 +69349,6 @@ PrefabInstance:
     - target: {fileID: 2136359434981325393, guid: 202ce7f8a65581944b6a8c3aa6d1d7da, type: 3}
       propertyPath: m_hasFontAssetChanged
       value: 1
-    - target: {fileID: 821570167892575373, guid: 202ce7f8a65581944b6a8c3aa6d1d7da, type: 3}
-      propertyPath: m_AnchoredPosition.y
-      value: -450
       objectReference: {fileID: 0}
     - target: {fileID: 2278657561462594264, guid: 202ce7f8a65581944b6a8c3aa6d1d7da, type: 3}
       propertyPath: m_Pivot.x
@@ -69465,6 +69470,14 @@ PrefabInstance:
       propertyPath: m_IsActive
       value: 1
       objectReference: {fileID: 0}
+    - target: {fileID: 5422478754131972475, guid: 202ce7f8a65581944b6a8c3aa6d1d7da, type: 3}
+      propertyPath: m_Delegates.Array.data[0].callback.m_PersistentCalls.m_Calls.Array.data[0].m_Target
+      value: 
+      objectReference: {fileID: 1545172912}
+    - target: {fileID: 5422478754131972475, guid: 202ce7f8a65581944b6a8c3aa6d1d7da, type: 3}
+      propertyPath: m_Delegates.Array.data[0].callback.m_PersistentCalls.m_Calls.Array.data[0].m_MethodName
+      value: PlayOneShot
+      objectReference: {fileID: 0}
     - target: {fileID: 5686866460937059219, guid: 202ce7f8a65581944b6a8c3aa6d1d7da, type: 3}
       propertyPath: m_Name
       value: BGMTotal
@@ -69484,6 +69497,7 @@ PrefabInstance:
     - target: {fileID: 6281616242646629840, guid: 202ce7f8a65581944b6a8c3aa6d1d7da, type: 3}
       propertyPath: m_hasFontAssetChanged
       value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 6337062279552047857, guid: 202ce7f8a65581944b6a8c3aa6d1d7da, type: 3}
       propertyPath: m_AnchoredPosition.x
       value: -108.5
@@ -69519,6 +69533,7 @@ PrefabInstance:
     - target: {fileID: 8110893477618841646, guid: 202ce7f8a65581944b6a8c3aa6d1d7da, type: 3}
       propertyPath: m_hasFontAssetChanged
       value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 8814417370688052359, guid: 202ce7f8a65581944b6a8c3aa6d1d7da, type: 3}
       propertyPath: m_AnchoredPosition.y
       value: -580
@@ -95862,7 +95877,7 @@ AudioSource:
   m_GameObject: {fileID: 1545172911}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 9007970327051968503, guid: 1af1f1b3ae176cd458291656cfbf19d8, type: 2}
+  OutputAudioMixerGroup: {fileID: 4553634339634941296, guid: 1af1f1b3ae176cd458291656cfbf19d8, type: 2}
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 0}
   m_PlayOnAwake: 1
@@ -103870,7 +103885,7 @@ AudioSource:
   m_GameObject: {fileID: 1658562858}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
+  OutputAudioMixerGroup: {fileID: 4553634339634941296, guid: 1af1f1b3ae176cd458291656cfbf19d8, type: 2}
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 0}
   m_PlayOnAwake: 1
@@ -135779,6 +135794,7 @@ MonoBehaviour:
   hardArenaLimit: 1
   weatherOnStartChance: 0.75
   weatherAreaSize: 0
+  countdownSettleSeconds: 1.5
 --- !u!21 &2122225745
 Material:
   serializedVersion: 8
@@ -137921,7 +137937,7 @@ AudioSource:
   m_GameObject: {fileID: 2798611309144756963}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
+  OutputAudioMixerGroup: {fileID: 4553634339634941296, guid: 1af1f1b3ae176cd458291656cfbf19d8, type: 2}
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 0}
   m_PlayOnAwake: 0
@@ -160268,7 +160284,7 @@ AudioSource:
   m_GameObject: {fileID: 4157954773496046696}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
+  OutputAudioMixerGroup: {fileID: 4553634339634941296, guid: 1af1f1b3ae176cd458291656cfbf19d8, type: 2}
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 0}
   m_PlayOnAwake: 1
@@ -161473,7 +161489,7 @@ AudioSource:
   m_GameObject: {fileID: 2877160628151988789}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
+  OutputAudioMixerGroup: {fileID: 4553634339634941296, guid: 1af1f1b3ae176cd458291656cfbf19d8, type: 2}
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 0}
   m_PlayOnAwake: 0

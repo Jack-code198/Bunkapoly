@@ -35166,7 +35166,7 @@ MonoBehaviour:
   fullscreenToggle: {fileID: 1123379022}
   autoCameraToggle: {fileID: 305705038}
   alwaysFollowMeToggle: {fileID: 0}
-  audioMixer: {fileID: 0}
+  audioMixer: {fileID: 24100000, guid: 1af1f1b3ae176cd458291656cfbf19d8, type: 2}
   bgmParam: BgmVolume
   sfxParam: SfxVolume
 --- !u!1 &709939824
@@ -73553,6 +73553,7 @@ MonoBehaviour:
   hardArenaLimit: 1
   weatherOnStartChance: 0.75
   weatherAreaSize: 0
+  countdownSettleSeconds: 1.5
 --- !u!1 &2133897714
 GameObject:
   m_ObjectHideFlags: 0
