@@ -77,4 +77,9 @@ Netcode for GameObjects · Unity Relay & Lobby
 TextMesh Pro · Blender
 
 
+<color=#FFD966><b>SPECIAL THANKS</b></color>
+
+<size=85%>A heartfelt thank you to my teammates for all the late nights, dedication and hard work, and to our friends for the endless support and encouragement. This game wouldn't exist without you.</size>
+
+
 <size=130%><color=#FFD966><b>Thank you for playing!</b></color></size>

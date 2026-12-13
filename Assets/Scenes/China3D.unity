@@ -311,7 +311,10 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: d799e231ce53656418b7a6c9b7b92a2c, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1507211190}
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: d799e231ce53656418b7a6c9b7b92a2c, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1028673657}
   m_SourcePrefab: {fileID: 100100000, guid: d799e231ce53656418b7a6c9b7b92a2c, type: 3}
 --- !u!4 &13642574 stripped
 Transform:
@@ -4402,7 +4405,10 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: d799e231ce53656418b7a6c9b7b92a2c, type: 3}
       insertIndex: -1
       addedObject: {fileID: 938498689}
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: d799e231ce53656418b7a6c9b7b92a2c, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1785162974}
   m_SourcePrefab: {fileID: 100100000, guid: d799e231ce53656418b7a6c9b7b92a2c, type: 3}
 --- !u!4 &85133928 stripped
 Transform:
@@ -12266,6 +12272,11 @@ MonoBehaviour:
   maxAngleZ: 0.8
   swaySpeed: 1.2
   phaseOffset: 0
+--- !u!1 &325961119 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: d799e231ce53656418b7a6c9b7b92a2c, type: 3}
+  m_PrefabInstance: {fileID: 1729941091}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &330585543
 GameObject:
   m_ObjectHideFlags: 0
@@ -39172,7 +39183,10 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: d799e231ce53656418b7a6c9b7b92a2c, type: 3}
       insertIndex: -1
       addedObject: {fileID: 609905918}
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: d799e231ce53656418b7a6c9b7b92a2c, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1259198933}
   m_SourcePrefab: {fileID: 100100000, guid: d799e231ce53656418b7a6c9b7b92a2c, type: 3}
 --- !u!4 &792056873 stripped
 Transform:
@@ -44681,6 +44695,35 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1022277039}
   m_CullTransparentMesh: 1
+--- !u!1 &1028673656 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: d799e231ce53656418b7a6c9b7b92a2c, type: 3}
+  m_PrefabInstance: {fileID: 13642573}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1028673657
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1028673656}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 724a44658cc495742b40ff0b310fc964, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::StatueSummitAchievement
+  achievementId: hidden_statue_summit
+  title: Top of the World
+  description: You climbed all the way to the top of a statue.
+  requiredSites: 0
+  onUnlocked:
+    m_PersistentCalls:
+      m_Calls: []
+  heightFraction: 0.4
+  holdSeconds: 0.2
+  unlockSound: {fileID: 8300000, guid: f867c1ca79afdab43b943aece0421b49, type: 3}
+  unlockVolume: 1
+  bannerSeconds: 4.5
 --- !u!1 &1036154916
 GameObject:
   m_ObjectHideFlags: 0
@@ -50672,6 +50715,35 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: -5569092276399131593, guid: 09584fe016f3f8d45808cf26b948e675, type: 3}
+--- !u!1 &1259198932 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: d799e231ce53656418b7a6c9b7b92a2c, type: 3}
+  m_PrefabInstance: {fileID: 792056872}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1259198933
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1259198932}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 724a44658cc495742b40ff0b310fc964, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::StatueSummitAchievement
+  achievementId: hidden_statue_summit
+  title: Top of the World
+  description: You climbed all the way to the top of a statue.
+  requiredSites: 0
+  onUnlocked:
+    m_PersistentCalls:
+      m_Calls: []
+  heightFraction: 0.4
+  holdSeconds: 0.2
+  unlockSound: {fileID: 8300000, guid: f867c1ca79afdab43b943aece0421b49, type: 3}
+  unlockVolume: 1
+  bannerSeconds: 4.5
 --- !u!4 &1271677560 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 4922448999765430, guid: fe15cb324897eaf4b92ecd6fab0f2250, type: 3}
@@ -66203,13 +66275,40 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: d799e231ce53656418b7a6c9b7b92a2c, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1452727693}
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: d799e231ce53656418b7a6c9b7b92a2c, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1729941093}
   m_SourcePrefab: {fileID: 100100000, guid: d799e231ce53656418b7a6c9b7b92a2c, type: 3}
 --- !u!4 &1729941092 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: d799e231ce53656418b7a6c9b7b92a2c, type: 3}
   m_PrefabInstance: {fileID: 1729941091}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &1729941093
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 325961119}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 724a44658cc495742b40ff0b310fc964, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::StatueSummitAchievement
+  achievementId: hidden_statue_summit
+  title: Top of the World
+  description: You climbed all the way to the top of a statue.
+  requiredSites: 0
+  onUnlocked:
+    m_PersistentCalls:
+      m_Calls: []
+  heightFraction: 0.4
+  holdSeconds: 0.2
+  unlockSound: {fileID: 8300000, guid: f867c1ca79afdab43b943aece0421b49, type: 3}
+  unlockVolume: 1
+  bannerSeconds: 4.5
 --- !u!1 &1739302413
 GameObject:
   m_ObjectHideFlags: 0
@@ -67115,6 +67214,35 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 9f28b902315f9494c95f14349e98888e, type: 3}
+--- !u!1 &1785162973 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: d799e231ce53656418b7a6c9b7b92a2c, type: 3}
+  m_PrefabInstance: {fileID: 85133927}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1785162974
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1785162973}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 724a44658cc495742b40ff0b310fc964, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::StatueSummitAchievement
+  achievementId: hidden_statue_summit
+  title: Top of the World
+  description: You climbed all the way to the top of a statue.
+  requiredSites: 0
+  onUnlocked:
+    m_PersistentCalls:
+      m_Calls: []
+  heightFraction: 0.4
+  holdSeconds: 0.2
+  unlockSound: {fileID: 8300000, guid: f867c1ca79afdab43b943aece0421b49, type: 3}
+  unlockVolume: 1
+  bannerSeconds: 4.5
 --- !u!1 &1785588945
 GameObject:
   m_ObjectHideFlags: 0

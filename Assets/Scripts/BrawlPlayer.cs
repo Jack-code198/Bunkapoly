@@ -879,12 +879,26 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
         if (!Alive.Value && spectateTimer <= 0f)
         {
             string msg = freeCam
-                ? "You were knocked out - ghost camera  (WASD move, mouse look, Space/E up, Ctrl/Q down, Shift fast, wheel speed, Tab: follow)"
-                : "You were knocked out - watching " + (spectateTarget != null && spectateTarget != this ? spectateTarget.DisplayName : "-") + "  (click: next player, Tab: free camera)";
+                ? "You were knocked out - ghost camera\n(WASD move, mouse look, Space/E up, Ctrl/Q down, Shift fast, wheel speed, Tab: follow)"
+                : "You were knocked out - watching " + (spectateTarget != null && spectateTarget != this ? spectateTarget.DisplayName : "-") +
+                "\n(click: next player, Tab: free camera)";
+
+            GUIStyle style = new GUIStyle(bigStyle)
+            {
+                wordWrap = true,
+                alignment = TextAnchor.UpperCenter
+            };
+
+            float marginX = 40f;
+            float width = Screen.width - marginX * 2f;
+            float x = marginX;
+            float y = Screen.height * 0.72f;
+            float height = 64f;
+
             GUI.color = new Color(0, 0, 0, 0.7f);
-            GUI.Label(new Rect(2, Screen.height * 0.82f + 2, Screen.width, 40), msg, bigStyle);
+            GUI.Label(new Rect(x + 2f, y + 2f, width, height), msg, style);
             GUI.color = new Color(1f, 0.8f, 0.6f);
-            GUI.Label(new Rect(0, Screen.height * 0.82f, Screen.width, 40), msg, bigStyle);
+            GUI.Label(new Rect(x, y, width, height), msg, style);
             GUI.color = Color.white;
         }
     }

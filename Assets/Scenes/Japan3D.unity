@@ -16235,6 +16235,11 @@ Material:
     - _Color: {r: 0.29999995, g: 0.29999995, b: 0.29999995, a: 0.5}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
+--- !u!1 &253526957 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: ae4c42ba7b3b0184a97d52397e2989db, type: 3}
+  m_PrefabInstance: {fileID: 981051652}
+  m_PrefabAsset: {fileID: 0}
 --- !u!21 &254296456
 Material:
   serializedVersion: 8
@@ -27166,7 +27171,10 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: 93b7602e834d37b4b99754dbd0674742, type: 3}
       insertIndex: 0
       addedObject: {fileID: 590572777}
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 93b7602e834d37b4b99754dbd0674742, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 810448784}
   m_SourcePrefab: {fileID: 100100000, guid: 93b7602e834d37b4b99754dbd0674742, type: 3}
 --- !u!4 &523687097 stripped
 Transform:
@@ -30115,7 +30123,10 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: 5a5d167f4abafc940b2e1fcbe14c74ba, type: 3}
       insertIndex: 0
       addedObject: {fileID: 1869158428}
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 5a5d167f4abafc940b2e1fcbe14c74ba, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1760668909}
   m_SourcePrefab: {fileID: 100100000, guid: 5a5d167f4abafc940b2e1fcbe14c74ba, type: 3}
 --- !u!4 &529009129 stripped
 Transform:
@@ -32784,6 +32795,10 @@ PrefabInstance:
     - target: {fileID: 357991093217986809, guid: cabbef598ee32a84c9e956a8c8615184, type: 3}
       propertyPath: m_Name
       value: MicroAVL Light (3)
+      objectReference: {fileID: 0}
+    - target: {fileID: 3565315533467944792, guid: cabbef598ee32a84c9e956a8c8615184, type: 3}
+      propertyPath: m_CastShadows
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 6107952770416351046, guid: cabbef598ee32a84c9e956a8c8615184, type: 3}
       propertyPath: m_LocalScale.x
@@ -42018,6 +42033,11 @@ Transform:
   m_Children: []
   m_Father: {fileID: 2121524100}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &688750746 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: fb043428ccc55c54db78ca374bd73a18, type: 3}
+  m_PrefabInstance: {fileID: 1424464530}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &692643906
 GameObject:
   m_ObjectHideFlags: 0
@@ -51850,6 +51870,35 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 809708564}
   m_Mesh: {fileID: 10210, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &810448783 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 93b7602e834d37b4b99754dbd0674742, type: 3}
+  m_PrefabInstance: {fileID: 523687096}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &810448784
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 810448783}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 724a44658cc495742b40ff0b310fc964, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::StatueSummitAchievement
+  achievementId: hidden_statue_summit
+  title: Top of the World
+  description: You climbed all the way to the top of a statue.
+  requiredSites: 0
+  onUnlocked:
+    m_PersistentCalls:
+      m_Calls: []
+  heightFraction: 0.4
+  holdSeconds: 0.2
+  unlockSound: {fileID: 8300000, guid: f867c1ca79afdab43b943aece0421b49, type: 3}
+  unlockVolume: 1
+  bannerSeconds: 4.5
 --- !u!1001 &811110755
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -63401,13 +63450,40 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: ae4c42ba7b3b0184a97d52397e2989db, type: 3}
       insertIndex: 0
       addedObject: {fileID: 1651717103}
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: ae4c42ba7b3b0184a97d52397e2989db, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 981051654}
   m_SourcePrefab: {fileID: 100100000, guid: ae4c42ba7b3b0184a97d52397e2989db, type: 3}
 --- !u!4 &981051653 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: ae4c42ba7b3b0184a97d52397e2989db, type: 3}
   m_PrefabInstance: {fileID: 981051652}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &981051654
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 253526957}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 724a44658cc495742b40ff0b310fc964, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::StatueSummitAchievement
+  achievementId: hidden_statue_summit
+  title: Top of the World
+  description: You climbed all the way to the top of a statue.
+  requiredSites: 0
+  onUnlocked:
+    m_PersistentCalls:
+      m_Calls: []
+  heightFraction: 0.4
+  holdSeconds: 0.2
+  unlockSound: {fileID: 8300000, guid: f867c1ca79afdab43b943aece0421b49, type: 3}
+  unlockVolume: 1
+  bannerSeconds: 4.5
 --- !u!1 &983029400
 GameObject:
   m_ObjectHideFlags: 0
@@ -88214,13 +88290,40 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: fb043428ccc55c54db78ca374bd73a18, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1764270623}
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: fb043428ccc55c54db78ca374bd73a18, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1424464532}
   m_SourcePrefab: {fileID: 100100000, guid: fb043428ccc55c54db78ca374bd73a18, type: 3}
 --- !u!4 &1424464531 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: fb043428ccc55c54db78ca374bd73a18, type: 3}
   m_PrefabInstance: {fileID: 1424464530}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &1424464532
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 688750746}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 724a44658cc495742b40ff0b310fc964, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::StatueSummitAchievement
+  achievementId: hidden_statue_summit
+  title: Top of the World
+  description: You climbed all the way to the top of a statue.
+  requiredSites: 0
+  onUnlocked:
+    m_PersistentCalls:
+      m_Calls: []
+  heightFraction: 0.4
+  holdSeconds: 0.2
+  unlockSound: {fileID: 8300000, guid: f867c1ca79afdab43b943aece0421b49, type: 3}
+  unlockVolume: 1
+  bannerSeconds: 4.5
 --- !u!1 &1427122797
 GameObject:
   m_ObjectHideFlags: 0
@@ -101076,6 +101179,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: MicroAVL Light (2)
       objectReference: {fileID: 0}
+    - target: {fileID: 3565315533467944792, guid: cabbef598ee32a84c9e956a8c8615184, type: 3}
+      propertyPath: m_CastShadows
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 6107952770416351046, guid: cabbef598ee32a84c9e956a8c8615184, type: 3}
       propertyPath: m_LocalScale.x
       value: 0.23437503
@@ -110908,6 +111015,35 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1760379840}
   m_CullTransparentMesh: 1
+--- !u!1 &1760668908 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 5a5d167f4abafc940b2e1fcbe14c74ba, type: 3}
+  m_PrefabInstance: {fileID: 529009128}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1760668909
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1760668908}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 724a44658cc495742b40ff0b310fc964, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::StatueSummitAchievement
+  achievementId: hidden_statue_summit
+  title: Top of the World
+  description: You climbed all the way to the top of a statue.
+  requiredSites: 0
+  onUnlocked:
+    m_PersistentCalls:
+      m_Calls: []
+  heightFraction: 0.4
+  holdSeconds: 0.2
+  unlockSound: {fileID: 8300000, guid: f867c1ca79afdab43b943aece0421b49, type: 3}
+  unlockVolume: 1
+  bannerSeconds: 4.5
 --- !u!1001 &1764270622
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -110919,6 +111055,10 @@ PrefabInstance:
     - target: {fileID: 357991093217986809, guid: cabbef598ee32a84c9e956a8c8615184, type: 3}
       propertyPath: m_Name
       value: MicroAVL Light (1)
+      objectReference: {fileID: 0}
+    - target: {fileID: 3565315533467944792, guid: cabbef598ee32a84c9e956a8c8615184, type: 3}
+      propertyPath: m_CastShadows
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 6107952770416351046, guid: cabbef598ee32a84c9e956a8c8615184, type: 3}
       propertyPath: m_LocalScale.x
@@ -117436,6 +117576,10 @@ PrefabInstance:
     - target: {fileID: 357991093217986809, guid: cabbef598ee32a84c9e956a8c8615184, type: 3}
       propertyPath: m_Name
       value: MicroAVL Light
+      objectReference: {fileID: 0}
+    - target: {fileID: 3565315533467944792, guid: cabbef598ee32a84c9e956a8c8615184, type: 3}
+      propertyPath: m_CastShadows
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 6107952770416351046, guid: cabbef598ee32a84c9e956a8c8615184, type: 3}
       propertyPath: m_LocalScale.x
@@ -151376,6 +151520,10 @@ PrefabInstance:
     - target: {fileID: 158164382617587000, guid: 0fee6238cc1cdb44d86f9188edcc0981, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 764380609704906747, guid: 0fee6238cc1cdb44d86f9188edcc0981, type: 3}
+      propertyPath: m_CastShadows
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 6403021279987360744, guid: 0fee6238cc1cdb44d86f9188edcc0981, type: 3}
       propertyPath: m_Name

@@ -120,6 +120,7 @@ public class BrawlMatchManager : NetworkBehaviour
     /// <summary>Not connected (Training mode, or Play pressed in this scene): show the training guide.</summary>
     private void Start()
     {
+        StatueSummitAchievement.ResetMatchState();   // clear the hidden buff at the start of every match
         float area = weatherAreaSize > 0f ? weatherAreaSize : Mathf.Max(30f, (pileAreaRadius > 0f ? pileAreaRadius : spawnRadius * 2.5f) * 3f);
         WeatherFx.SetArea(transform.position, area);
         ActivateScenePauseMenu();

@@ -52590,7 +52590,7 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 1036244584}
   m_HandleRect: {fileID: 1036244583}
   m_Direction: 2
-  m_Value: 0
+  m_Value: 1
   m_Size: 1
   m_NumberOfSteps: 0
   m_OnValueChanged:
@@ -135737,6 +135737,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: MicroAVL Light (2)
       objectReference: {fileID: 0}
+    - target: {fileID: 3691405705643137844, guid: 4593825bbcaf1104d8917de7d4d4bf43, type: 3}
+      propertyPath: m_CastShadows
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 5231406570249996003, guid: 4593825bbcaf1104d8917de7d4d4bf43, type: 3}
       propertyPath: m_LocalPosition.x
       value: -0.008
@@ -139145,6 +139149,10 @@ PrefabInstance:
     - target: {fileID: 3933393974244846762, guid: e5dd84e7f41a6f94db08c2029774da58, type: 3}
       propertyPath: m_Name
       value: MicroAVL Light (3)
+      objectReference: {fileID: 0}
+    - target: {fileID: 5847218823276708425, guid: e5dd84e7f41a6f94db08c2029774da58, type: 3}
+      propertyPath: m_CastShadows
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -148859,6 +148867,10 @@ PrefabInstance:
     - target: {fileID: 158164382617587000, guid: 0fee6238cc1cdb44d86f9188edcc0981, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 764380609704906747, guid: 0fee6238cc1cdb44d86f9188edcc0981, type: 3}
+      propertyPath: m_CastShadows
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 6403021279987360744, guid: 0fee6238cc1cdb44d86f9188edcc0981, type: 3}
       propertyPath: m_Name
@@ -162465,6 +162477,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: MicroAVL Light (2)
       objectReference: {fileID: 0}
+    - target: {fileID: 2101126125825903523, guid: c44d12e8048d5d644b5bd54fbefb3b93, type: 3}
+      propertyPath: m_CastShadows
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 3540090464780375487, guid: c44d12e8048d5d644b5bd54fbefb3b93, type: 3}
       propertyPath: m_LocalPosition.x
       value: 18
@@ -163078,6 +163094,10 @@ PrefabInstance:
     - target: {fileID: 357991093217986809, guid: cabbef598ee32a84c9e956a8c8615184, type: 3}
       propertyPath: m_Name
       value: MicroAVL Light
+      objectReference: {fileID: 0}
+    - target: {fileID: 3565315533467944792, guid: cabbef598ee32a84c9e956a8c8615184, type: 3}
+      propertyPath: m_CastShadows
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 6107952770416351046, guid: cabbef598ee32a84c9e956a8c8615184, type: 3}
       propertyPath: m_LocalPosition.x

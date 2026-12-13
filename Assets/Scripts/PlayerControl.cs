@@ -1146,7 +1146,7 @@ public class PlayerControl : MonoBehaviour
     private void UpdateTrajectory()
     {
         bool show = showTrajectory && enableCombat && aiming && aimBlend > 0.35f && !IsCrouching && !inputLocked
-                    && !(limitSnowballs && Snowballs <= 0) && !PauseMenuScript.Paused;
+                    && !(limitSnowballs && !InfiniteAmmo && Snowballs <= 0) && !PauseMenuScript.Paused;
         if (!show)
         {
             if (trajLine != null && trajLine.enabled) { trajLine.enabled = false; trajRing.enabled = false; }
@@ -1573,7 +1573,7 @@ public class PlayerControl : MonoBehaviour
 
         if (throwClick || throwPressed)
         {
-            if (limitSnowballs && Snowballs <= 0) { noAmmoTimer = 1.5f; if (bot == null) Sfx.Ui(Sfx.B?.noAmmo); }   // HUD: "No snowballs!"
+            if (limitSnowballs && !InfiniteAmmo && Snowballs <= 0) { noAmmoTimer = 1.5f; if (bot == null) Sfx.Ui(Sfx.B?.noAmmo); }   // HUD: "No snowballs!" (skipped with the infinite buff)
             else StartThrow();
         }
         else if (click) StartMelee(spaceHeld || !cc.isGrounded ? kneePunch : punch);
@@ -1668,6 +1668,9 @@ public class PlayerControl : MonoBehaviour
     // ---------------- snowball ammo ----------------
     /// <summary>Snowballs carried right now.</summary>
     public int Snowballs { get; private set; }
+
+    /// <summary>True when the hidden Statue Summit buff is active (real players only, bots are excluded).</summary>
+    private bool InfiniteAmmo => bot == null && StatueSummitAchievement.HasInfiniteSnowballs;
     private bool gathering;
     private float gatherProgress, noAmmoTimer;
     private SnowPile nearPile;
@@ -1694,7 +1697,7 @@ public class PlayerControl : MonoBehaviour
     private void UpdateGather(bool allowed)
     {
         if (noAmmoTimer > 0f) noAmmoTimer -= Time.deltaTime;
-        nearPile = limitSnowballs ? SnowPile.FindNear(transform.position) : null;
+        nearPile = limitSnowballs && !InfiniteAmmo ? SnowPile.FindNear(transform.position) : null;   // no snow piles needed with the infinite buff
         bool held = false;
 #if ENABLE_INPUT_SYSTEM
         Keyboard k = Keyboard.current;
@@ -1722,7 +1725,8 @@ public class PlayerControl : MonoBehaviour
         }
         float w = Screen.width, h = Screen.height;
         string dots = new string('O', Snowballs) + new string('.', Mathf.Max(0, maxSnowballs - Snowballs));
-        Shadowed(new Rect(w - 330, h - 70, 300, 40), "Snowballs " + Snowballs + "/" + maxSnowballs + "  " + dots, hudStyle, Color.white);
+        string ammoLabel = InfiniteAmmo ? "Snowballs  INFINITE" : "Snowballs " + Snowballs + "/" + maxSnowballs + "  " + dots;
+        Shadowed(new Rect(w - 330, h - 70, 300, 40), ammoLabel, hudStyle, InfiniteAmmo ? new Color(1f, 0.85f, 0.3f) : Color.white);   // gold text while the buff is active
         if (gathering)
         {
             Rect bar = new Rect(w * 0.5f - 100, h * 0.62f, 200, 14);
@@ -1771,7 +1775,7 @@ public class PlayerControl : MonoBehaviour
 
     private void StartThrow()
     {
-        if (limitSnowballs) Snowballs = Mathf.Max(0, Snowballs - 1);
+        if (limitSnowballs && !InfiniteAmmo) Snowballs = Mathf.Max(0, Snowballs - 1);   // infinite buff: nothing is used up
         FaceCamera();
         busyTimer = throwDuration;
         eventTime = throwReleaseTime; eventPending = true; pending = Pending.Snowball;
