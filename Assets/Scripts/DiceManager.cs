@@ -87,7 +87,7 @@ public class DiceManager : MonoBehaviour
         audioSource = GetComponent<AudioSource>();
         if (audioSource == null) audioSource = gameObject.AddComponent<AudioSource>();
         if (sfxMixerGroup != null) audioSource.outputAudioMixerGroup = sfxMixerGroup;
-        
+
         if (diceRigidbodies != null)
         {
             for (int i = 0; i < diceRigidbodies.Length; i++)
@@ -260,7 +260,9 @@ public class DiceManager : MonoBehaviour
     {
         NetworkGameState g0 = NetworkGameState.Instance;
         bool myRoll = g0 != null && g0.IsMyTurn;
-        ApplyCameraModeAndUI(myRoll ? "Dice" : "Main");
+        // "Always follow me": every roll (mine or somebody else's) still cuts to the dice camera, then goes back to following me
+        bool toDice = myRoll || (Setting.AlwaysFollowMe && g0 != null && g0.LocalSeat >= 0);
+        ApplyCameraModeAndUI(toDice ? "Dice" : "Main");
         yield return null;
 
         if (diceRigidbodies == null || diceRigidbodies.Length == 0) yield break;
@@ -545,7 +547,8 @@ public class DiceManager : MonoBehaviour
 
         if (isMainCamera && gs != null)
         {
-            GameUIManager.Instance.SetCenterTurnMessage(TurnLabel(gs, seat));
+            // the label names whose turn it is - NOT the seat the camera follows ("Always follow me" makes that my own seat)
+            GameUIManager.Instance.SetCenterTurnMessage(TurnLabel(gs, gs.CurrentSeat >= 0 ? gs.CurrentSeat : seat));
             GameUIManager.Instance.ShowOtherPlayersIPPanel(allPlayers);
         }
         else if (!isMainCamera)

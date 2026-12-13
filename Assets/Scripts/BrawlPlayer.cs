@@ -56,6 +56,16 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
     [Tooltip("Seconds after being knocked out before the camera starts following the other players.")]
     public float spectateDelay = 1.5f;
 
+    [Header("Spectate - free ghost camera")]
+    [Tooltip("Start in the free ghost camera instead of following a player. Tab switches between the two at any time.")]
+    public bool startInFreeCam = false;
+    [Tooltip("Ghost camera speed in metres per second (mouse wheel changes it while flying).")]
+    public float freeCamSpeed = 8f;
+    [Tooltip("Speed multiplier while holding Shift.")]
+    public float freeCamFastMultiplier = 3f;
+    [Tooltip("Degrees per mouse pixel (new Input System). Legacy Input uses this x 25 on the Mouse X / Y axes.")]
+    public float freeLookSensitivity = 0.12f;
+
     [Header("Name tag (above the other players)")]
     public bool showNameTag = true;
 
@@ -101,12 +111,27 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
     // ================================================================
     //  Server: set up before Spawn
     // ================================================================
+    // NetworkVariables must not be written before Spawn() (Netcode warns "doesn't know its NetworkBehaviour yet").
+    // So ServerInit only remembers the values; they are written at the very start of OnNetworkSpawn on the server,
+    // which is still before the spawn message is built, so every client receives them with the spawn.
+    private bool initPending;
+    private string initName; private int initModel, initColor; private bool initBot;
+
     public void ServerInit(string playerName, int model, int color, bool bot = false)
     {
-        isBot.Value = bot;
-        PlayerName.Value = new FixedString64Bytes(string.IsNullOrWhiteSpace(playerName) ? "Player" : playerName.Trim());
-        ModelIndex.Value = model;
-        ColorIndex.Value = color;
+        initName = playerName; initModel = model; initColor = color; initBot = bot;
+        initPending = true;
+        if (IsSpawned) ApplyServerInit();   // called after Spawn: write right away
+    }
+
+    private void ApplyServerInit()
+    {
+        if (!initPending) return;
+        initPending = false;
+        isBot.Value = initBot;
+        PlayerName.Value = new FixedString64Bytes(string.IsNullOrWhiteSpace(initName) ? "Player" : initName.Trim());
+        ModelIndex.Value = initModel;
+        ColorIndex.Value = initColor;
         Health.Value = maxHealth;
         Alive.Value = true;
     }
@@ -117,6 +142,7 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
     public override void OnNetworkSpawn()
     {
         base.OnNetworkSpawn();
+        if (IsServer) ApplyServerInit();
         pc = GetComponent<PlayerControl>();
         mpb = new MaterialPropertyBlock();
         if (!All.Contains(this)) All.Add(this);
@@ -173,6 +199,8 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
             pc.SnowballThrown -= SendSnowball;
         }
         if (Local == this) Local = null;
+        ReleaseFreeCursor();
+        RestoreBrain();
         if (head != null) Destroy(head.gameObject);
         base.OnNetworkDespawn();
     }
@@ -380,6 +408,8 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
         {
             foreach (AnimatorControllerParameter prm in anim.parameters)
                 if (prm.type == AnimatorControllerParameterType.Trigger) anim.ResetTrigger(prm.nameHash);
+            // "Any State -> crouch (Crouching = true)" would pull the body out of the KO pose again and again: keep it off
+            if (HasParam(CrouchingH) && anim.GetBool(CrouchingH)) anim.SetBool(CrouchingH, false);
             int ko = Animator.StringToHash(koStateName);
             if (anim.HasState(0, ko) && !anim.IsInTransition(0) && anim.GetCurrentAnimatorStateInfo(0).shortNameHash != ko)
                 anim.CrossFadeInFixedTime(ko, 0.1f, 0);
@@ -406,6 +436,7 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
     private void LateUpdate()
     {
         if (IsSpawned && IsOwner && !IsBot && !Alive.Value && !HideHud) Spectate();
+        else { if (freeCursorTaken) ReleaseFreeCursor(); if (brainOff) RestoreBrain(); }
         TryFitFeet();
     }
 
@@ -656,6 +687,8 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
             foreach (AnimatorControllerParameter prm in anim.parameters)
                 if (prm.type == AnimatorControllerParameterType.Trigger) anim.ResetTrigger(prm.nameHash);
             int ko = Animator.StringToHash(koStateName);
+            if (HasParam(CrouchingH)) anim.SetBool(CrouchingH, false);   // knocked out while crouching: don't keep crouching
+            if (HasParam(CrouchTimeH)) anim.SetFloat(CrouchTimeH, 1f);
             if (anim.HasState(0, ko)) anim.CrossFadeInFixedTime(ko, instant ? 0f : 0.15f, 0);
             if (HasParam(SpeedH)) anim.SetFloat(SpeedH, 0f);
         }
@@ -664,21 +697,119 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
             pc.inputLocked = true;
             pc.enabled = false;   // stop moving the camera: the spectator camera takes over
             spectateTimer = instant ? 0f : spectateDelay;
+            freeCamInit = false; freeCam = false;   // pick the default camera mode again for this KO
             if (!instant && !IsBot) ScreenShake.Play(0.6f * 0.5f, 0.25f);
         }
+    }
+
+    // ---- free ghost camera state ----
+    private bool freeCam, freeCamInit;
+    private float freeYaw, freePitch, freeSpeedScale = 1f;
+    private bool freeCursorTaken;
+    private Camera camMain;
+    private Unity.Cinemachine.CinemachineBrain brain;
+    private bool brainOff;
+    private CursorLockMode prevLock;
+    private bool prevCursorVisible;
+
+    private void EnterFreeCam(Transform vt)
+    {
+        Vector3 e = vt.rotation.eulerAngles;
+        freeYaw = e.y;
+        freePitch = e.x > 180f ? e.x - 360f : e.x;   // continue from wherever the camera is looking now
+    }
+
+    private void TakeFreeCursor()
+    {
+        if (!freeCursorTaken) { prevLock = Cursor.lockState; prevCursorVisible = Cursor.visible; freeCursorTaken = true; }
+        if (Cursor.lockState != CursorLockMode.Locked) Cursor.lockState = CursorLockMode.Locked;
+        if (Cursor.visible) Cursor.visible = false;
+    }
+
+    /// <summary>Give the camera back to Cinemachine (it starts from where the ghost camera is, so no jump).</summary>
+    private void RestoreBrain()
+    {
+        if (!brainOff) return;
+        brainOff = false;
+        if (brain == null) return;
+        Unity.Cinemachine.CinemachineCamera v = pc != null ? pc.playerVcam : null;
+        if (v != null && camMain != null) v.transform.SetPositionAndRotation(camMain.transform.position, camMain.transform.rotation);
+        brain.enabled = true;
+    }
+
+    private void ReleaseFreeCursor()
+    {
+        if (!freeCursorTaken) return;
+        freeCursorTaken = false;
+        Cursor.lockState = prevLock;
+        Cursor.visible = prevCursorVisible;
     }
 
     private void Spectate()
     {
         if (spectateTimer > 0f) { spectateTimer -= Time.deltaTime; return; }
+        if (PauseMenuScript.Paused) { ReleaseFreeCursor(); return; }   // paused: leave the mouse to the menu
 
-        // click = watch the next player
-        bool next = false;
+        Unity.Cinemachine.CinemachineCamera vcam = pc.playerVcam;
+        if (vcam == null) return;
+        Transform vt = vcam.transform;
+        if (camMain == null) camMain = Camera.main;
+        if (brain == null && camMain != null) brain = camMain.GetComponent<Unity.Cinemachine.CinemachineBrain>();
+        Transform ct = camMain != null ? camMain.transform : vt;   // the real camera that renders the picture
+
+        // ---- input: click = next player (follow mode), Tab = switch follow <-> free ghost camera ----
+        bool next, toggle;
+        Vector2 look = Vector2.zero;
+        Vector3 move = Vector3.zero;   // x = right, y = up, z = forward
+        bool fast = false;
+        float scroll = 0f;
 #if ENABLE_INPUT_SYSTEM
-        next = UnityEngine.InputSystem.Mouse.current != null && UnityEngine.InputSystem.Mouse.current.leftButton.wasPressedThisFrame;
+        var mouse = UnityEngine.InputSystem.Mouse.current;
+        var kb = UnityEngine.InputSystem.Keyboard.current;
+        next = mouse != null && mouse.leftButton.wasPressedThisFrame;
+        toggle = kb != null && kb.tabKey.wasPressedThisFrame;
+        if (mouse != null) { look = mouse.delta.ReadValue() * freeLookSensitivity; scroll = mouse.scroll.ReadValue().y; }
+        if (kb != null)
+        {
+            move.x = (kb.dKey.isPressed ? 1f : 0f) - (kb.aKey.isPressed ? 1f : 0f);
+            move.z = (kb.wKey.isPressed ? 1f : 0f) - (kb.sKey.isPressed ? 1f : 0f);
+            move.y = ((kb.spaceKey.isPressed || kb.eKey.isPressed) ? 1f : 0f) - ((kb.leftCtrlKey.isPressed || kb.qKey.isPressed) ? 1f : 0f);
+            fast = kb.leftShiftKey.isPressed;
+        }
 #else
         next = Input.GetMouseButtonDown(0);
+        toggle = Input.GetKeyDown(KeyCode.Tab);
+        look = new Vector2(Input.GetAxisRaw("Mouse X"), Input.GetAxisRaw("Mouse Y")) * (freeLookSensitivity * 25f);
+        scroll = Input.mouseScrollDelta.y;
+        move.x = (Input.GetKey(KeyCode.D) ? 1f : 0f) - (Input.GetKey(KeyCode.A) ? 1f : 0f);
+        move.z = (Input.GetKey(KeyCode.W) ? 1f : 0f) - (Input.GetKey(KeyCode.S) ? 1f : 0f);
+        move.y = ((Input.GetKey(KeyCode.Space) || Input.GetKey(KeyCode.E)) ? 1f : 0f) - ((Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.Q)) ? 1f : 0f);
+        fast = Input.GetKey(KeyCode.LeftShift);
 #endif
+        if (!freeCamInit) { freeCamInit = true; freeCam = startInFreeCam; if (freeCam) EnterFreeCam(ct); }
+        if (toggle) { freeCam = !freeCam; if (freeCam) EnterFreeCam(ct); Debug.Log("[BrawlPlayer] spectate camera: " + (freeCam ? "FREE (ghost)" : "FOLLOW") + (brain != null ? "" : "  (no CinemachineBrain found on Camera.main)")); }
+
+        // ---- free ghost camera: fly anywhere, look in every direction, no collision ----
+        if (freeCam)
+        {
+            TakeFreeCursor();
+            freeYaw += look.x;
+            freePitch = Mathf.Clamp(freePitch - look.y, -89.5f, 89.5f);
+            if (Mathf.Abs(scroll) > 0.01f) freeSpeedScale = Mathf.Clamp(freeSpeedScale * Mathf.Pow(1.15f, Mathf.Sign(scroll)), 0.1f, 12f);
+
+            Quaternion rot = Quaternion.Euler(freePitch, freeYaw, 0f);
+            Vector3 dir = rot * Vector3.forward * move.z + rot * Vector3.right * move.x + Vector3.up * move.y;
+            float speed = freeCamSpeed * freeSpeedScale * (fast ? freeCamFastMultiplier : 1f);
+            if (brain != null && brain.enabled) { brain.enabled = false; brainOff = true; }   // Cinemachine would overwrite the camera every frame
+            Vector3 pos = ct.position + Vector3.ClampMagnitude(dir, 1f) * speed * Time.unscaledDeltaTime;
+            ct.SetPositionAndRotation(pos, rot);
+            if (ct != vt) vt.SetPositionAndRotation(pos, rot);
+            return;
+        }
+
+        // ---- follow mode (as before): click = watch the next player ----
+        ReleaseFreeCursor();
+        RestoreBrain();
         List<BrawlPlayer> alive = new List<BrawlPlayer>();
         foreach (BrawlPlayer p in All) if (p != null && p != this && p.IsSpawned && p.Alive.Value) alive.Add(p);
         if (alive.Count == 0) spectateTarget = this;
@@ -688,15 +819,13 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
             if (spectateTarget == null || spectateTarget == this || !alive.Contains(spectateTarget) || next)
                 spectateTarget = alive[((spectateIndex % alive.Count) + alive.Count) % alive.Count];
         }
+        if (spectateTarget == null) return;
 
-        Unity.Cinemachine.CinemachineCamera vcam = pc.playerVcam;
-        if (vcam == null || spectateTarget == null) return;
         Transform t = spectateTarget.transform;
         float h = characterHeight;
         Vector3 focus = t.position + Vector3.up * h * 0.7f;
         Vector3 want = focus - t.forward * (h * 3.5f + 1.5f) + Vector3.up * (h * 1.2f + 0.6f);
         if (spectateTarget == this) want = focus + new Vector3(Mathf.Sin(Time.time * 0.3f), 0.6f, Mathf.Cos(Time.time * 0.3f)) * (h * 3f + 1.5f);
-        Transform vt = vcam.transform;
         vt.position = Vector3.Lerp(vt.position, want, 1f - Mathf.Exp(-4f * Time.deltaTime));
         vt.rotation = Quaternion.Slerp(vt.rotation, Quaternion.LookRotation(focus - vt.position), 1f - Mathf.Exp(-8f * Time.deltaTime));
     }
@@ -749,11 +878,13 @@ public class BrawlPlayer : NetworkBehaviour, ICombatHittable
 
         if (!Alive.Value && spectateTimer <= 0f)
         {
-            string who = spectateTarget != null && spectateTarget != this ? spectateTarget.DisplayName : "-";
+            string msg = freeCam
+                ? "You were knocked out - ghost camera  (WASD move, mouse look, Space/E up, Ctrl/Q down, Shift fast, wheel speed, Tab: follow)"
+                : "You were knocked out - watching " + (spectateTarget != null && spectateTarget != this ? spectateTarget.DisplayName : "-") + "  (click: next player, Tab: free camera)";
             GUI.color = new Color(0, 0, 0, 0.7f);
-            GUI.Label(new Rect(2, Screen.height * 0.82f + 2, Screen.width, 40), "You were knocked out - watching " + who + "  (click: next player)", bigStyle);
+            GUI.Label(new Rect(2, Screen.height * 0.82f + 2, Screen.width, 40), msg, bigStyle);
             GUI.color = new Color(1f, 0.8f, 0.6f);
-            GUI.Label(new Rect(0, Screen.height * 0.82f, Screen.width, 40), "You were knocked out - watching " + who + "  (click: next player)", bigStyle);
+            GUI.Label(new Rect(0, Screen.height * 0.82f, Screen.width, 40), msg, bigStyle);
             GUI.color = Color.white;
         }
     }

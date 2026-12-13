@@ -1004,16 +1004,16 @@ public class PlayerControl : MonoBehaviour
             }
         }
 #else
-        move = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
-        run = Input.GetKey(KeyCode.LeftShift); jump = Input.GetKeyDown(KeyCode.Space);
-        if (lookMode == LookMode.HoldRightMouse) look = Input.GetMouseButton(1);
-        else
-        {
-            if (Input.GetKeyDown(KeyCode.Escape)) { cursorFree = true; ApplyCursor(); }
-            else if (cursorFree && !UiOpen && Input.GetMouseButtonDown(0)) { cursorFree = false; ApplyCursor(); }
-            look = !cursorFree;
-        }
-        delta = new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y")) * 10f; wheel = Input.mouseScrollDelta.y * 120f;
+            move = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
+            run = Input.GetKey(KeyCode.LeftShift); jump = Input.GetKeyDown(KeyCode.Space);
+            if (lookMode == LookMode.HoldRightMouse) look = Input.GetMouseButton(1);
+            else
+            {
+                if (Input.GetKeyDown(KeyCode.Escape)) { cursorFree = true; ApplyCursor(); }
+                else if (cursorFree && !UiOpen && Input.GetMouseButtonDown(0)) { cursorFree = false; ApplyCursor(); }
+                look = !cursorFree;
+            }
+            delta = new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y")) * 10f; wheel = Input.mouseScrollDelta.y * 120f;
 #endif
         }
         if (staggerTimer > 0f) { staggerTimer -= Time.deltaTime; if (staggerTimer <= 0f) staggerMul = 1f; }
@@ -1060,6 +1060,7 @@ public class PlayerControl : MonoBehaviour
         dbgMove = move; dbgRun = run; dbgSpeed = speed;
         Vector3 vel = dir * speed + knockback + Vector3.up * vy;
         knockback = Vector3.MoveTowards(knockback, Vector3.zero, knockbackDrag * dt);
+        if (cc == null || !cc.enabled) return;   // knocked out: BrawlPlayer switched the body off, nothing to move
         dbgFlags = cc.Move(vel * dt);
         ClampHeight();
         RescueIfFallen();
@@ -1545,7 +1546,7 @@ public class PlayerControl : MonoBehaviour
                 // forward dash: speed falls from 2x average to 0 over the roll, so the total is Roll Distance
                 float t = 1f - Mathf.Clamp01(busyTimer / Mathf.Max(0.05f, rollLength));
                 float v = rollDistance / Mathf.Max(0.05f, rollLength) * 2f * (1f - t) + rollPush;
-                cc.Move(transform.forward * v * Time.deltaTime + Vector3.down * 2f * Time.deltaTime);
+                if (cc != null && cc.enabled) cc.Move(transform.forward * v * Time.deltaTime + Vector3.down * 2f * Time.deltaTime);
             }
             // click again during a normal punch -> punch combo
             if (click && enableCombo && !inCombo && currentMelee == punch && pending != Pending.Snowball && HasTrigger(comboTrigger) && cc.isGrounded && !spaceHeld)
@@ -1877,7 +1878,7 @@ public class PlayerControl : MonoBehaviour
         float theirR = Mathf.Min(e.x, e.z);
         float stopAt = myR + theirR + lungeGap;
         if (dist <= stopAt) return;
-        cc.Move(dir * Mathf.Min(lungeSpeedNow * Time.deltaTime, dist - stopAt));
+        if (cc != null && cc.enabled) cc.Move(dir * Mathf.Min(lungeSpeedNow * Time.deltaTime, dist - stopAt));
     }
 
     /// <summary>Only things that can be hit count (players, dummies, loose physics objects) - not the floor, walls or trees.</summary>

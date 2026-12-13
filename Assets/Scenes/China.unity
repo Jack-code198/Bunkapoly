@@ -28555,6 +28555,9 @@ MonoBehaviour:
   directionalLight: {fileID: 410087040}
   maxIntensity: 2
   nightThreshold: 0.1
+  nightFadeBand: 0.12
+  shadowFadeBelow: 0.18
+  syncSmoothing: 2
 --- !u!114 &410087044
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -39892,8 +39895,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 600538157}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.34095603, y: 0.35566998, z: -0.14122863, w: 0.85866314}
-  m_LocalPosition: {x: -10.772, y: 5, z: -10.327}
+  m_LocalRotation: {x: 0.3079598, y: 0.36079755, z: -0.12756118, w: 0.87104195}
+  m_LocalPosition: {x: -11.272001, y: 5, z: -10.827}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -39917,7 +39920,7 @@ MonoBehaviour:
     AngularDampingMode: 0
     RotationDamping: {x: 2, y: 2, z: 2}
     QuaternionDamping: 1
-  FollowOffset: {x: 3, y: 5, z: -3}
+  FollowOffset: {x: 3.5, y: 5, z: -3.5}
 --- !u!114 &600538161
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -44880,6 +44883,10 @@ MonoBehaviour:
   mapMenuSceneName: MapSelection
   mapMenuButtonText: RETURN TO MAP MENU
   bgmSource: {fileID: 83816310}
+  mouseSensitivitySlider: {fileID: 0}
+  mouseSensitivityValueText: {fileID: 0}
+  minSensitivity: 0.2
+  maxSensitivity: 2
   hideWhilePaused:
   - {fileID: 1200544318}
   - {fileID: 741413063}
@@ -44901,8 +44908,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Setting
   sfxSlider: {fileID: 1123379028}
   bgmSlider: {fileID: 1123379026}
+  sensitivitySlider: {fileID: 0}
   sfxValueText: {fileID: 1123379027}
   bgmValueText: {fileID: 1123379025}
+  sensitivityValueText: {fileID: 0}
   bgmAudioSource: {fileID: 83816310}
   sfxAudioSources:
   - {fileID: 2138650833}
