@@ -27144,6 +27144,14 @@ PrefabInstance:
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: 86617d0b895dd5540bd4e033f6ad0f16, type: 2}
+    - target: {fileID: -3188860694725175882, guid: 93b7602e834d37b4b99754dbd0674742, type: 3}
+      propertyPath: m_Convex
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -3178053464316034645, guid: 93b7602e834d37b4b99754dbd0674742, type: 3}
+      propertyPath: m_Convex
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 93b7602e834d37b4b99754dbd0674742, type: 3}
       propertyPath: m_Name
       value: GobuJokyo
@@ -27152,10 +27160,22 @@ PrefabInstance:
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: 86617d0b895dd5540bd4e033f6ad0f16, type: 2}
+    - target: {fileID: 1744264399739107177, guid: 93b7602e834d37b4b99754dbd0674742, type: 3}
+      propertyPath: m_Convex
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 3294704377593360830, guid: 93b7602e834d37b4b99754dbd0674742, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: 86617d0b895dd5540bd4e033f6ad0f16, type: 2}
+    - target: {fileID: 3639528734790441245, guid: 93b7602e834d37b4b99754dbd0674742, type: 3}
+      propertyPath: m_Convex
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6493756373069103793, guid: 93b7602e834d37b4b99754dbd0674742, type: 3}
+      propertyPath: m_Convex
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 8583445615898695176, guid: 93b7602e834d37b4b99754dbd0674742, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
@@ -27166,13 +27186,47 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: 93b7602e834d37b4b99754dbd0674742, type: 3}
       insertIndex: 0
       addedObject: {fileID: 590572777}
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 93b7602e834d37b4b99754dbd0674742, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 523687099}
   m_SourcePrefab: {fileID: 100100000, guid: 93b7602e834d37b4b99754dbd0674742, type: 3}
 --- !u!4 &523687097 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 93b7602e834d37b4b99754dbd0674742, type: 3}
   m_PrefabInstance: {fileID: 523687096}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &523687098 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 93b7602e834d37b4b99754dbd0674742, type: 3}
+  m_PrefabInstance: {fileID: 523687096}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &523687099
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 523687098}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d80329548256cc4283157e2b97ea989, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::StatueSummitAchievement
+  achievementId: hidden_statue_summit
+  title: Top of the World
+  description: You climbed all the way to the top of a statue.
+  onUnlocked:
+    m_PersistentCalls:
+      m_Calls: []
+  summitPoint: {fileID: 0}
+  summitRadius: 0.7
+  sidePadding: 0.25
+  heightTolerance: 0.4
+  holdSeconds: 0.5
+  unlockSound: {fileID: 8300000, guid: f867c1ca79afdab43b943aece0421b49, type: 3}
+  unlockVolume: 1
+  bannerSeconds: 4.5
 --- !u!1001 &523992924
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -30093,6 +30147,10 @@ PrefabInstance:
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: eafdb9bec5616e14798c5075d5d1d08e, type: 2}
+    - target: {fileID: -3178053464316034645, guid: 5a5d167f4abafc940b2e1fcbe14c74ba, type: 3}
+      propertyPath: m_Convex
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 5a5d167f4abafc940b2e1fcbe14c74ba, type: 3}
       propertyPath: m_Name
       value: MisshakuKongo
@@ -30101,10 +30159,22 @@ PrefabInstance:
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: eafdb9bec5616e14798c5075d5d1d08e, type: 2}
+    - target: {fileID: 1744264399739107177, guid: 5a5d167f4abafc940b2e1fcbe14c74ba, type: 3}
+      propertyPath: m_Convex
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 3294704377593360830, guid: 5a5d167f4abafc940b2e1fcbe14c74ba, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: eafdb9bec5616e14798c5075d5d1d08e, type: 2}
+    - target: {fileID: 3639528734790441245, guid: 5a5d167f4abafc940b2e1fcbe14c74ba, type: 3}
+      propertyPath: m_Convex
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6493756373069103793, guid: 5a5d167f4abafc940b2e1fcbe14c74ba, type: 3}
+      propertyPath: m_Convex
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 8583445615898695176, guid: 5a5d167f4abafc940b2e1fcbe14c74ba, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
@@ -30115,13 +30185,47 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: 5a5d167f4abafc940b2e1fcbe14c74ba, type: 3}
       insertIndex: 0
       addedObject: {fileID: 1869158428}
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 5a5d167f4abafc940b2e1fcbe14c74ba, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 529009131}
   m_SourcePrefab: {fileID: 100100000, guid: 5a5d167f4abafc940b2e1fcbe14c74ba, type: 3}
 --- !u!4 &529009129 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 5a5d167f4abafc940b2e1fcbe14c74ba, type: 3}
   m_PrefabInstance: {fileID: 529009128}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &529009130 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 5a5d167f4abafc940b2e1fcbe14c74ba, type: 3}
+  m_PrefabInstance: {fileID: 529009128}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &529009131
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 529009130}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d80329548256cc4283157e2b97ea989, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::StatueSummitAchievement
+  achievementId: hidden_statue_summit
+  title: Top of the World
+  description: You climbed all the way to the top of a statue.
+  onUnlocked:
+    m_PersistentCalls:
+      m_Calls: []
+  summitPoint: {fileID: 0}
+  summitRadius: 0.7
+  sidePadding: 0.25
+  heightTolerance: 0.4
+  holdSeconds: 0.5
+  unlockSound: {fileID: 8300000, guid: f867c1ca79afdab43b943aece0421b49, type: 3}
+  unlockVolume: 1
+  bannerSeconds: 4.5
 --- !u!21 &530013390
 Material:
   serializedVersion: 8
@@ -63379,6 +63483,10 @@ PrefabInstance:
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: 6195ead34ab29aa458f318edde0a7f2c, type: 2}
+    - target: {fileID: -3178053464316034645, guid: ae4c42ba7b3b0184a97d52397e2989db, type: 3}
+      propertyPath: m_Convex
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: ae4c42ba7b3b0184a97d52397e2989db, type: 3}
       propertyPath: m_Name
       value: Naraen
@@ -63387,10 +63495,22 @@ PrefabInstance:
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: 6195ead34ab29aa458f318edde0a7f2c, type: 2}
+    - target: {fileID: 1744264399739107177, guid: ae4c42ba7b3b0184a97d52397e2989db, type: 3}
+      propertyPath: m_Convex
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 3294704377593360830, guid: ae4c42ba7b3b0184a97d52397e2989db, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: 6195ead34ab29aa458f318edde0a7f2c, type: 2}
+    - target: {fileID: 3639528734790441245, guid: ae4c42ba7b3b0184a97d52397e2989db, type: 3}
+      propertyPath: m_Convex
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6493756373069103793, guid: ae4c42ba7b3b0184a97d52397e2989db, type: 3}
+      propertyPath: m_Convex
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 8583445615898695176, guid: ae4c42ba7b3b0184a97d52397e2989db, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
@@ -63401,13 +63521,47 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: ae4c42ba7b3b0184a97d52397e2989db, type: 3}
       insertIndex: 0
       addedObject: {fileID: 1651717103}
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: ae4c42ba7b3b0184a97d52397e2989db, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 981051655}
   m_SourcePrefab: {fileID: 100100000, guid: ae4c42ba7b3b0184a97d52397e2989db, type: 3}
 --- !u!4 &981051653 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: ae4c42ba7b3b0184a97d52397e2989db, type: 3}
   m_PrefabInstance: {fileID: 981051652}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &981051654 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: ae4c42ba7b3b0184a97d52397e2989db, type: 3}
+  m_PrefabInstance: {fileID: 981051652}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &981051655
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 981051654}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d80329548256cc4283157e2b97ea989, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::StatueSummitAchievement
+  achievementId: hidden_statue_summit
+  title: Top of the World
+  description: You climbed all the way to the top of a statue.
+  onUnlocked:
+    m_PersistentCalls:
+      m_Calls: []
+  summitPoint: {fileID: 0}
+  summitRadius: 0.7
+  sidePadding: 0.25
+  heightTolerance: 0.4
+  holdSeconds: 0.5
+  unlockSound: {fileID: 8300000, guid: f867c1ca79afdab43b943aece0421b49, type: 3}
+  unlockVolume: 1
+  bannerSeconds: 4.5
 --- !u!1 &983029400
 GameObject:
   m_ObjectHideFlags: 0
@@ -69334,6 +69488,10 @@ PrefabInstance:
       propertyPath: m_fontSizeBase
       value: 200
       objectReference: {fileID: 0}
+    - target: {fileID: 821570167892575373, guid: 202ce7f8a65581944b6a8c3aa6d1d7da, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: -450
+      objectReference: {fileID: 0}
     - target: {fileID: 2136359434981325393, guid: 202ce7f8a65581944b6a8c3aa6d1d7da, type: 3}
       propertyPath: m_fontAsset
       value: 
@@ -69341,9 +69499,6 @@ PrefabInstance:
     - target: {fileID: 2136359434981325393, guid: 202ce7f8a65581944b6a8c3aa6d1d7da, type: 3}
       propertyPath: m_hasFontAssetChanged
       value: 1
-    - target: {fileID: 821570167892575373, guid: 202ce7f8a65581944b6a8c3aa6d1d7da, type: 3}
-      propertyPath: m_AnchoredPosition.y
-      value: -450
       objectReference: {fileID: 0}
     - target: {fileID: 2278657561462594264, guid: 202ce7f8a65581944b6a8c3aa6d1d7da, type: 3}
       propertyPath: m_Pivot.x
@@ -69484,6 +69639,7 @@ PrefabInstance:
     - target: {fileID: 6281616242646629840, guid: 202ce7f8a65581944b6a8c3aa6d1d7da, type: 3}
       propertyPath: m_hasFontAssetChanged
       value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 6337062279552047857, guid: 202ce7f8a65581944b6a8c3aa6d1d7da, type: 3}
       propertyPath: m_AnchoredPosition.x
       value: -108.5
@@ -69519,6 +69675,7 @@ PrefabInstance:
     - target: {fileID: 8110893477618841646, guid: 202ce7f8a65581944b6a8c3aa6d1d7da, type: 3}
       propertyPath: m_hasFontAssetChanged
       value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 8814417370688052359, guid: 202ce7f8a65581944b6a8c3aa6d1d7da, type: 3}
       propertyPath: m_AnchoredPosition.y
       value: -580
@@ -88177,6 +88334,14 @@ PrefabInstance:
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: b62bfdae422196a459ddd9191c3b8edc, type: 2}
+    - target: {fileID: -3188860694725175882, guid: fb043428ccc55c54db78ca374bd73a18, type: 3}
+      propertyPath: m_Convex
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -3178053464316034645, guid: fb043428ccc55c54db78ca374bd73a18, type: 3}
+      propertyPath: m_Convex
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: fb043428ccc55c54db78ca374bd73a18, type: 3}
       propertyPath: m_Name
       value: Konpira
@@ -88185,10 +88350,22 @@ PrefabInstance:
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: b62bfdae422196a459ddd9191c3b8edc, type: 2}
+    - target: {fileID: 1744264399739107177, guid: fb043428ccc55c54db78ca374bd73a18, type: 3}
+      propertyPath: m_Convex
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 3294704377593360830, guid: fb043428ccc55c54db78ca374bd73a18, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: b62bfdae422196a459ddd9191c3b8edc, type: 2}
+    - target: {fileID: 3639528734790441245, guid: fb043428ccc55c54db78ca374bd73a18, type: 3}
+      propertyPath: m_Convex
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6493756373069103793, guid: fb043428ccc55c54db78ca374bd73a18, type: 3}
+      propertyPath: m_Convex
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 8583445615898695176, guid: fb043428ccc55c54db78ca374bd73a18, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
@@ -88199,13 +88376,47 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: fb043428ccc55c54db78ca374bd73a18, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1764270623}
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: fb043428ccc55c54db78ca374bd73a18, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1424464533}
   m_SourcePrefab: {fileID: 100100000, guid: fb043428ccc55c54db78ca374bd73a18, type: 3}
 --- !u!4 &1424464531 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: fb043428ccc55c54db78ca374bd73a18, type: 3}
   m_PrefabInstance: {fileID: 1424464530}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1424464532 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: fb043428ccc55c54db78ca374bd73a18, type: 3}
+  m_PrefabInstance: {fileID: 1424464530}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1424464533
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1424464532}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d80329548256cc4283157e2b97ea989, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::StatueSummitAchievement
+  achievementId: hidden_statue_summit
+  title: Top of the World
+  description: You climbed all the way to the top of a statue.
+  onUnlocked:
+    m_PersistentCalls:
+      m_Calls: []
+  summitPoint: {fileID: 0}
+  summitRadius: 0.7
+  sidePadding: 0.25
+  heightTolerance: 0.4
+  holdSeconds: 0.5
+  unlockSound: {fileID: 8300000, guid: f867c1ca79afdab43b943aece0421b49, type: 3}
+  unlockVolume: 1
+  bannerSeconds: 4.5
 --- !u!1 &1427122797
 GameObject:
   m_ObjectHideFlags: 0
